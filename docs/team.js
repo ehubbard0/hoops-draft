@@ -41,7 +41,7 @@ function faceOff(a, b, colors) {
   const rows = (key, n) => Array.from({ length: n }, (_, i) => `<div class="duel">${half(a[key][i], a)}${half(b?.[key][i], b)}</div>`).join("");
   const size = (key) => Math.max(a[key].length, b?.[key].length || 0), sat = size("bench");
   const starters = a.hidden && (!b || b.hidden) ? 0 : size("five");
-  return `<section class="face"><div class="face-top">${head(a, b)}<i>vs</i>${head(b, a)}</div>${rows("five", starters)}</section>
+  return `<section class="face"><div class="face-top">${head(a, b)}<i>vs</i>${head(b, a)}</div>${b && !a.hidden && !b.hidden ? `<div id="odds"></div>` : ""}${rows("five", starters)}</section>
   ${[a, b].filter((x) => x?.hidden).map((x) => `<p class="dim">${esc(x.team.name)}: ${x.hidden}</p>`).slice(0, a.hidden && a.hidden === b?.hidden ? 0 : 2).join("")}${a.hidden && a.hidden === b?.hidden ? `<p class="dim">Both teams: ${a.hidden}</p>` : ""}
   ${sat ? `<details class="sat"${document.querySelector(".sat")?.open ? " open" : ""}><summary>Bench</summary>${Array.from({ length: sat }, (_, i) => `<div class="duel">${half(a.bench[i], null)}${half(b?.bench[i], null)}</div>`).join("")}</details>` : ""}`;
 }
@@ -81,37 +81,42 @@ async function matchView(league, teams, w, teamId, me) {
       if (s.team_id !== t.id || day(s.from_date) > stop) continue;
       if (s.to_date && (day(s.to_date) <= start || s.to_date <= s.from_date)) continue;
       const score = scores.find((x) => x.team_id === t.id && x.player_id === s.player_id && day(x.week) === start);
-      rows.set(s.player_id, { id: s.player_id, p: s.players, position: s.players.position, points: Number(score?.points || 0), games: score?.games || 0, note: live ? todayNote(today.get(s.players.team)) : "" });
+      rows.set(s.player_id, { id: s.player_id, from: s.from_date, to: s.to_date, p: s.players, position: s.players.position, points: Number(score?.points || 0), games: score?.games || 0, note: live ? todayNote(today.get(s.players.team)) : "" });
     }
     const list = [...rows.values()].sort((a, b) => b.points - a.points);
     if (!league.lineup) {
       const five = list.filter((x) => x.games > 0).slice(0, 5);
-      return { team: t, five, bench: list.filter((x) => !five.includes(x)), total: plan.pts(t, w) };
+      return { team: t, five, bench: list.filter((x) => !five.includes(x)), total: plan.pts(t, w), crew: list };
     }
     const set = lineups.find((x) => x.team_id === t.id);
     if (!set) return { team: t, five: [], bench: [], total: 0, hidden: start > Date.now() ? "this lineup shows up when the week starts." : "no lineup yet. It fills in with the morning update." };
     for (const x of list) if (x.id === set.captain) { x.captain = true; x.points *= 1.5; }
     const on = list.filter((x) => set.starters.includes(x.id));
-    return { team: t, five: seat(on), bench: list.filter((x) => !on.includes(x)), total: plan.pts(t, w) };
+    return { team: t, five: seat(on), bench: list.filter((x) => !on.includes(x)), total: plan.pts(t, w), crew: on };
   };
 
   const nav = (k, label, text) => (k >= 0 && k <= last ? `<a href="#match/${id}/${k}/${team.id}" aria-label="${text}">${label}</a>` : `<span aria-hidden="true">${label}</span>`);
   const offers = front ? shell.offers.filter((o) => o.league_id === id).length : 0;
-  const rest = (pairs || []).filter((m) => m !== pair);
+  const cols = sides.map(column), strip = (pairs || []).map((m) => ({ on: m === pair, a: m[0] || m[1], b: m[0] ? m[1] : null, href: `#match/${id}/${w}/${(m[0] || m[1]).id}`, pts: [plan.pts(m[0] || m[1], w), m[0] && m[1] ? plan.pts(m[1], w) : 0] }));
+  nightKey(`${id}-${w}-${sides.map((t) => t.id)}`);
   $("app").innerHTML = `${front && plan.champion ? `<section class="champ"><h2>${esc(plan.champion.name)} won the title</h2><p>Season complete.</p></section>` : front && plan.over ? `<section class="champ"><h2>Season complete</h2></section>` : ""}
   ${offers ? `<a class="alert" href="#trades/${id}">${offers === 1 ? "You have a trade offer" : `You have ${offers} trade offers`} &rarr;</a>` : ""}
   <div class="week-head"><h1>${weekName(plan, w)}</h1><p>${pair[2] ? `${pair[2]}<br>` : ""}${shortDate(start)} to ${shortDate(stop)}</p><div class="arrows">${nav(w - 1, "&larr;", "Week before")}${nav(w + 1, "&rarr;", "Week after")}</div></div>
-  ${faceOff(column(sides[0]), sides[1] ? column(sides[1]) : null, colors)}
+  ${gameStrip(strip)}
+  ${faceOff(cols[0], cols[1] || null, colors)}
+  <div id="moments"${night.all ? ` class="all"` : ""}>${night.feed}</div>
   ${pairs ? "" : `<p class="dim">Playoff matchups are set when the week before ends.</p>`}
   ${myTeam && league.lineup && !plan.over ? `<a class="cta" href="#squad/${id}">Set next week's lineup</a>` : ""}
   <p class="dim">${league.lineup ? "Each starter's best 2 games count, and the captain earns 1.5 times." : "Each team's best 5 count."} Scores update during games.</p>
-  ${live ? liveStamp(today) : ""}
-  ${rest.length ? `<h2 class="part">Other games</h2><div class="minis">${rest.map(([a, b, label]) => miniMatch(`#match/${id}/${w}/${(a || b).id}`, a, b, (t) => plan.pts(t, w), label)).join("")}</div>` : ""}`;
+  ${live ? liveStamp(today) : ""}`;
   if (extras) {
     $("aside").innerHTML = `<h2>Standings</h2>${standingsTable(league, teams, totals, plan, true)}<p><a href="#table/${id}">See the league</a></p>${extras.length ? `<h2>Just happened</h2>${extras.join("")}` : ""}`;
     $("aside").hidden = false;
   }
   if (live) refreshSoon(today);
+  swipeGames(strip);
+  paintOdds(cols);
+  if (start < Date.now() && !cols.some((c) => c.hidden)) gameNight(league, league.lineup ? "best2" : "best5", cols, isoDay(start), isoDay(stop), !!myTeam, me).catch((err) => say(err.message));
 }
 
 // The Players tab: everyone in college basketball, who has them, and adding a free agent.

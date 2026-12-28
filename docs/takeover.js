@@ -73,21 +73,27 @@ async function clashView(league, teams, i, teamId, me) {
     const five = fives.find((x) => x.team_id === t.id)?.starters.map(Number);
     const rows = spots.filter((p) => p.team_id === t.id && p.from_date <= w.start && (!p.to_date || p.to_date > w.start))
       .filter((p) => !(bracket.get(p.players.team)?.out_on < w.start))
-      .map((p) => { const x = points.find((y) => y.team_id === t.id && y.player_id === p.player_id && y.week === w.start); return { id: p.player_id, p: p.players, points: Number(x?.points || 0), games: x?.games || 0, note: i === s.k ? todayNote(playing.get(p.players.team)) : "" }; })
+      .map((p) => { const x = points.find((y) => y.team_id === t.id && y.player_id === p.player_id && y.week === w.start); return { id: p.player_id, from: p.from_date, to: p.to_date, p: p.players, points: Number(x?.points || 0), games: x?.games || 0, note: i === s.k ? todayNote(playing.get(p.players.team)) : "" }; })
       .sort((a, b) => b.points - a.points);
-    return { team: t, total: s.pts(t, i), five: rows.filter((r) => five?.includes(r.id)), bench: five ? rows.filter((r) => !five.includes(r.id)) : [], hidden: five ? "" : "this five is hidden until the weekend starts." };
+    return { team: t, total: s.pts(t, i), crew: rows.filter((r) => five?.includes(r.id)), five: rows.filter((r) => five?.includes(r.id)), bench: five ? rows.filter((r) => !five.includes(r.id)) : [], hidden: five ? "" : "this five is hidden until the weekend starts." };
   };
   const today = easternDay(), status = i < s.k ? `${esc(pair[0].name)} took over ${esc(pair[1].name)}` : today < w.start ? "Not started" : today > w.end ? "Counting scores" : "On now";
   const nav = (k, label, text) => (k >= 0 && k <= now ? `<a href="#clash/${id}/${k}/${(mySide || pair[0]).id}" aria-label="${text}">${label}</a>` : `<span aria-hidden="true">${label}</span>`);
-  const rest = games.filter((m) => m !== pair), leading = mySide && s.captain(mySide)?.id === myTeam.id;
+  const cols = sides.map(column), strip = games.map((m) => ({ on: m === pair, a: m[0], b: m[1], href: `#clash/${id}/${i}/${m[0].id}`, pts: m.map((t) => s.pts(t, i)) }));
+  nightKey(`${id}-${i}-${sides.map((t) => t.id)}`);
+  const leading = mySide && s.captain(mySide)?.id === myTeam.id;
   $("app").innerHTML = `${news}<div class="week-head"><h1>${w.name}</h1><p>${status}<br>${w.dates}</p><div class="arrows">${nav(i - 1, "&larr;", "Weekend before")}${nav(i + 1, "&rarr;", "Weekend after")}</div></div>
-  ${faceOff(column(sides[0]), column(sides[1]), colors)}
+  ${gameStrip(strip)}
+  ${faceOff(cols[0], cols[1], colors)}
+  <div id="moments"${night.all ? ` class="all"` : ""}>${night.feed}</div>
   ${mySide && !s.champion && i === s.k ? `<a class="cta" href="#squad/${id}">${leading ? "Set your five" : "Help pick the five"}</a>` : ""}
   <p class="dim">Every point your five score counts, and scores update during games. ${i < s.k ? "" : "Win, and you take their players who are still in the tournament."}</p>
-  ${i === s.k ? liveStamp(playing) : ""}
-  ${rest.length ? `<h2 class="part">Other games</h2><div class="minis">${rest.map(([a, b]) => miniMatch(`#clash/${id}/${i}/${a.id}`, a, b, (t) => s.pts(t, i))).join("")}</div>` : ""}`;
+  ${i === s.k ? liveStamp(playing) : ""}`;
   if ($("grab")) $("grab").onclick = (e) => { localStorage.setItem(e.target.dataset.key, 1); $("took").classList.replace("shut", "open"); e.target.remove(); };
   if (i === s.k) refreshSoon(playing);
+  swipeGames(strip);
+  paintOdds(cols);
+  if (today >= w.start && !cols.some((c) => c.hidden)) gameNight(league, "all", cols, w.start, w.end, !!myTeam, me).catch((err) => say(err.message));
 }
 
 // The League tab in March: every weekend's games, and who's on which side.

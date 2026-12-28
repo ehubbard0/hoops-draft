@@ -80,3 +80,6 @@ Scores during games come from [Highlightly](https://highlightly.net/nba-api/).
 5. Run `supabase/live-timer.sql`. It checks every minute whether a game with an owned player is on.
 
 Updates come once a minute if the plan allows it, and further apart when calls are running low. If the live feed stops, the Scores action still loads each game after it ends.
+
+## Game night
+Run `supabase/moments.sql` after `supabase/live-timer.sql`. Each live update saves a moment when a player gains 4 or more fantasy points. `docs/gamenight.js` draws the chance to win, the projected finish, big moments, reactions and the row of games. The chance to win comes from playing out the rest of the week 3,000 times with each player's average and usual ups and downs.
