@@ -234,6 +234,7 @@ if (sb) sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") setTimeout(() => (location.hash = "newpassword"), 0);
   const next = session?.user || null, changed = next?.id !== user?.id;
   user = next;
+  if (user) setTimeout(afterGoogle, 0);
   if (changed) setTimeout(render, 0);
 });
 render();

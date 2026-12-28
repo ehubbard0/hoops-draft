@@ -186,3 +186,5 @@ legend{font:800 1.3rem var(--head);text-transform:uppercase;color:var(--accent);
 #autherr{margin:0;padding:10px 12px;border-left:4px solid var(--alt);background:var(--raise)}
 .sent{border-left:4px solid var(--accent);background:var(--raise);padding:14px 16px}.sent h3{margin:0}.sent p{margin:8px 0 0;overflow-wrap:anywhere}
 @media(min-width:720px){.auth{grid-template-columns:1fr 1fr;min-height:520px;margin-top:32px}.pitch{padding:32px;align-items:flex-start;background:radial-gradient(circle at 50% 110%,#39420f,var(--bg) 70%)}.gate{padding:32px;align-self:center}.court{width:100%;right:0;opacity:.45}}
+.google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;background:#fff;border-color:#747775;color:#1f1f1f;font:500 16px Roboto,Arial,sans-serif;text-transform:none}
+.or{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--dim);font-size:14px}.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
