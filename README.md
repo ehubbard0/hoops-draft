@@ -60,3 +60,6 @@ Run `supabase/account.sql` after `supabase/trades.sql`.
 
 ## Draft list
 Run `supabase/queue.sql` after `supabase/account.sql`. It saves the players each team wants next. Autopick and the clock use that list first.
+
+## Starting Five
+Run `supabase/lineups.sql` after `supabase/queue.sql`, then the **schedule** and **positions** jobs in the Sync stats action. New season leagues draft 10 players and set a weekly lineup with a captain. Leagues made before this keep their old rules. The morning sync loads the next three weeks of games and locks lineups, and a week with no lineup set reuses the last one. Missing positions come from ESPN's team rosters; a player with none fits any spot.

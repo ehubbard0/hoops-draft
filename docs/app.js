@@ -1,9 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const MODES = {
-  season: ["Season Draft", "Snake-draft 8 players. Each Monday to Sunday, your best 5 count. Head-to-head matchups weekly through March 14."],
+  season: ["Starting Five", "Draft 10 players. Each week, start 5 and pick a captain, then face another team. Playoffs end March 14, during conference tournament week."],
   madness: ["Tourney Pool", "Snake-draft 8 tournament players. Every point they score in the NCAA tournament counts. Drafts open after Selection Sunday, March 14."],
 };
+// Leagues made before lineups keep the rules they started with.
+const rules = (l) => (l.mode === "season" && !l.lineup ? ["Season Draft", "Draft 8 players. Each Monday to Sunday, your best 5 count. Weekly matchups through March 14."] : MODES[l.mode]);
 const cfg = window.CONFIG || {};
 const sb = cfg.url && cfg.key ? supabase.createClient(cfg.url, cfg.key) : null;
 let user = null, search = "", timer = null, run = 0, lastPage = "home";
@@ -99,14 +101,19 @@ function matchups(teams, w) {
 }
 const day = (s) => Date.parse(s + "T12:00:00Z");
 
-// Records so far and the week being played.
+// Records so far, the week being played, and who plays whom. Lineup leagues end with playoffs:
+// the top 4 over two weeks, or just the top 2 in a small league or a short season.
 function season(league, teams, scores) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const WEEK = 7 * 864e5, first = day(league.starts_on), end = day("2027-03-14");
+  const total = Math.max(0, Math.floor((end - first) / WEEK) + 1);
+  const rounds = !league.lineup || total < 2 ? 0 : teams.length >= 4 && total >= 3 ? 2 : 1, regular = total - rounds;
   const pts = (t, w) => Number(scores.find((s) => s.team_id === t.id && day(s.week) === first + w * WEEK)?.points || 0);
+  const all = (t) => scores.filter((s) => s.team_id === t.id && day(s.week) < first + regular * WEEK).reduce((n, s) => n + Number(s.points), 0);
   const rec = new Map(teams.map((t) => [t.id, { w: 0, l: 0, t: 0 }]));
   let w = 0;
-  for (; first + w * WEEK <= end && first + w * WEEK + 6 * 864e5 < day(today); w++) {
+  for (; w < total && first + w * WEEK + 6 * 864e5 < day(today); w++) {
+    if (w >= regular) continue;
     for (const [a, b] of matchups(teams, w)) {
       if (!a || !b) continue;
       const d = pts(a, w) - pts(b, w);
@@ -114,8 +121,25 @@ function season(league, teams, scores) {
       rec.get(b.id)[d < 0 ? "w" : d > 0 ? "l" : "t"]++;
     }
   }
-  return { first, end, w, rec, pts, over: first + w * WEEK > end };
+  const seeds = teams.slice().sort((a, b) => rec.get(b.id).w - rec.get(a.id).w || (league.lineup ? rec.get(b.id).t - rec.get(a.id).t : 0) || all(b) - all(a));
+  // The better seed comes first and wins a tie.
+  const ranked = (list) => list.sort((a, b) => seeds.indexOf(a) - seeds.indexOf(b));
+  const winner = ([a, b], k) => (pts(b, k) > pts(a, k) ? b : a);
+  const rest = (from) => { const out = []; for (let i = from; i < seeds.length; i += 2) out.push([seeds[i], seeds[i + 1], "Consolation"]); return out; };
+  const semis = [[seeds[0], seeds[3], "Semifinal"], [seeds[1], seeds[2], "Semifinal"]];
+  // Null until the games that decide it are finished.
+  const pairs = (k) => {
+    if (k < regular) return matchups(teams, k);
+    if (w < k) return null;
+    if (rounds === 1) return [[seeds[0], seeds[1], "Championship"], ...rest(2)];
+    if (k === regular) return [...semis, ...rest(4)];
+    const won = semis.map((m) => winner(m, regular)), lost = semis.map((m) => (winner(m, regular) === m[0] ? m[1] : m[0]));
+    return [[...ranked(won), "Championship"], [...ranked(lost), "Third place"], ...rest(4)];
+  };
+  const over = w >= total;
+  return { first, end, w, rec, pts, seeds, rounds, regular, total, pairs, over, champion: over && rounds ? winner(pairs(total - 1)[0], total - 1) : null };
 }
+const weekName = (s, k) => (k < s.regular ? `Week ${k + 1}` : k < s.total - 1 ? "Semifinals" : "Championship week");
 
 function standings(league, teams, scores) {
   const total = (t) => scores.filter((s) => s.team_id === t.id).reduce((n, s) => n + Number(s.points), 0);
@@ -123,15 +147,15 @@ function standings(league, teams, scores) {
     return `<section><h2>Standings</h2>${table(["Team", "Points"], teams.map((t) => [t, total(t)])
       .sort((a, b) => b[1] - a[1]).map(([t, p]) => [`<a href="#match/${league.id}/0/${t.id}">${teamTag(t)}</a>`, p.toFixed(1)]))}</section>`;
   }
-  const { first, end, w, rec, pts } = season(league, teams, scores);
-  const WEEK = 7 * 864e5;
-  const sorted = teams.slice().sort((a, b) => rec.get(b.id).w - rec.get(a.id).w || total(b) - total(a));
+  const s = season(league, teams, scores), { first, w, rec, pts } = s;
+  const WEEK = 7 * 864e5, date = (k) => new Date(first + k * WEEK).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const side = (t, o) => (t ? `<div class="${o && pts(t, w) > pts(o, w) ? "up" : ""}">${teamTag(t)} <b>${pts(t, w).toFixed(1)}</b></div>` : `<div>Bye</div>`);
-  const current = first + w * WEEK <= end
-    ? `<section><h2>Week ${w + 1} matchups</h2><p class="dim">Starts ${new Date(first + w * WEEK).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>${matchups(teams, w).map(([a, b]) => `<a class="match" href="#match/${league.id}/${w}/${(a || b).id}">${side(a, b)}${side(b, a)}<small>See player scores &rarr;</small></a>`).join("")}</section>`
-    : `<section><h2>Season complete</h2></section>`;
-  return current + `<section><h2>Standings</h2>${table(["Team", "W-L-T", "Points"], sorted.map((t) => {
-    const r = rec.get(t.id); return [`<a href="#match/${league.id}/${Math.max(0, w - 1)}/${t.id}">${teamTag(t)}</a>`, `${r.w}-${r.l}-${r.t}`, total(t).toFixed(1)];
+  const current = !s.over
+    ? `<section><h2>${weekName(s, w)}${w < s.regular ? " matchups" : ""}</h2><p class="dim">Starts ${date(w)}</p>${s.pairs(w).map(([a, b, label]) => `<a class="match" href="#match/${league.id}/${w}/${(a || b).id}">${label ? `<small>${label}</small>` : ""}${side(a, b)}${side(b, a)}<small>See player scores &rarr;</small></a>`).join("")}</section>`
+    : s.champion ? `<section class="champ"><h2>${esc(s.champion.name)} won the title</h2><p>Season complete.</p></section>` : `<section><h2>Season complete</h2></section>`;
+  const cut = s.rounds === 2 ? 4 : 2;
+  return current + `<section><h2>Standings</h2>${s.rounds && !s.over ? `<p class="dim">The top ${cut} make the playoffs, starting ${date(s.regular)}.</p>` : ""}${table(["Team", "W-L-T", "Points"], s.seeds.map((t, i) => {
+    const r = rec.get(t.id); return [`<a href="#match/${league.id}/${Math.max(0, w - 1)}/${t.id}">${s.rounds ? `<span class="seed${i < cut ? " in" : ""}">${i + 1}</span>` : ""}${teamTag(t)}</a>`, `${r.w}-${r.l}-${r.t}`, total(t).toFixed(1)];
   }))}</section>`;
 }
 
@@ -166,13 +190,13 @@ async function leagueView(id, me) {
     if (league.mode === "season" && myTeam) {
       const offers = (await waitingFor([myTeam.id])).length;
       top = `${offers ? `<a class="alert" href="#trades/${id}">${offers === 1 ? "You have a trade offer" : `You have ${offers} trade offers`} &rarr;</a>` : ""}
-      <div class="ctas"><a class="cta" href="#moves/${id}">Add / drop</a><a class="cta alt" href="#trades/${id}">Trade</a></div>` + top;
+      ${league.lineup ? `<a class="cta" href="#lineup/${id}">Set your lineup</a>` : ""}<div class="ctas"><a class="cta${league.lineup ? " alt" : ""}" href="#moves/${id}">Add / drop</a><a class="cta alt" href="#trades/${id}">Trade</a></div>` + top;
     }
   }
   const roster = league.status === "active" ? spots : picks;
   const colors = await teamColors(roster.map((p) => p.players));
   if (me !== run) return;
-  $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${MODES[league.mode][0]}. ${MODES[league.mode][1]}</p>${top}
+  $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>${top}
   <section><h2>${league.status === "open" ? "Teams" : "Rosters"}</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : myTeam && league.mode === "season" && league.status === "active" ? ` <a href="#trades/${id}/${t.id}">Trade</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>${league.status === "open" ? "" : table(["Player", "Team"],
     roster.filter((p) => p.team_id === t.id).map((p) => [playerLink(p.players, p.player_id, colors), esc(p.players.team)]))}`).join("")}</section>
   ${trades.length ? `<section><h2>Recent trades</h2>${trades.map((t) => tradeLine(t, (x) => teams.find((y) => y.id === x), traded)).join("")}</section>` : ""}
@@ -203,7 +227,7 @@ async function render() {
   if (!(hash in AUTH) && !hash.includes("=")) lastPage = hash;
   // Help stands alone; everything else sits under Home, in My Teams or Leagues.
   const section = hash === "help" ? "help" : hash === "account" ? "" : "home";
-  const part = hash === "teams" || hash.startsWith("team/") ? "teams" : hash in MODES || /^(league-|match\/|moves\/|trades\/)/.test(hash) ? "leagues" : "";
+  const part = hash === "teams" || hash.startsWith("team/") ? "teams" : hash in MODES || /^(league-|match\/|moves\/|trades\/|lineup\/)/.test(hash) ? "leagues" : "";
   for (const x of ["home", "help"]) $("nav-" + x).className = section === x ? "on" : "";
   for (const x of ["teams", "leagues"]) $("nav-" + x).className = part === x ? "on" : "";
   $("subnav").hidden = section !== "home" || hash in AUTH;
@@ -216,6 +240,7 @@ async function render() {
     else if (hash.startsWith("team/")) { if (user) await teamView(hash.slice(5), me); else authView("signin"); }
     else if (hash.startsWith("match/")) { const [, l, w, t] = hash.split("/"); await matchView(l, Number(w), t, me); }
     else if (hash.startsWith("moves/")) await movesView(hash.slice(6), me);
+    else if (hash.startsWith("lineup/")) { if (user) await lineupView(hash.slice(7), me); else authView("signin"); }
     else if (hash.startsWith("trades/")) { const [, l, t] = hash.split("/"); await tradesView(l, t, me); }
     else if (hash.startsWith("league-")) await leagueView(hash.slice(7), me);
     else if (hash.startsWith("player-")) await playerView(Number(hash.slice(7)), me);
