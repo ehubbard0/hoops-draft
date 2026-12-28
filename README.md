@@ -30,3 +30,6 @@ On Selection Sunday (March 14), fill in `scripts/tournament_teams.txt` and run t
 
 ## Player profiles
 New installs: run `supabase/profiles.sql` after `supabase/schema.sql`. Then run the Sync stats workflow with job `rosters`, and once with job `games` and days `60` to fill in the season.
+
+## Robot opponents
+Run `supabase/bots.sql` after `supabase/profiles.sql`.

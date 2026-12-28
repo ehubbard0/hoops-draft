@@ -38,9 +38,10 @@ async function teamColors(players) {
 const playerLink = (p, id, colors, showTeam) => `<a class="player" href="#player-${Number(id)}">${badge(p, colors)}<span>${esc(p.name)}${showTeam ? `<small>${esc(p.team)}</small>` : ""}</span></a>`;
 
 async function playerView(id, me) {
-  const [p, games] = await Promise.all([
+  const [p, games, projection] = await Promise.all([
     q(sb.from("players").select("*").eq("id", id).single()),
     q(sb.from("game_stats").select("*").eq("player_id", id).order("game_date", { ascending: false })),
+    q(sb.from("player_projections").select("proj").eq("player_id", id).single()),
   ]);
   const colors = await teamColors([p]);
   if (me !== run) return;
@@ -51,7 +52,7 @@ async function playerView(id, me) {
   const facts = [p.team, p.position, p.height ? `${Math.floor(p.height / 12)}'${p.height % 12}"` : "", p.hometown].filter(Boolean);
   $("app").innerHTML = `<button class="plain" id="back">Back</button>
   <div class="hero">${badge(p, colors, true)}<div><h1>${esc(p.name)}</h1><p class="dim">${facts.map(esc).join(" &middot; ")}</p></div></div>
-  <div class="tiles">${tile("Fantasy avg", avg(games, "fp"))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}${tile("Games", games.length)}</div>
+  <div class="tiles">${tile("Projected", Number(projection.proj).toFixed(1))}${tile("Fantasy avg", avg(games, "fp"))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}${tile("Steals + blocks", games.length ? (games.reduce((n, g) => n + g.stl + g.blk, 0) / games.length).toFixed(1) : "-")}${tile("Games", games.length)}</div>
   <section><h2>Game log</h2>${games.length ? `<div class="log">${table(["Date", "Opponent", "FPTS", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TO", "FG", "3PT", "FT"],
     games.map((g) => [date(g.game_date), g.opponent ? `${g.site === "away" ? "@" : "vs"} ${esc(g.opponent)}` : "-",
       `<b>${Number(g.fp).toFixed(1)}</b>`, g.minutes ?? "-", g.pts, g.reb, g.ast, g.stl, g.blk, g.tov,
@@ -90,12 +91,14 @@ async function lobby(mode, me) {
     <input name="name" placeholder="League name" minlength="3" maxlength="40" required>
     <input name="team" placeholder="Your team name" minlength="2" maxlength="30" required>
     <select name="max">${[4, 6, 8, 10, 12, 2].map((n) => `<option value="${n}">${n} teams</option>`).join("")}</select>
+    <select name="opp" aria-label="Opponents"><option value="people">Play friends</option><option value="bots">Play robots</option></select>
     <button>Create</button></form>` : `<a href="#signin">Sign in</a> to create or join a league.`}</section>
   <section><h2>Leagues</h2>${leagues.length ? table(["League", "Teams", "Status", ""], leagues.map((l) => [
     esc(l.name), `${l.teams.length}/${l.max_teams}`, esc(l.status),
     `<a href="#league-${l.id}">${mine(l) ? "Open (yours)" : "View"}</a>`])) : `<p class="dim">No leagues yet. Start the first one.</p>`}</section>`;
   onSubmit("new", async (v) => {
     const id = await q(sb.rpc("create_league", { p_name: v.name, p_mode: mode, p_max: Number(v.max), p_team: v.team }));
+    if (v.opp === "bots") await q(sb.rpc("add_bots", { p_league: id }));
     location.hash = "league-" + id;
   });
 }
@@ -153,6 +156,8 @@ async function leagueView(id, me) {
     top = `<section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Share this page's link to invite people.</p>
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
     ${!user ? `<a href="#signin">Sign in</a> to join.` : ""}
+    ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
+    ${boss && teams.some((t) => t.is_bot) ? `<form id="unbot"><button class="plain">Remove robots</button></form>` : ""}
     ${boss ? `<form id="start"><button>Start the draft</button></form>` : ""}</section>`;
   } else if (league.status === "drafting") {
     if (myTurn) {
@@ -178,10 +183,12 @@ async function leagueView(id, me) {
   // Fill the badges in now that the colors are known.
   if (myTurn) top = top.replace(/<!--p(\d+)-->/g, (_, k) => playerLink(pool[k], pool[k].id, colors, true));
   $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${MODES[league.mode][0]}. ${MODES[league.mode][1]}</p>${top}
-  <section><h2>Rosters</h2>${teams.map((t) => `<h3>${esc(t.name)}${t === myTeam ? " (you)" : ""}</h3>${table(["Pick", "Player", "Team"],
+  <section><h2>Rosters</h2>${teams.map((t) => `<h3>${esc(t.name)}${t === myTeam ? " (you)" : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>${table(["Pick", "Player", "Team"],
     picks.filter((p) => p.team_id === t.id).map((p) => [p.pick_number + 1, playerLink(p.players, p.player_id, colors), esc(p.players.team)]))}`).join("")}</section>`;
   const act = (fn, args) => async () => { await q(sb.rpc(fn, args)); search = ""; render(); };
   onSubmit("join", (v) => act("join_league", { p_league: id, p_team: v.team })());
+  onSubmit("bot", (v) => act("add_bots", { p_league: id, p_count: v.count ? Number(v.count) : null })());
+  onSubmit("unbot", act("remove_bots", { p_league: id }));
   onSubmit("start", act("start_draft", { p_league: id }));
   onSubmit("auto", act("make_pick", { p_league: id }));
   onSubmit("pick", (v) => act("make_pick", { p_league: id, p_player: Number(v.player) })());
