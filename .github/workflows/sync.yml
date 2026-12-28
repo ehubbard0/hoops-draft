@@ -6,7 +6,7 @@ on:
     inputs:
       job:
         type: choice
-        options: [games, players, rosters, tournament]
+        options: [games, players, rosters, schedule, tournament, check]
         default: games
       days:
         description: Days of box scores (games job only)
@@ -25,6 +25,9 @@ jobs:
       - name: Run
         run: |
           if [ "$JOB" = games ]; then python scripts/sync_stats.py games "$DAYS"; else python scripts/sync_stats.py "$JOB"; fi
+      - name: Schedule and lineups
+        if: env.JOB == 'games'
+        run: python scripts/sync_stats.py schedule; python scripts/sync_stats.py lineups
       - name: Robot moves
         if: env.JOB == 'games'
         run: python scripts/sync_stats.py bots

@@ -3,7 +3,9 @@
 Env: CBBD_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY
   python sync_stats.py players          # load / refresh the player pool (~35 API calls)
   python sync_stats.py games [DAYS]     # box scores for the last DAYS days (default 3)
-  python sync_stats.py rosters          # jersey numbers, heights, hometowns, team colors (2 calls)
+  python sync_stats.py rosters          # jersey numbers, heights, hometowns, positions, team colors (2 calls)
+  python sync_stats.py schedule [check] # games in the next three weeks (1 call); check only prints what it found
+  python sync_stats.py lineups          # lock this week's starting fives
   python sync_stats.py bots             # robot add/drops
   python sync_stats.py tournament       # flag teams listed in tournament_teams.txt
 """
@@ -55,7 +57,7 @@ def player_row(p):
 
 
 def stat_row(game, p):
-    day = datetime.fromisoformat(game["startDate"].replace("Z", "+00:00")).astimezone(ET).date()
+    day = game_day(game["startDate"])
     def shot(key):
         s = p.get(key) or {}
         return int(num(s.get("made"))), int(num(s.get("attempted")))
@@ -100,9 +102,9 @@ def games(days):
     print(f"{len(stats)} stat lines")
 
 
-def known_ids():
+def known_ids(where=""):
     key = os.environ["SUPABASE_SECRET_KEY"]
-    base = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/players?select=id&order=id&limit=1000&offset="
+    base = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/players?select=id&order=id&limit=1000" + where + "&offset="
     ids = set()
     while True:
         page = http(base + str(len(ids)), {"apikey": key, "Authorization": "Bearer " + key})
@@ -116,7 +118,8 @@ def rosters():
               for t in cbbd("/teams", season=SEASON)]
     upsert("team_colors", list({c["team"]: c for c in colors}.values()))
     known, rows = known_ids(), {}
-    for team in cbbd("/teams/roster", season=SEASON):
+    teams = cbbd("/teams/roster", season=SEASON)
+    for team in teams:
         for p in team["players"]:
             if p["id"] not in known:
                 continue
@@ -125,12 +128,65 @@ def rosters():
             rows[p["id"]] = {"id": p["id"], "name": p["name"], "team": team["team"], "jersey": p.get("jersey"),
                              "height": int(p["height"]) if p.get("height") else None, "hometown": place or None}
     upsert("players", list(rows.values()))
-    print(f"{len(colors)} teams, {len(rows)} roster entries")
+    # Fill in positions the box scores left blank.
+    blank = known_ids("&or=(position.is.null,position.in.(%22%22,NA,ATH))")
+    spots = [{**rows[p["id"]], "position": p["position"]} for team in teams for p in team["players"]
+             if p["id"] in blank and p["id"] in rows and p.get("position") not in (None, "", "NA", "ATH")]
+    upsert("players", spots)
+    print(f"{len(colors)} teams, {len(rows)} roster entries, {len(spots)} positions filled in")
+
+
+def game_day(start):
+    return datetime.fromisoformat(start.replace("Z", "+00:00")).astimezone(ET).date()
+
+
+def schedule(check=False):
+    """Who plays when, so people can see it before they set a lineup."""
+    today = datetime.now(ET).date()
+    monday = today - timedelta(days=today.weekday())
+    last = monday + timedelta(days=20)
+    rows = {}
+    for g in cbbd("/games", season=SEASON, startDateRange=monday.isoformat() + "T05:00:00Z",
+                  endDateRange=(last + timedelta(days=1)).isoformat() + "T05:00:00Z"):
+        if g.get("status") in ("cancelled", "postponed"):
+            continue
+        day = game_day(g["startDate"])
+        for team, opponent, site in ((g["homeTeam"], g["awayTeam"], "home"), (g["awayTeam"], g["homeTeam"], "away")):
+            if team:
+                rows[g["id"], team] = {"game_id": g["id"], "team": team, "opponent": opponent, "game_date": day.isoformat(),
+                                       "site": "neutral" if g.get("neutralSite") else site}
+    print(f"{len(rows)} team games from {monday} to {last}")
+    if check:
+        print(list(rows.values())[:4])
+    elif rows:
+        # Games move and get called off, so replace the whole window.
+        db(f"team_games?game_date=gte.{monday}", None, method="DELETE")
+        upsert("team_games", list(rows.values()))
+
+
+def lineups():
+    db("rpc/lock_lineups", {})
+    print("lineups locked")
 
 
 def bots():
     db("rpc/bot_moves", {})
     print("robot moves done")
+
+
+def check():
+    """Look at the schedule and roster positions without saving anything."""
+    schedule(check=True)
+    blank = known_ids("&or=(position.is.null,position.in.(%22%22,NA,ATH))")
+    found = {}
+    for team in cbbd("/teams/roster", season=SEASON):
+        for p in team["players"]:
+            if p["id"] in blank:
+                found[p["id"]] = p.get("position")
+    tally = {}
+    for v in found.values():
+        tally[v] = tally.get(v, 0) + 1
+    print(f"{len(blank)} blank positions, {len(found)} on rosters: {tally}")
 
 
 def tournament():
@@ -146,5 +202,7 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "games"
     if cmd == "games":
         games(int(sys.argv[2]) if len(sys.argv) > 2 else 3)
+    elif cmd == "schedule":
+        schedule(check=sys.argv[2:] == ["check"])
     else:
-        {"players": players, "rosters": rosters, "bots": bots, "tournament": tournament}[cmd]()
+        {"players": players, "rosters": rosters, "bots": bots, "lineups": lineups, "tournament": tournament, "check": check}[cmd]()
