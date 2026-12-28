@@ -22,7 +22,7 @@ Points 1, rebounds 1.2, assists 1.5, steals 3, blocks 3, turnovers -1.
 The morning sync loads the bracket after it comes out on March 14, then tracks who's been knocked out. To load it the same night, run the `march` job. If the stats feed is late, list the teams in `scripts/tournament_teams.txt` first. Takeover drafts have to start by March 17, and any still going on the morning of March 18 finish themselves.
 
 ## How the site is laid out
-`docs/shell.js` draws the league switcher and menus. Inside a league there are four tabs: Matchup (`#league-ID`), My team (`#squad/ID`, the court is in `docs/court.js`), Players (`#players/ID`) and League (`#table/ID`). Phones get bottom tabs, computers get a side menu.
+`docs/shell.js` draws the league switcher and menus. Inside a league there are four tabs: Matchup (`#league-ID`), My team (`#squad/ID`, the list is in `docs/roster.js`), Players (`#players/ID`) and League (`#table/ID`). Phones get bottom tabs, computers get a side menu.
 
 ## Limits to know
 - No waivers. Free agents go to whoever adds them first.
@@ -83,3 +83,6 @@ Updates come once a minute if the plan allows it, and further apart when calls a
 
 ## Game night
 Run `supabase/moments.sql` after `supabase/live-timer.sql`. Each live update saves a moment when a player gains 4 or more fantasy points. `docs/gamenight.js` draws the chance to win, the projected finish, big moments, reactions and the row of games. The chance to win comes from playing out the rest of the week 3,000 times with each player's average and usual ups and downs.
+
+## Daily lineups
+Run `supabase/daily.sql` after `supabase/moments.sql`. In lineup leagues, a row in `lineups` starts on any day and stays in place until the next one. Players lock at tip-off (`tipped`), and a team's first 10 starts of the week count (`day_scores`). The captain is weekly and lives in `captains`. The daily sync's `lineups` step plans the robots' weeks and replaces players who left. Takeover fives still use `lineups` by weekend.

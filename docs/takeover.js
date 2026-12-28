@@ -130,7 +130,8 @@ async function fiveView(league, teams, spots, me) {
     q(sb.from("suggestions").select("*").in("team_id", crew.map((t) => t.id)).eq("week", w.start)),
   ]);
   const names = [...new Set(players.map((p) => p.team))];
-  const [games, locks, colors] = await Promise.all([
+  const [looks, games, locks, colors] = await Promise.all([
+    playerLooks(ids),
     q(sb.from("team_games").select("*").in("team", names).gte("game_date", w.start).lte("game_date", w.end).order("game_date")),
     Promise.all(names.map(async (t) => [t, await q(sb.rpc("is_locked", { p_team: t, p_week: w.start }))])),
     teamColors(players),
@@ -144,11 +145,11 @@ async function fiveView(league, teams, spots, me) {
   const tips = ideas.filter((x) => x.team_id !== boss.id).map((x) => ({ team: s.get(x.team_id), five: x.starters.map(Number) }));
   const playing = (p) => games.filter((x) => x.team === p.team);
   const fans = (p) => (leading ? tips.filter((t) => t.five.includes(p.id)).map((t) => t.team) : []);
-  const small = (p) => (fans(p).length ? `<b class="hot">Suggested</b>` : playing(p)[0] ? new Date(day(playing(p)[0].game_date)).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) : seedText(data.bracket, p.team));
+  const status = (p) => `${[seedText(data.bracket, p.team), playing(p)[0] && gameDay(playing(p)[0])].filter(Boolean).join(", ")}${fans(p).length ? ` <b class="hot">Suggested</b>` : ""}`;
   $("app").innerHTML = `${squadHead(leading ? myTeam : side, `${w.name}, ${w.dates}. ${leading ? "Each player locks at noon Eastern on the day of their first game." : `${esc(boss.name)} sets the five${boss === side ? "" : ` for ${esc(side.name)}`}. Pick who you'd start, and they'll see it.`}`)}
   <div id="five"></div>
   ${leading && tips.length ? `<section id="tips"><h2>From your side</h2>${tips.map((t, i) => `<p>${teamTag(t.team)}</p><p class="dim">${t.five.map(find).filter(Boolean).map((p) => esc(lastName(p.name))).join(", ")}</p><p><button type="button" class="plain" data-use="${i}">Use this five</button></p>`).join("")}</section>` : ""}
-  <p class="dim">Every game they play this weekend counts. Tap a player to swap them.</p>`;
+  <p class="dim">Every game they play this weekend counts. Tap a player, then who they trade places with.</p>`;
   const save = async (next) => {
     const before = five;
     let note = "";
@@ -157,11 +158,11 @@ async function fiveView(league, teams, spots, me) {
     catch (err) { five = before; say(err.message); }
     if (me === run) paint(note);
   };
-  const paint = courtBoard($("five"), {
-    players, colors, anyone: true, five: () => five, ok: (list) => list.length <= 5, locked: (p) => leading && locked.get(p.team),
+  const paint = rosterList($("five"), {
+    players: () => players, colors, look: (p) => looks.get(p.id), anyone: true, lockedText: "Locked for this weekend.", five: () => five, ok: (list) => list.length <= 5, locked: (p) => leading && locked.get(p.team),
     tip: () => (leading ? `<b>${five.length} of 5</b> starting` : five.length !== real.length || five.some((p) => !real.includes(p)) ? `${esc(boss.name)} can see your picks` : `This is what ${esc(boss.name)} has now`),
     empty: "Everyone still in the tournament is starting.",
-    value: (p) => Number(p.proj).toFixed(1), small, games: playing,
+    value: (p) => [Number(p.proj).toFixed(1), "proj"], status, games: playing,
     tiles: (p) => [["Projected", Number(p.proj).toFixed(1)], ["Average", Number(p.fp_avg).toFixed(1)], ["Points", Number(p.ppg).toFixed(1)], ["Seed", Number(data.bracket.get(p.team)?.seed) || "-"]],
     notes: (p) => (fans(p).length ? `<p class="hot"><b>${firstNames(fans(p))} would start them</b></p>` : ""),
     swap: (comes, sits) => save([...five.filter((p) => p !== sits), comes]),

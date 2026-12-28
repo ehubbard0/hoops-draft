@@ -1,14 +1,13 @@
 // Game night: who's likely to win, and the moments as they happen. Uses the helpers in app.js and team.js.
 const REACTIONS = ["🔥", "😂", "😭", "👏"];
-const night = { key: "", odds: null, feed: "", proj: new Map() }; // the last answer, so a refresh doesn't blink
+const night = { key: "", look: "", day: "", odds: null, feed: "", proj: new Map() }; // the last answer, so a refresh doesn't blink
 
 function nightKey(key) { if (night.key !== key) Object.assign(night, { key, odds: null, feed: "", all: false }); }
 
 // Points a team gets, from each player's games. Mirrors team_week_scores in the database.
 function tally(rule, crew) {
   const each = crew.map((c) => {
-    const games = rule === "best2" ? c.games.slice().sort((a, b) => b - a).slice(0, 2) : c.games;
-    return games.reduce((n, x) => n + x, 0) * (c.captain ? 1.5 : 1);
+    return c.games.reduce((n, x) => n + x, 0) * (c.captain ? 1.5 : 1);
   });
   return (rule === "best5" ? each.sort((a, b) => b - a).slice(0, 5) : each).reduce((n, x) => n + x, 0);
 }
@@ -38,7 +37,7 @@ function playOut(rule, sides, times = 3000) {
 const gameLeft = (g) => Math.min(1, Math.max(0, (g.period === 1 ? 1200 + (g.clock || 0) : g.period === 2 ? g.clock || 0 : 60) / 2400));
 
 // Fills in the odds and the feed after the scores are on screen.
-// Each side is { team, total, crew }, with crew as { id, p, captain, from, to }.
+// Each side is { team, total, crew }, with crew as { id, p, captain, from, to }. In daily leagues, `on` has the days a player's game counts.
 async function gameNight(league, rule, sides, start, stop, mine, me) {
   const crews = sides.map((s) => s.crew), all = crews.flat(), ids = [...new Set(all.map((c) => c.id))], today = easternDay();
   if (!ids.length) return;
@@ -58,7 +57,7 @@ async function gameNight(league, rule, sides, start, stop, mine, me) {
   ]);
   if (me !== run) return;
   const status = new Map(now.map((g) => [g.game_id, g])), over = new Set(finals.map((g) => g.game_id));
-  const counts = (c, date) => date >= c.from && (!c.to || date < c.to);
+  const counts = (c, date) => (c.on ? c.on.has(date) : date >= c.from && (!c.to || date < c.to));
 
   const plans = crews.map((crew) => crew.map((c) => {
     const out = { id: c.id, captain: c.captain, proj: night.proj.get(c.id) || 0, done: [], live: [], ahead: 0 }, seen = new Set();
@@ -74,6 +73,12 @@ async function gameNight(league, rule, sides, start, stop, mine, me) {
     for (const s of lines) if (!seen.has(s.game_id)) out.done.push(Number(s.fp));
     return out;
   }));
+  // Future fives are private, so both teams are assumed to spend the starts they have left on their best players.
+  if (rule === "daily") crews.forEach((crew, i) => {
+    let left = STARTS - crew.reduce((n, c) => n + c.on.size, 0); const busy = {};
+    const ahead = crew.flatMap((c, k) => games.filter((g) => g.team === c.p.team && g.game_date > today && g.game_date >= c.from && (!c.to || g.game_date < c.to)).map((g) => ({ k, d: g.game_date })));
+    for (const { k, d } of ahead.sort((a, b) => plans[i][b.k].proj - plans[i][a.k].proj)) if (left > 0 && (busy[d] || 0) < 5) { plans[i][k].ahead++; busy[d] = (busy[d] || 0) + 1; left--; }
+  });
   if (sides.length === 2) { night.odds = playOut(rule, plans); paintOdds(sides); }
   night.feed = feedHtml(league, rule, sides, stats, games, moments, reactions, mine);
   const box = $("moments");
@@ -104,7 +109,7 @@ function feedHtml(league, rule, sides, stats, games, moments, reactions, mine) {
   const score = new Map(), team = new Map(); // player id to { game: points }
   sides.forEach((s, i) => s.crew.forEach((c) => { score.set(c.id, {}); team.set(c.id, i); }));
   const player = (id) => sides[team.get(id)].crew.find((c) => c.id === id);
-  const counted = (id, date) => { const c = player(id); return date >= c.from && (!c.to || date < c.to); };
+  const counted = (id, date) => { const c = player(id); return c.on ? c.on.has(date) : date >= c.from && (!c.to || date < c.to); };
   const told = new Set(moments.map((m) => `${m.player_id}-${m.game_id}`)), tips = new Map(games.map((g) => [g.game_id, g.starts_at]));
   const events = [
     ...stats.filter((s) => counted(s.player_id, s.game_date) && !told.has(`${s.player_id}-${s.game_id}`)).map((s) => ({ ...s, at: tips.get(s.game_id) || s.game_date, quiet: true })),

@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const MODES = {
-  season: ["Starting Five", "Draft 10 players. Each week, start 5 and pick a captain, then face another team. Playoffs end March 14, during conference tournament week."],
+  season: ["Starting Five", "Draft 10 players. Set your five each day, pick a captain each week, and face another team. Playoffs end March 14, during conference tournament week."],
   takeover: ["Takeover", "The March game. 8 teams draft 8 tournament players each. Beat a friend over a weekend and you take their players, and they join your side."],
 };
 // Leagues made before lineups keep the rules they started with.
@@ -24,19 +24,24 @@ function onSubmit(id, fn) {
   });
 }
 
-// Jersey number on the team's color. Colors come from outside, so only plain hex is used.
+// A drawn jersey in the team's colors, with the player's number. Colors come from outside, so only plain hex is used.
 const hex = (c) => (/^#?[0-9a-f]{6}$/i.test(c || "") ? "#" + c.replace("#", "") : null);
+const JERSEY = "M12 3Q14 11 20 11Q26 11 28 3H33Q32 13 37 17V38H3V17Q8 13 7 3Z";
 function badge(p, colors, big) {
   const c = colors.get(p.team), bg = hex(c?.color) || "#3a424d", edge = hex(c?.secondary) || "#ffffff";
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16));
   const ink = r * 0.299 + g * 0.587 + b * 0.114 > 150 ? "#0b0d10" : "#ffffff";
-  return `<span class="badge${big ? " big" : ""}" style="background:${bg};border-color:${edge};color:${ink}" aria-hidden="true">${esc(p.jersey || (p.name || "?").split(" ").map((w) => w[0]).join("").slice(0, 2))}</span>`;
+  const mark = esc(p.jersey || (p.name || "?").split(" ").map((w) => w[0]).join("").slice(0, 2));
+  return `<span class="badge${big ? " big" : ""}" aria-hidden="true"><svg viewBox="0 0 40 41"><path d="${JERSEY}" stroke="#1b1b1d" stroke-width="5"/><path d="${JERSEY}" fill="${bg}" stroke="${edge}" stroke-width="2.4"/><text x="20" y="31.5" fill="${ink}">${mark}</text></svg></span>`;
 }
 async function teamColors(players) {
   const names = [...new Set(players.map((p) => p.team))];
   if (!names.length) return new Map();
   return new Map((await q(sb.from("team_colors").select("*").in("team", names))).map((c) => [c.team, c]));
 }
+// Hot or cold, and what a player does best. Not every player has enough games for either.
+const playerLooks = async (ids) => new Map(ids.length ? (await q(sb.from("player_looks").select("*").in("player_id", ids))).map((x) => [x.player_id, x]) : []);
+const formTag = (look) => (look?.form ? ` <em class="form is-${look.form.toLowerCase()}" title="Last 3 games against their season average">${look.form}</em>` : "");
 // `under` is extra lines below the name, or true for just the team.
 const playerLink = (p, id, colors, under) => `<a class="player" href="#player-${Number(id)}">${badge(p, colors)}<span>${esc(p.name)}${under === true ? `<small>${esc(p.team)}</small>` : under || ""}</span></a>`;
 

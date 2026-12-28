@@ -23,12 +23,12 @@ const teamTag = (t) => `<span class="teamtag">${teamLogo(t)}<span>${esc(t.name)}
 async function myLeagues() {
   const mine = sortTeams(await q(sb.from("teams").select("*, leagues(*)").eq("user_id", user.id)));
   const ids = mine.map((t) => t.league_id), today = easternDay();
-  const [teams, scores, results, offers, lineups] = ids.length ? await Promise.all([
+  const [teams, scores, results, offers, idle] = ids.length ? await Promise.all([
     q(sb.from("teams").select("*").in("league_id", ids).order("slot")),
     q(sb.from("team_week_scores").select("*").in("league_id", ids)),
     q(sb.from("takeovers").select("*").in("league_id", ids)),
     waitingFor(mine.map((t) => t.id)),
-    q(sb.from("lineups").select("team_id, week").in("team_id", mine.map((t) => t.id)).gt("week", today)),
+    q(sb.rpc("day_check")),
   ]) : [[], [], [], [], []];
   Object.assign(shell, { mine, offers, at: Date.now() });
 
@@ -51,8 +51,7 @@ async function myLeagues() {
       const s = season(l, all, scores.filter((x) => x.league_id === l.id)), r = recordText(s.rec.get(t.id));
       const opp = s.over ? null : s.pairs(s.w).find((m) => m.some((x) => x?.id === t.id))?.slice(0, 2).find((x) => x && x.id !== t.id);
       line = s.champion?.id === t.id ? "You won the title" : s.over ? `Season complete, ${r}` : `${r}. ${weekName(s, s.w)}: ${opp ? versus(own, opp, s.pts(own, s.w), s.pts(opp, s.w)) : "bye week"}`;
-      const next = Math.max(s.first, day(mondayOf(today)) + WEEK);
-      if (l.lineup && !s.over && next <= s.end && !lineups.some((x) => x.team_id === t.id && day(x.week) === next)) need(`Set your lineup for ${shortDate(next)}`, `squad/${l.id}`, "Set it");
+      if (idle.includes(t.id)) need("A starter is off today, and your bench plays", `squad/${l.id}`, "Set it");
     }
     const waiting = offers.filter((o) => o.to_team === t.id).length;
     if (waiting) needs.unshift({ league: l, text: waiting === 1 ? "You have a trade offer" : `You have ${waiting} trade offers`, href: `trades/${l.id}`, button: "Look" });

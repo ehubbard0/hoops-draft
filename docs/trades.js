@@ -40,7 +40,7 @@ async function tradesView(id, withTeam, me) {
   const sending = mine && players.get(carry.trade);
   $("app").innerHTML = `<p class="narrow-only"><a href="#table/${id}">&larr; League</a></p><h1 class="small">Trades</h1>
   ${open.filter((t) => t.to_team === mine.id).map(offer).join("")}${open.filter((t) => t.from_team === mine.id).map(offer).join("")}
-  <section><h2>Offer a trade</h2>${sending && !other ? `<p class="tip">Trading <b>${esc(sending.name)}</b>. Pick a team to trade with.</p>` : ""}<p class="dim">Swap 1, 2 or 3 players each way. ${league.lineup ? "A starter you trade away stops counting the next day, and you can start the player you get from the next Monday." : "Traded players start counting for their new team the next day."} Trades don't use up your add/drops.</p>
+  <section><h2>Offer a trade</h2>${sending && !other ? `<p class="tip">Trading <b>${esc(sending.name)}</b>. Pick a team to trade with.</p>` : ""}<p class="dim">Swap 1, 2 or 3 players each way. ${league.lineup ? "A starter you trade away stops counting the next day, and you can start the player you get from then on." : "Traded players start counting for their new team the next day."} Trades don't use up your add/drops.</p>
   <label class="drop">Trade with<select id="partner"><option value="">Choose a team</option>${others.map((t) => `<option value="${t.id}"${t === other ? " selected" : ""}>${esc(t.name)}${t.is_bot ? " (robot)" : ""}</option>`).join("")}</select></label>
   ${other ? `<form id="offer"><div class="versus"><fieldset><legend>You get</legend>${choices(other, "get")}</fieldset><fieldset><legend>You give</legend>${choices(mine, "give")}</fieldset></div>
     <div class="deal"><span id="deal" role="status"></span><button id="send">Send offer</button></div></form>
