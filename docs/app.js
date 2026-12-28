@@ -92,12 +92,14 @@ async function lobby(mode, me) {
     <input name="team" placeholder="Your team name" minlength="2" maxlength="30" required>
     <select name="max">${[4, 6, 8, 10, 12, 2].map((n) => `<option value="${n}">${n} teams</option>`).join("")}</select>
     <select name="opp" aria-label="Opponents"><option value="people">Play friends</option><option value="bots">Play robots</option></select>
+    ${paceSelect(90)}
     <button>Create</button></form>` : `<a href="#signin">Sign in</a> to create or join a league.`}</section>
   <section><h2>Leagues</h2>${leagues.length ? table(["League", "Teams", "Status", ""], leagues.map((l) => [
     esc(l.name), `${l.teams.length}/${l.max_teams}`, esc(l.status),
     `<a href="#league-${l.id}">${mine(l) ? "Open (yours)" : "View"}</a>`])) : `<p class="dim">No leagues yet. Start the first one.</p>`}</section>`;
   onSubmit("new", async (v) => {
     const id = await q(sb.rpc("create_league", { p_name: v.name, p_mode: mode, p_max: Number(v.max), p_team: v.team }));
+    if (v.pace) await setPace(id, v.pace);
     if (v.opp === "bots") await q(sb.rpc("add_bots", { p_league: id }));
     location.hash = "league-" + id;
   });
@@ -157,6 +159,7 @@ async function leagueView(id, me) {
     ${!user ? `<a href="#signin">Sign in</a> to join.` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
     ${boss && teams.some((t) => t.is_bot) ? `<form id="unbot"><button class="plain">Remove robots</button></form>` : ""}
+    ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set pace</button></form>` : league.pick_seconds ? `<p class="dim">Pick clock: ${clockText(league.pick_seconds)} per pick</p>` : ""}
     ${boss ? `<form id="start"><button>Start the draft</button></form>` : ""}</section>`;
   } else {
     scores = await q(sb.from("team_week_scores").select("*").eq("league_id", id));
@@ -171,6 +174,7 @@ async function leagueView(id, me) {
   onSubmit("join", (v) => act("join_league", { p_league: id, p_team: v.team })());
   onSubmit("bot", (v) => act("add_bots", { p_league: id, p_count: v.count ? Number(v.count) : null })());
   onSubmit("unbot", act("remove_bots", { p_league: id }));
+  onSubmit("pace", async (v) => { await setPace(id, v.pace); render(); });
   onSubmit("start", act("start_draft", { p_league: id }));
   // Refresh while waiting on other people, without wiping anything being typed.
   if (league.status !== "active") timer = setTimeout(() => {
@@ -181,6 +185,7 @@ async function leagueView(id, me) {
 
 async function render() {
   clearTimeout(timer);
+  clearInterval(draft.tick);
   const me = ++run, hash = location.hash.slice(1) || "season";
   for (const m in MODES) $("nav-" + m).className = hash === m ? "on" : "";
   if (!sb) { $("app").innerHTML = `<section><h2>Almost there</h2><p>Add your Supabase URL and publishable key to <code>config.js</code>. The README has the steps.</p></section>`; return; }

@@ -36,3 +36,6 @@ Run `supabase/bots.sql` after `supabase/profiles.sql`.
 
 ## Draft room
 Run `supabase/draft.sql` after `supabase/bots.sql`.
+
+## Pick clock
+Run `supabase/timer.sql` after `supabase/draft.sql`.
