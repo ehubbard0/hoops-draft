@@ -242,3 +242,9 @@ body.drafting main{max-width:1320px;margin-top:0}
 .hot{color:var(--accent)}
 .seed{display:inline-block;min-width:26px;color:var(--dim);font-weight:800}.seed.in{color:var(--accent)}
 .champ{background:var(--sign)}
+/* Takeover */
+.took{background:var(--sign)}.took .lineup li{border-color:#1b1b1d40}.took .stamp{font:400 21px var(--mark)}.took .dim,.took small{color:var(--ink)}
+.took.shut .stamp{visibility:hidden}.took #grab{margin:4px 0 14px}.took .bench{opacity:.65}
+.took.open .yours .stamp{animation:stamp .35s both}.took.open .yours:nth-child(2) .stamp{animation-delay:.12s}.took.open .yours:nth-child(3) .stamp{animation-delay:.24s}.took.open .yours:nth-child(n+4) .stamp{animation-delay:.36s}
+@keyframes stamp{from{opacity:0;transform:scale(2.2) rotate(-12deg)}}
+@media(prefers-reduced-motion:reduce){.took .stamp{animation:none!important}}

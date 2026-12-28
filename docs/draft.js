@@ -9,7 +9,7 @@ const clockText = (s) => {
 };
 const setPace = (id, v) => q(sb.rpc("set_pace", { p_league: id, p_seconds: v ? Number(v) : null }));
 
-const draft = { league: "", tab: "players", pos: "all", sort: "proj", limit: 50, pool: [], list: [], info: new Map(), seen: null, sure: 0 };
+const draft = { league: "", tab: "players", pos: "all", sort: "proj", limit: 50, pool: [], list: [], info: new Map(), seen: null, sure: 0, seeds: new Map() };
 
 const slotFor = (pick, n) => (Math.floor(pick / n) % 2 ? n - 1 - (pick % n) : pick % n);
 const spotName = (p) => (p && p !== "NA" ? p : "");
@@ -25,7 +25,7 @@ async function draftRoom(league, teams, picks, me) {
 
   const findPool = () => {
     let query = sb.from("draft_pool").select("*").order(draft.sort, { ascending: false }).order("id").limit(draft.limit);
-    if (league.mode === "madness") query = query.eq("in_tournament", true);
+    if (league.mode === "takeover") query = query.eq("in_tournament", true);
     if (picks.length) query = query.not("id", "in", `(${[...taken.keys()].join(",")})`);
     if (draft.pos !== "all") query = query.in("position", POSITIONS[draft.pos][1]);
     if (search) query = query.ilike("name", `%${search}%`);
@@ -36,6 +36,7 @@ async function draftRoom(league, teams, picks, me) {
     myTeam ? q(sb.from("draft_queues").select("players").eq("team_id", myTeam.id).maybeSingle()) : null,
     league.pick_deadline ? q(sb.rpc("draft_clock", { p_league: league.id })) : null,
   ]);
+  if (league.mode === "takeover" && !draft.seeds.size) draft.seeds = new Map((await q(sb.from("tourney_teams").select("team, seed"))).map((t) => [t.team, t.seed]));
   const end = seconds === null ? null : Date.now() + Number(seconds) * 1000;
   draft.pool = pool;
   if (!draft.saving) draft.list = (saved?.players || []).map(Number);
@@ -65,7 +66,7 @@ async function draftRoom(league, teams, picks, me) {
   };
   const draftButton = (id) => (myTurn ? `<button type="button" class="take" data-take="${id}">${draft.sure === id ? "Sure?" : "Draft"}</button>` : "");
   const who = (p, id, small) => `<button type="button" class="who-btn" data-info="${id}">${badge(p, colors)}<span><b>${esc(p.name)}</b><small>${small}</small></span></button>`;
-  const where = (p) => [esc(p.team), esc(spotName(p.position))].filter(Boolean).join(" &middot; ");
+  const where = (p) => [esc(p.team), draft.seeds.get(p.team) && league.mode === "takeover" ? `${Number(draft.seeds.get(p.team))} seed` : "", esc(spotName(p.position))].filter(Boolean).join(" &middot; ");
   const poolRows = () => draft.pool.map((p) => {
     const id = Number(p.id);
     return `<li>${who(p, id, where(p))}${Object.keys(SORTS).map((k) => `<span${k === draft.sort ? ' class="big"' : ""}>${Number(p[k]).toFixed(1)}</span>`).join("")}${myTeam ? star(id) : ""}${draftButton(id)}</li>`;
@@ -78,7 +79,7 @@ async function draftRoom(league, teams, picks, me) {
     : `<p class="dim">Tap a star to line up players you want. If your clock runs out, you get the first one left.</p>`}`;
 
   const count = (k) => mine.filter((p) => POSITIONS[k][1].includes(p.players.position)).length;
-  const teamHtml = `<h2>My team <small>${mine.length}/${league.roster_size}</small></h2><p class="dim">Guards ${count("g")}, forwards ${count("f")}, centers ${count("c")}.${league.lineup ? " Each week you start 2 guards, 2 forwards or centers, and 1 of any position." : ""}</p>
+  const teamHtml = `<h2>My team <small>${mine.length}/${league.roster_size}</small></h2><p class="dim">Guards ${count("g")}, forwards ${count("f")}, centers ${count("c")}.${league.lineup ? " Each week you start 2 guards, 2 forwards or centers, and 1 of any position." : " Each weekend you start 5, at any position."}</p>
     <ol class="squad">${Array.from({ length: league.roster_size }, (_, i) => (mine[i] ? `<li>${who(mine[i].players, Number(mine[i].player_id), where(mine[i].players))}</li>` : `<li class="open"><span>${i + 1}</span>Open spot</li>`)).join("")}</ol>`;
 
   const board = `<div class="scroll"><table class="wall"><tr><th>Rd</th>${teams.map((t) => `<th class="${t === myTeam ? "me" : ""}">${teamTag(t)}</th>`).join("")}</tr>${Array.from({ length: league.roster_size }, (_, r) =>

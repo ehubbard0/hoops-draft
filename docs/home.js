@@ -22,11 +22,12 @@ const teamTag = (t) => `<span class="teamtag">${teamLogo(t)}<span>${esc(t.name)}
 async function teamCards() {
   const mine = await q(sb.from("teams").select("*, leagues(*)").eq("user_id", user.id));
   const ids = mine.map((t) => t.league_id);
-  const [teams, scores, offers] = ids.length ? await Promise.all([
+  const [teams, scores, results, offers] = ids.length ? await Promise.all([
     q(sb.from("teams").select("*").in("league_id", ids).order("slot")),
     q(sb.from("team_week_scores").select("*").in("league_id", ids)),
+    q(sb.from("takeovers").select("*").in("league_id", ids)),
     waitingFor(mine.map((t) => t.id)),
-  ]) : [[], [], []];
+  ]) : [[], [], [], []];
   const rank = { drafting: 0, active: 1, open: 2 };
   mine.sort((a, b) => rank[a.leagues.status] - rank[b.leagues.status]);
 
@@ -34,10 +35,15 @@ async function teamCards() {
   const card = (t) => {
     const l = t.leagues, all = teams.filter((x) => x.league_id === l.id);
     const own = all.find((x) => x.id === t.id) || t;
-    let line = "";
+    let line = "", act = l.status === "active" && l.lineup ? `<a href="#lineup/${l.id}">Set lineup</a>` : "";
     if (l.status === "drafting") line = `<b class="hot">Draft in progress</b>`;
     else if (l.status === "open") line = `Waiting for teams (${all.length}/${l.max_teams})`;
-    else if (l.mode === "madness") line = `${scores.filter((s) => s.team_id === t.id).reduce((n, s) => n + Number(s.points), 0).toFixed(1)} points`;
+    else if (l.mode === "takeover") {
+      const s = takeover(all, scores, results.filter((r) => r.league_id === l.id)), side = s.side(own), foe = s.champion ? null : s.pairs(s.k).find((m) => m.includes(side)).find((x) => x !== side);
+      if (foe && !game) game = { href: `#clash/${l.id}/${s.k}/${side.id}`, sides: [side, foe].map((x) => [x.name, s.pts(x, s.k).toFixed(1)]) };
+      line = `${side === own ? "" : `You're on ${esc(side.name)}'s side. `}${s.champion ? (side === own ? `<b class="hot">You took over everything</b>` : "Your side won it all") : `${WEEKENDS[s.k].name}: ${s.pts(side, s.k).toFixed(1)} to ${s.pts(foe, s.k).toFixed(1)} vs ${esc(foe.name)}`}`;
+      act = s.champion ? "" : `<a href="#five/${l.id}">${s.captain(side).id === own.id ? "Set your five" : "Help pick the five"}</a>`;
+    }
     else {
       const s = season(l, all, scores.filter((x) => x.league_id === l.id)), r = s.rec.get(t.id);
       const pair = s.over ? null : s.pairs(s.w).find((m) => m.some((x) => x?.id === t.id));
@@ -46,7 +52,7 @@ async function teamCards() {
       line = s.champion?.id === t.id ? `<b class="hot">You won the title</b>` : s.over ? `Season complete &middot; ${r.w}-${r.l}-${r.t}` : `${r.w}-${r.l}-${r.t} &middot; ${weekName(s, s.w)}: ${opp ? `${s.pts(own, s.w).toFixed(1)} to ${s.pts(opp, s.w).toFixed(1)} vs ${esc(opp.name)}` : "bye week"}`;
     }
     return `<section class="card" style="border-left-color:${teamStyle(own).bg}">${teamLogo(own, true)}<div><h2>${esc(own.name)}</h2><p class="dim">${esc(l.name)} &middot; ${rules(l)[0]}</p><p>${line}</p>${offers.some((o) => o.to_team === t.id) ? `<p><a class="hot" href="#trades/${l.id}"><b>Trade offer waiting &rarr;</b></a></p>` : ""}
-      <p class="actions"><a class="btn" href="#league-${l.id}">${l.status === "drafting" ? "Go to draft" : "Open league"}</a>${l.status === "active" && l.lineup ? `<a href="#lineup/${l.id}">Set lineup</a>` : ""}<a href="#team/${t.id}">Customize</a></p></div></section>`;
+      <p class="actions"><a class="btn" href="#league-${l.id}">${l.status === "drafting" ? "Go to draft" : "Open league"}</a>${act}<a href="#team/${t.id}">Customize</a></p></div></section>`;
   };
   const html = mine.length ? mine.map(card).join("") : `<section><h2>No teams yet</h2><p>Start a league or open a friend's invite link.</p><a class="btn" href="#season">Find a league</a></section>`;
   return { html, game };
@@ -71,7 +77,7 @@ async function homeView(me) {
   ${user ? "" : `<a class="cta" href="#signup">Start playing</a>`}</div>
   <div class="signs${mine?.game ? "" : " plain"}">${(mine?.game?.sides || [["Draft your", "10"], ["Start your", "5"]]).map(sign).join("")}</div></div><div class="crowd"></div>
   ${user ? title("My Teams", "#teams", "See all") + mine.html + title("Leagues", "#season", "See all") : ""}
-  <div class="modes">${Object.entries(MODES).map(([k, v]) => `<section><h3>${v[0]}</h3><p class="dim">${v[1]}</p><a class="btn" href="#${k}">${k === "season" ? "Start or join" : "See pools"}</a></section>`).join("")}</div>
+  <div class="modes">${Object.entries(MODES).map(([k, v]) => `<section><h3>${v[0]}</h3><p class="dim">${v[1]}</p><a class="btn" href="#${k}">Start or join</a></section>`).join("")}</div>
   ${joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : ""}`;
 }
 

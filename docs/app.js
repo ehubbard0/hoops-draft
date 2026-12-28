@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const MODES = {
   season: ["Starting Five", "Draft 10 players. Each week, start 5 and pick a captain, then face another team. Playoffs end March 14, during conference tournament week."],
-  madness: ["Tourney Pool", "Snake-draft 8 tournament players. Every point they score in the NCAA tournament counts. Drafts open after Selection Sunday, March 14."],
+  takeover: ["Takeover", "The March game. 8 teams draft 8 tournament players each. Beat a friend over a weekend and you take their players, and they join your side."],
 };
 // Leagues made before lineups keep the rules they started with.
 const rules = (l) => (l.mode === "season" && !l.lineup ? ["Season Draft", "Draft 8 players. Each Monday to Sunday, your best 5 count. Weekly matchups through March 14."] : MODES[l.mode]);
@@ -77,15 +77,15 @@ async function lobby(mode, me) {
   <section><h2>Start a league</h2>${user ? `<form id="new">
     <input name="name" placeholder="League name" minlength="3" maxlength="40" required>
     <input name="team" placeholder="Your team name" minlength="2" maxlength="30" required>
-    <select name="max">${[4, 6, 8, 10, 12, 2].map((n) => `<option value="${n}">${n} teams</option>`).join("")}</select>
+    ${mode === "takeover" ? "" : `<select name="max" aria-label="Teams">${[4, 6, 8, 10, 12, 2].map((n) => `<option value="${n}">${n} teams</option>`).join("")}</select>`}
     <select name="opp" aria-label="Opponents"><option value="people">Play friends</option><option value="bots">Play robots</option></select>
     ${paceSelect(90)}
-    <button>Create</button></form>` : `<a href="#signin">Sign in</a> to create or join a league.`}</section>
+    <button>Create</button></form>${mode === "takeover" ? `<p class="dim">Invite friends now. The draft opens after the bracket comes out on March 14, and has to start by March 17.</p>` : ""}` : `<a href="#signin">Sign in</a> to create or join a league.`}</section>
   <section><h2>Leagues</h2>${leagues.length ? table(["League", "Teams", "Status", ""], leagues.map((l) => [
     esc(l.name), `${l.teams.length}/${l.max_teams}`, esc(l.status),
     `<a href="#league-${l.id}">${mine(l) ? "Open (yours)" : "View"}</a>`])) : `<p class="dim">No leagues yet. Start the first one.</p>`}</section>`;
   onSubmit("new", async (v) => {
-    const id = await q(sb.rpc("create_league", { p_name: v.name, p_mode: mode, p_max: Number(v.max), p_team: v.team }));
+    const id = await q(sb.rpc("create_league", { p_name: v.name, p_mode: mode, p_max: Number(v.max || 8), p_team: v.team }));
     if (v.pace) await setPace(id, v.pace);
     if (v.opp === "bots") await q(sb.rpc("add_bots", { p_league: id }));
     location.hash = "league-" + id;
@@ -143,10 +143,6 @@ const weekName = (s, k) => (k < s.regular ? `Week ${k + 1}` : k < s.total - 1 ? 
 
 function standings(league, teams, scores) {
   const total = (t) => scores.filter((s) => s.team_id === t.id).reduce((n, s) => n + Number(s.points), 0);
-  if (league.mode === "madness") {
-    return `<section><h2>Standings</h2>${table(["Team", "Points"], teams.map((t) => [t, total(t)])
-      .sort((a, b) => b[1] - a[1]).map(([t, p]) => [`<a href="#match/${league.id}/0/${t.id}">${teamTag(t)}</a>`, p.toFixed(1)]))}</section>`;
-  }
   const s = season(league, teams, scores), { first, w, rec, pts } = s;
   const WEEK = 7 * 864e5, date = (k) => new Date(first + k * WEEK).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const side = (t, o) => (t ? `<div class="${o && pts(t, w) > pts(o, w) ? "up" : ""}">${teamTag(t)} <b>${pts(t, w).toFixed(1)}</b></div>` : `<div>Bye</div>`);
@@ -169,9 +165,10 @@ async function leagueView(id, me) {
   const n = teams.length, round = Math.floor(league.pick_number / n), i = league.pick_number % n;
   if (league.status === "drafting") return draftRoom(league, teams, picks, me);
   leaveDraft();
+  if (league.mode === "takeover" && league.status === "active") return takeoverView(league, teams, me);
   let top = "", scores = [], spots = [], moves = [], trades = [], traded = new Map();
   if (league.status === "open") {
-    top = `<section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.</p><button id="invite">Copy invite link</button>
+    top = `<section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p><button id="invite">Copy invite link</button>
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
     ${!user ? `<a href="#signup">Create an account</a> or <a href="#signin">sign in</a> to join.` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
@@ -227,7 +224,7 @@ async function render() {
   if (!(hash in AUTH) && !hash.includes("=")) lastPage = hash;
   // Help stands alone; everything else sits under Home, in My Teams or Leagues.
   const section = hash === "help" ? "help" : hash === "account" ? "" : "home";
-  const part = hash === "teams" || hash.startsWith("team/") ? "teams" : hash in MODES || /^(league-|match\/|moves\/|trades\/|lineup\/)/.test(hash) ? "leagues" : "";
+  const part = hash === "teams" || hash.startsWith("team/") ? "teams" : hash in MODES || /^(league-|match\/|moves\/|trades\/|lineup\/|five\/|clash\/)/.test(hash) ? "leagues" : "";
   for (const x of ["home", "help"]) $("nav-" + x).className = section === x ? "on" : "";
   for (const x of ["teams", "leagues"]) $("nav-" + x).className = part === x ? "on" : "";
   $("subnav").hidden = section !== "home" || hash in AUTH;
@@ -241,6 +238,8 @@ async function render() {
     else if (hash.startsWith("match/")) { const [, l, w, t] = hash.split("/"); await matchView(l, Number(w), t, me); }
     else if (hash.startsWith("moves/")) await movesView(hash.slice(6), me);
     else if (hash.startsWith("lineup/")) { if (user) await lineupView(hash.slice(7), me); else authView("signin"); }
+    else if (hash.startsWith("five/")) { if (user) await fiveView(hash.slice(5), me); else authView("signin"); }
+    else if (hash.startsWith("clash/")) { const [, l, i, t] = hash.split("/"); await clashView(l, Number(i), t, me); }
     else if (hash.startsWith("trades/")) { const [, l, t] = hash.split("/"); await tradesView(l, t, me); }
     else if (hash.startsWith("league-")) await leagueView(hash.slice(7), me);
     else if (hash.startsWith("player-")) await playerView(Number(hash.slice(7)), me);

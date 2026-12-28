@@ -1,6 +1,6 @@
 # Heave
 
-A public college basketball fantasy site with two separate games: a season draft league and a March Madness pool. Free to play.
+A public college basketball fantasy site with two separate games: a season draft league and Takeover, a March knockout game. Free to play.
 
 ## Setup (about 30 minutes)
 
@@ -19,7 +19,7 @@ Test with two accounts in two browsers before sharing the link.
 Points 1, rebounds 1.2, assists 1.5, steals 3, blocks 3, turnovers -1.
 
 ## In March
-On Selection Sunday (March 14), fill in `scripts/tournament_teams.txt` and run the `tournament` job. Drafts need to finish before the Opening Round on March 16; anything played before a draft ends does not count.
+The morning sync loads the bracket after it comes out on March 14, then tracks who's been knocked out. To load it the same night, run the `march` job. If the stats feed is late, list the teams in `scripts/tournament_teams.txt` first. Takeover drafts have to start by March 17, and any still going on the morning of March 18 finish themselves.
 
 ## Limits to know
 - The draft has no timer. The commissioner can autopick for someone who is away.
@@ -63,3 +63,6 @@ Run `supabase/queue.sql` after `supabase/account.sql`. It saves the players each
 
 ## Starting Five
 Run `supabase/lineups.sql` after `supabase/queue.sql`, then the **schedule** and **positions** jobs in the Sync stats action. New season leagues draft 10 players and set a weekly lineup with a captain. Leagues made before this keep their old rules. The morning sync loads the next three weeks of games and locks lineups, and a week with no lineup set reuses the last one. Missing positions come from ESPN's team rosters; a player with none fits any spot.
+
+## Takeover
+Run `supabase/takeover.sql` after `supabase/lineups.sql`. The daily sync's `march` step moves players the morning after each weekend: March 18 to 21, March 25 to 28 and April 3 to 5. It waits if a loser or a box score is still missing.

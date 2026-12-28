@@ -16,15 +16,17 @@ create table public.tourney_teams (
   seed int,
   out_on date                         -- the day they lost
 );
+-- Its own id, because a key of league + team would make "teams of a league" ambiguous to the API.
 create table public.takeovers (
-  league_id uuid references public.leagues(id) on delete cascade,
-  week date,                          -- first day of the weekend
+  id bigint generated always as identity primary key,
+  league_id uuid not null references public.leagues(id) on delete cascade,
+  week date not null,                 -- first day of the weekend
   winner uuid not null references public.teams(id) on delete cascade,
-  loser uuid references public.teams(id) on delete cascade,
+  loser uuid not null references public.teams(id) on delete cascade,
   winner_points numeric not null,
   loser_points numeric not null,
   players bigint[] not null,          -- who changed teams
-  primary key (league_id, week, loser)
+  unique (league_id, week, loser)
 );
 -- A five that a helper would start.
 create table public.suggestions (
@@ -171,7 +173,8 @@ begin
           update roster_spots set to_date = nxt where team_id = lost and to_date is null and player_id = any(taken);
           insert into roster_spots(league_id, team_id, player_id, from_date) select l.id, won, x, nxt from unnest(taken) x;
         end if;
-        insert into takeovers values (l.id, w.starts, won, lost, won_pts, lost_pts, taken);
+        insert into takeovers(league_id, week, winner, loser, winner_points, loser_points, players)
+          values (l.id, w.starts, won, lost, won_pts, lost_pts, taken);
         select coalesce(max(side_rank), 0) into behind from teams where side_of = won;
         update teams set side_rank = behind + 1 + case when id = lost then 0 else side_rank end, side_of = won
           where id = lost or side_of = lost;
