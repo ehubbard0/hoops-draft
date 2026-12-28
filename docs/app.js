@@ -6,7 +6,7 @@ const MODES = {
 };
 const cfg = window.CONFIG || {};
 const sb = cfg.url && cfg.key ? supabase.createClient(cfg.url, cfg.key) : null;
-let user = null, search = "", timer = null, run = 0, lastPage = "season";
+let user = null, search = "", timer = null, run = 0, lastPage = "home";
 
 function say(text) { $("msg").textContent = text || ""; $("msg").hidden = !text; if (text) $("msg").scrollIntoView({ block: "nearest" }); }
 async function q(promise) { const { data, error } = await promise; if (error) throw error; return data; }
@@ -92,7 +92,8 @@ async function lobby(mode, me) {
   const mine = (l) => l.teams.some((t) => t.user_id === user?.id);
   leagues.sort((a, b) => mine(b) - mine(a));
   const hero = mode === "season" ? `<h1>Draft it. Sweat it. <em>Win the week.</em></h1><p class="dim">College hoops fantasy with your friends. Free to play.</p>` : `<h1>Survive and <em>advance.</em></h1>`;
-  $("app").innerHTML = `${hero}${user ? "" : `<a class="cta" href="#signin">Start a league</a>`}<h2>${MODES[mode][0]}</h2><p class="dim">${MODES[mode][1]}</p>
+  $("app").innerHTML = `<div class="segment">${Object.entries(MODES).map(([k, v]) => `<a href="#${k}" class="${k === mode ? "on" : ""}">${v[0]}</a>`).join("")}</div>
+  ${hero}${user ? "" : `<a class="cta" href="#signin">Start a league</a>`}<p class="dim">${MODES[mode][1]}</p>
   <section><h2>Start a league</h2>${user ? `<form id="new">
     <input name="name" placeholder="League name" minlength="3" maxlength="40" required>
     <input name="team" placeholder="Your team name" minlength="2" maxlength="30" required>
@@ -120,12 +121,8 @@ function matchups(teams, w) {
 }
 const day = (s) => Date.parse(s + "T12:00:00Z");
 
-function standings(league, teams, scores) {
-  const total = (t) => scores.filter((s) => s.team_id === t.id).reduce((n, s) => n + Number(s.points), 0);
-  if (league.mode === "madness") {
-    return `<section><h2>Standings</h2>${table(["Team", "Points"], teams.map((t) => [t, total(t)])
-      .sort((a, b) => b[1] - a[1]).map(([t, p]) => [`<a href="#match/${league.id}/0/${t.id}">${esc(t.name)}</a>`, p.toFixed(1)]))}</section>`;
-  }
+// Records so far and the week being played.
+function season(league, teams, scores) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const WEEK = 7 * 864e5, first = day(league.starts_on), end = day("2027-03-14");
   const pts = (t, w) => Number(scores.find((s) => s.team_id === t.id && day(s.week) === first + w * WEEK)?.points || 0);
@@ -139,13 +136,24 @@ function standings(league, teams, scores) {
       rec.get(b.id)[d < 0 ? "w" : d > 0 ? "l" : "t"]++;
     }
   }
+  return { first, end, w, rec, pts, over: first + w * WEEK > end };
+}
+
+function standings(league, teams, scores) {
+  const total = (t) => scores.filter((s) => s.team_id === t.id).reduce((n, s) => n + Number(s.points), 0);
+  if (league.mode === "madness") {
+    return `<section><h2>Standings</h2>${table(["Team", "Points"], teams.map((t) => [t, total(t)])
+      .sort((a, b) => b[1] - a[1]).map(([t, p]) => [`<a href="#match/${league.id}/0/${t.id}">${teamTag(t)}</a>`, p.toFixed(1)]))}</section>`;
+  }
+  const { first, end, w, rec, pts } = season(league, teams, scores);
+  const WEEK = 7 * 864e5;
   const sorted = teams.slice().sort((a, b) => rec.get(b.id).w - rec.get(a.id).w || total(b) - total(a));
-  const side = (t, o) => (t ? `<div class="${o && pts(t, w) > pts(o, w) ? "up" : ""}">${esc(t.name)} <b>${pts(t, w).toFixed(1)}</b></div>` : `<div>Bye</div>`);
+  const side = (t, o) => (t ? `<div class="${o && pts(t, w) > pts(o, w) ? "up" : ""}">${teamTag(t)} <b>${pts(t, w).toFixed(1)}</b></div>` : `<div>Bye</div>`);
   const current = first + w * WEEK <= end
     ? `<section><h2>Week ${w + 1} matchups</h2><p class="dim">Starts ${new Date(first + w * WEEK).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>${matchups(teams, w).map(([a, b]) => `<a class="match" href="#match/${league.id}/${w}/${(a || b).id}">${side(a, b)}${side(b, a)}<small>See player scores &rarr;</small></a>`).join("")}</section>`
     : `<section><h2>Season complete</h2></section>`;
   return current + `<section><h2>Standings</h2>${table(["Team", "W-L-T", "Points"], sorted.map((t) => {
-    const r = rec.get(t.id); return [`<a href="#match/${league.id}/${Math.max(0, w - 1)}/${t.id}">${esc(t.name)}</a>`, `${r.w}-${r.l}-${r.t}`, total(t).toFixed(1)];
+    const r = rec.get(t.id); return [`<a href="#match/${league.id}/${Math.max(0, w - 1)}/${t.id}">${teamTag(t)}</a>`, `${r.w}-${r.l}-${r.t}`, total(t).toFixed(1)];
   }))}</section>`;
 }
 
@@ -178,7 +186,7 @@ async function leagueView(id, me) {
   const colors = await teamColors(roster.map((p) => p.players));
   if (me !== run) return;
   $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${MODES[league.mode][0]}. ${MODES[league.mode][1]}</p>${top}
-  <section><h2>Rosters</h2>${teams.map((t) => `<h3>${esc(t.name)}${t === myTeam ? " (you)" : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>${table(["Player", "Team"],
+  <section><h2>${league.status === "open" ? "Teams" : "Rosters"}</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>${league.status === "open" ? "" : table(["Player", "Team"],
     roster.filter((p) => p.team_id === t.id).map((p) => [playerLink(p.players, p.player_id, colors), esc(p.players.team)]))}`).join("")}</section>
   ${moves.length ? `<section><h2>Recent moves</h2>${moves.map((m) => `<p><b>${esc(teams.find((t) => t.id === m.team_id)?.name)}</b> added ${esc(m.players.name)}, dropped ${esc(m.dropped?.name)}</p>`).join("")}</section>` : ""}`;
   if ($("invite")) $("invite").onclick = async () => {
@@ -201,16 +209,18 @@ async function leagueView(id, me) {
 async function render() {
   clearTimeout(timer);
   clearInterval(draft.tick);
-  const me = ++run, hash = location.hash.slice(1) || "season";
-  for (const m in MODES) $("nav-" + m).className = hash === m ? "on" : "";
+  const me = ++run, hash = location.hash.slice(1) || (user ? "home" : "season");
   if (!sb) { $("app").innerHTML = `<section><h2>Almost there</h2><p>Add your Supabase URL and publishable key to <code>config.js</code>. The README has the steps.</p></section>`; return; }
   renderAccount();
   if (hash !== "signin" && hash !== "newpassword" && !hash.includes("=")) lastPage = hash;
-  for (const x of ["help"]) $("nav-" + x).className = hash === x ? "on" : "";
+  const section = hash === "help" ? "help" : hash === "home" || hash.startsWith("team/") ? "home" : "season";
+  for (const x of ["home", "season", "help"]) $("nav-" + x).className = section === x ? "on" : "";
   if (!hash.startsWith("league-")) document.body.classList.remove("drafting");
   try {
     if (hash === "signin") signInView();
     else if (hash === "help") helpView();
+    else if (hash === "home") { if (user) await homeView(me); else await lobby("season", me); }
+    else if (hash.startsWith("team/")) { if (user) await teamView(hash.slice(5), me); else signInView(); }
     else if (hash === "newpassword") newPasswordView();
     else if (hash.startsWith("match/")) { const [, l, w, t] = hash.split("/"); await matchView(l, Number(w), t, me); }
     else if (hash.startsWith("moves/")) await movesView(hash.slice(6), me);

@@ -120,3 +120,30 @@ a.match small{display:block;padding:4px 14px;color:var(--dim);border-top:1px sol
 .drop{display:grid;gap:4px;width:100%;font-weight:600}
 .drop select{width:100%}
 #seek{margin-bottom:8px}#seek input{flex:1;min-width:0}
+.teamtag{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.logo-badge{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;border:2px solid;font:800 14px/1 var(--head);font-style:normal}
+.logo-badge.big{width:68px;height:68px;border-width:3px;border-radius:16px;font-size:32px}
+.order .logo-badge,.board .logo-badge{width:22px;height:22px;border-width:1px;font-size:11px}
+.teamhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.teamhead a{font:400 14px Barlow,sans-serif;text-transform:none}
+.segment{display:flex;background:var(--card);border:1px solid var(--line);padding:4px;gap:4px;margin:12px 0}
+.segment a{flex:1;text-align:center;padding:9px;color:var(--dim);text-decoration:none;font:800 18px var(--head);text-transform:uppercase}
+.segment a.on{background:var(--accent);color:var(--bg)}
+section.card{display:flex;gap:14px;align-items:flex-start;border-left:6px solid}
+.card h2{margin:0}.card p{margin:4px 0}.card>div{min-width:0}
+.card .hot{color:var(--accent)}
+.actions{display:flex;align-items:center;gap:16px;padding-top:6px}
+a.btn{display:inline-block;background:var(--accent);color:var(--bg);text-decoration:none;font:800 17px var(--head);text-transform:uppercase;padding:8px 14px}
+.preview{display:flex;align-items:center;gap:16px;background:var(--raise);padding:16px;font:800 28px var(--head);text-transform:uppercase}
+#edit input:not([type=color]){width:100%}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.swatches button[data-color],.swatches button[data-accent]{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.swatches button.chip{font-size:22px;width:48px;height:44px;padding:0}
+.swatches button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}
+.swatches input[type=color]{width:52px;height:40px;padding:2px}
+@media(max-width:719px){
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:0;margin:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav a{flex:1;text-align:center;padding:16px 4px;margin:0}
+  nav a.on{box-shadow:inset 0 3px 0 var(--accent);border:0}
+  body{padding-bottom:72px}
+}
+#edit>section,#edit>.preview{width:100%}

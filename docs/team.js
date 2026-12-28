@@ -32,7 +32,7 @@ async function matchView(id, w, teamId, me) {
     const list = [...rows.values()].sort((a, b) => b.points - a.points);
     const counts = (x, i) => x.games > 0 && (!season || i < 5);
     const total = list.reduce((n, x, i) => n + (counts(x, i) ? x.points : 0), 0);
-    return `<section><h2 class="total">${esc(t.name)} <b>${total.toFixed(1)}</b></h2><ul class="lineup">${list.map((x, i) =>
+    return `<section><h2 class="total">${teamTag(t)} <b>${total.toFixed(1)}</b></h2><ul class="lineup">${list.map((x, i) =>
       `<li class="${counts(x, i) ? "" : "bench"}">${playerLink(x.s.players, x.s.player_id, colors, true)}<span class="num"><b>${x.points.toFixed(1)}</b>${x.games} game${x.games === 1 ? "" : "s"}</span></li>`).join("")}</ul></section>`;
   };
   const nav = (k, label) => (k >= 0 && k <= last ? `<a href="#match/${id}/${k}/${team.id}">${label}</a>` : "<span></span>");

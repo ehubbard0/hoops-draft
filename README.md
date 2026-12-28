@@ -45,3 +45,6 @@ Run `supabase/moves.sql` after `supabase/timer.sql`. The daily sync then makes t
 
 ## Password reset emails
 Supabase only emails project members until you add custom SMTP (Authentication > Emails). Also set the site URL under Authentication > URL Configuration.
+
+## Team customization
+Run `supabase/custom.sql` after `supabase/moves.sql`.

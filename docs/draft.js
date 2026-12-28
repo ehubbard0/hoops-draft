@@ -40,7 +40,7 @@ async function draftRoom(league, teams, picks, me) {
   const subText = !myTeam || myTurn ? "" : now + wait >= total ? "Your team is complete" : `You're up in ${wait} pick${wait === 1 ? "" : "s"}`;
   const upNext = Array.from({ length: Math.min(6, total - now) }, (_, i) => {
     const t = teams[slotFor(now + i, n)];
-    return `<li class="${i ? "" : "now"}${t === myTeam ? " me" : ""}"><small>Pick ${now + i + 1}</small>${esc(t.name)}</li>`;
+    return `<li class="${i ? "" : "now"}${t === myTeam ? " me" : ""}"><small>Pick ${now + i + 1}</small>${teamTag(t)}</li>`;
   }).join("");
 
   const mine = picks.filter((p) => p.team_id === myTeam?.id);
@@ -58,7 +58,7 @@ async function draftRoom(league, teams, picks, me) {
     <form id="pick"><ul class="pool">${rows || `<li class="dim">No players match.</li>`}</ul></form>`;
   const roster = `<h2>My team <span class="dim">${mine.length}/${league.roster_size}</span></h2><ol class="slots">${Array.from({ length: league.roster_size }, (_, i) =>
     mine[i] ? `<li>${playerLink(mine[i].players, mine[i].player_id, colors, true)}</li>` : `<li class="empty">Open spot</li>`).join("")}</ol>`;
-  const board = `<div class="scroll"><table class="board"><tr><th>Rd</th>${teams.map((t) => `<th>${esc(t.name)}</th>`).join("")}</tr>${Array.from({ length: league.roster_size }, (_, r) =>
+  const board = `<div class="scroll"><table class="board"><tr><th>Rd</th>${teams.map((t) => `<th>${teamTag(t)}</th>`).join("")}</tr>${Array.from({ length: league.roster_size }, (_, r) =>
     `<tr><th>${r + 1}</th>${teams.map((t) => {
       const p = picks.find((x) => Math.floor(x.pick_number / n) === r && x.team_id === t.id);
       const next = !p && Math.floor(now / n) === r && t === onClock;

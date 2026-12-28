@@ -1,0 +1,92 @@
+// My Teams home screen and team customization. Uses the helpers in app.js.
+const SWATCHES = ["#d7ff3e", "#ff5a36", "#1d6fe0", "#7a1230", "#0f7a4f", "#6b34c9", "#f2b705", "#e7398a", "#101820", "#f4f6f8"];
+const LOGOS = ["🏀", "🔥", "⚡", "🐺", "🦅", "🐻", "🐯", "🦈", "🐐", "👑", "💀", "🚀"];
+const inkOn = (bg) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? "#0b0d10" : "#ffffff";
+};
+const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => Array.from(w)[0]).join("").slice(0, 2).toUpperCase();
+
+// A team's logo: its own colors and emblem, or a default based on its place in the league.
+function teamStyle(t) {
+  const bg = hex(t.color) || SWATCHES[[2, 3, 4, 5, 1, 7][t.slot % 6]];
+  return { bg, edge: hex(t.accent) || "#ffffff", ink: inkOn(bg), mark: t.emblem || (t.is_bot ? "🤖" : initials(t.name)) };
+}
+function teamLogo(t, big) {
+  const s = teamStyle(t);
+  return `<span class="logo-badge${big ? " big" : ""}" style="background:${s.bg};border-color:${s.edge};color:${s.ink}" aria-hidden="true">${esc(s.mark)}</span>`;
+}
+const teamTag = (t) => `<span class="teamtag">${teamLogo(t)}<span>${esc(t.name)}</span></span>`;
+
+async function homeView(me) {
+  const mine = await q(sb.from("teams").select("*, leagues(*)").eq("user_id", user.id));
+  const ids = mine.map((t) => t.league_id);
+  const [teams, scores] = ids.length ? await Promise.all([
+    q(sb.from("teams").select("*").in("league_id", ids).order("slot")),
+    q(sb.from("team_week_scores").select("*").in("league_id", ids)),
+  ]) : [[], []];
+  if (me !== run) return;
+  const rank = { drafting: 0, active: 1, open: 2 };
+  mine.sort((a, b) => rank[a.leagues.status] - rank[b.leagues.status]);
+
+  const card = (t) => {
+    const l = t.leagues, all = teams.filter((x) => x.league_id === l.id);
+    const own = all.find((x) => x.id === t.id) || t;
+    let line = "";
+    if (l.status === "drafting") line = `<b class="hot">Draft in progress</b>`;
+    else if (l.status === "open") line = `Waiting for teams (${all.length}/${l.max_teams})`;
+    else if (l.mode === "madness") line = `${scores.filter((s) => s.team_id === t.id).reduce((n, s) => n + Number(s.points), 0).toFixed(1)} points`;
+    else {
+      const s = season(l, all, scores.filter((x) => x.league_id === l.id)), r = s.rec.get(t.id);
+      const pair = s.over ? null : matchups(all, s.w).find((m) => m.some((x) => x?.id === t.id));
+      const opp = pair?.find((x) => x && x.id !== t.id);
+      line = s.over ? `Season complete &middot; ${r.w}-${r.l}-${r.t}` : `${r.w}-${r.l}-${r.t} &middot; Week ${s.w + 1}: ${opp ? `${s.pts(own, s.w).toFixed(1)} to ${s.pts(opp, s.w).toFixed(1)} vs ${esc(opp.name)}` : "bye week"}`;
+    }
+    return `<section class="card" style="border-left-color:${teamStyle(own).bg}">${teamLogo(own, true)}<div><h2>${esc(own.name)}</h2><p class="dim">${esc(l.name)} &middot; ${MODES[l.mode][0]}</p><p>${line}</p>
+      <p class="actions"><a class="btn" href="#league-${l.id}">${l.status === "drafting" ? "Go to draft" : "Open league"}</a><a href="#team/${t.id}">Customize</a></p></div></section>`;
+  };
+  $("app").innerHTML = `<h1>My Teams</h1>${mine.length ? mine.map(card).join("") : `<section><h2>No teams yet</h2><p>Start a league or open a friend's invite link.</p><a class="btn" href="#season">Find a league</a></section>`}`;
+}
+
+async function teamView(id, me) {
+  const t = await q(sb.from("teams").select("*").eq("id", id).single());
+  if (me !== run) return;
+  if (t.user_id !== user?.id) { location.hash = "home"; return; }
+  const style = teamStyle(t);
+  const pick = { color: style.bg, accent: style.edge, emblem: t.emblem || "" };
+  const swatches = (key) => `<div class="swatches" role="group">${SWATCHES.map((c) => `<button type="button" data-${key}="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}<input type="color" data-custom="${key}" value="${pick[key]}" aria-label="Any color"></div>`;
+  $("app").innerHTML = `<h1 class="small">Customize team</h1>
+  <form id="edit"><div class="preview" id="preview"></div>
+  <section><h2>Team name</h2><input name="name" value="${esc(t.name)}" minlength="2" maxlength="30" required></section>
+  <section><h2>Main color</h2>${swatches("color")}<h2>Trim color</h2>${swatches("accent")}</section>
+  <section><h2>Logo</h2><div class="swatches">${LOGOS.map((l) => `<button type="button" class="chip" data-logo="${l}">${l}</button>`).join("")}</div>
+  <label class="drop">Or type up to 3 letters<input id="letters" maxlength="3" value="${LOGOS.includes(pick.emblem) ? "" : esc(pick.emblem)}" autocomplete="off"></label></section>
+  <button>Save team</button> <a href="#home">Cancel</a></form>`;
+  const form = $("edit");
+  const paint = () => {
+    const name = form.elements.name.value;
+    $("preview").innerHTML = `${teamLogo({ ...t, name, color: pick.color, accent: pick.accent, emblem: pick.emblem }, true)}<b>${esc(name)}</b>`;
+    form.querySelectorAll("[data-color],[data-accent],[data-logo]").forEach((b) => {
+      const [key, value] = Object.entries(b.dataset)[0];
+      b.setAttribute("aria-pressed", String(pick[key === "logo" ? "emblem" : key] === value));
+    });
+  };
+  form.onclick = (e) => {
+    const d = e.target.dataset;
+    if (d.color) pick.color = d.color;
+    else if (d.accent) pick.accent = d.accent;
+    else if (d.logo) { pick.emblem = d.logo; $("letters").value = ""; }
+    else return;
+    paint();
+  };
+  form.oninput = (e) => {
+    if (e.target.dataset.custom) pick[e.target.dataset.custom] = e.target.value;
+    if (e.target.id === "letters") pick.emblem = e.target.value.trim().toUpperCase();
+    paint();
+  };
+  paint();
+  onSubmit("edit", async (v) => {
+    await q(sb.rpc("update_team", { p_team: id, p_name: v.name, p_color: pick.color, p_accent: pick.accent, p_emblem: pick.emblem || null }));
+    location.hash = "home";
+  });
+}
