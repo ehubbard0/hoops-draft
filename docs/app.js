@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const MODES = {
   season: ["Season Draft", "Snake-draft 8 players. Each Monday to Sunday, your best 5 count. Head-to-head matchups weekly through March 14."],
-  madness: ["March Madness", "Snake-draft 8 tournament players. Every point they score in the NCAA tournament counts. Drafts open after Selection Sunday, March 14."],
+  madness: ["Tourney Pool", "Snake-draft 8 tournament players. Every point they score in the NCAA tournament counts. Drafts open after Selection Sunday, March 14."],
 };
 const cfg = window.CONFIG || {};
 const sb = cfg.url && cfg.key ? supabase.createClient(cfg.url, cfg.key) : null;
@@ -47,7 +47,8 @@ async function lobby(mode, me) {
   if (me !== run) return;
   const mine = (l) => l.teams.some((t) => t.user_id === user?.id);
   leagues.sort((a, b) => mine(b) - mine(a));
-  $("app").innerHTML = `<h1>${MODES[mode][0]}</h1><p class="dim">${MODES[mode][1]}</p>
+  const hero = mode === "season" ? `<h1>Draft it. Sweat it. <em>Win the week.</em></h1><p class="dim">College hoops fantasy with your friends. Free to play.</p>` : `<h1>Survive and <em>advance.</em></h1>`;
+  $("app").innerHTML = `${hero}${user ? "" : `<a class="cta" href="#signin">Start a league</a>`}<h2>${MODES[mode][0]}</h2><p class="dim">${MODES[mode][1]}</p>
   <section><h2>Start a league</h2>${user ? `<form id="new">
     <input name="name" placeholder="League name" minlength="3" maxlength="40" required>
     <input name="team" placeholder="Your team name" minlength="2" maxlength="30" required>
@@ -91,9 +92,9 @@ function standings(league, teams, scores) {
     }
   }
   const sorted = teams.slice().sort((a, b) => rec.get(b.id).w - rec.get(a.id).w || total(b) - total(a));
-  const side = (t) => (t ? `${esc(t.name)} <b>${pts(t, w).toFixed(1)}</b>` : "Bye");
+  const side = (t, o) => (t ? `<div class="${o && pts(t, w) > pts(o, w) ? "up" : ""}">${esc(t.name)} <b>${pts(t, w).toFixed(1)}</b></div>` : `<div>Bye</div>`);
   const current = first + w * WEEK <= end
-    ? `<section><h2>Week ${w + 1} matchups</h2><p class="dim">Starts ${new Date(first + w * WEEK).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>${table(["", ""], matchups(teams, w).map(([a, b]) => [side(a), side(b)]))}</section>`
+    ? `<section><h2>Week ${w + 1} matchups</h2><p class="dim">Starts ${new Date(first + w * WEEK).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>${matchups(teams, w).map(([a, b]) => `<div class="match">${side(a, b)}${side(b, a)}</div>`).join("")}</section>`
     : `<section><h2>Season complete</h2></section>`;
   return current + `<section><h2>Standings</h2>${table(["Team", "W-L-T", "Points"], sorted.map((t) => {
     const r = rec.get(t.id); return [esc(t.name), `${r.w}-${r.l}-${r.t}`, total(t).toFixed(1)];
