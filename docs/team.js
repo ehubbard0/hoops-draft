@@ -84,7 +84,7 @@ function helpView() {
   const card = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
   $("app").innerHTML = `<h1>How to play</h1>
   ${card("Start", "<p>Create an account, then start a league or open a friend's invite link. You can fill empty spots with robots. The commissioner (whoever made the league) starts the draft.</p>")}
-  ${card("Draft", "<p>Teams take turns picking 8 players. The order reverses each round. If the pick clock runs out, you get the highest projected player left.</p>")}
+  ${card("Draft", "<p>Teams take turns picking 8 players. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p>")}
   ${card("Scoring", table(["Stat", "Fantasy points"], [["Point", "1"], ["Rebound", "1.2"], ["Assist", "1.5"], ["Steal", "3"], ["Block", "3"], ["Turnover", "-1"]]))}
   ${card("Season Draft", "<p>Each Monday to Sunday you play one other team. Your best 5 players of the week count, so there is no lineup to set. Stats update each morning.</p><p>You get 2 add/drops a week. A new player starts counting the next day.</p>")}
   ${card("Trades", "<p>In a Season Draft league, offer another team 1, 2 or 3 players for the same number of theirs. If they accept, the trade is final and counts from the next day. If a player in an offer leaves their team first, the offer is called off.</p><p>Robots answer right away, based on projections.</p>")}

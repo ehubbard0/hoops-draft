@@ -144,6 +144,7 @@ async function leagueView(id, me) {
   const myTeam = teams.find((t) => t.user_id === user?.id), boss = user?.id === league.owner;
   const n = teams.length, round = Math.floor(league.pick_number / n), i = league.pick_number % n;
   if (league.status === "drafting") return draftRoom(league, teams, picks, me);
+  leaveDraft();
   let top = "", scores = [], spots = [], moves = [], trades = [], traded = new Map();
   if (league.status === "open") {
     top = `<section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.</p><button id="invite">Copy invite link</button>
@@ -206,7 +207,7 @@ async function render() {
   for (const x of ["home", "help"]) $("nav-" + x).className = section === x ? "on" : "";
   for (const x of ["teams", "leagues"]) $("nav-" + x).className = part === x ? "on" : "";
   $("subnav").hidden = section !== "home" || hash in AUTH;
-  if (!hash.startsWith("league-")) document.body.classList.remove("drafting");
+  if (!hash.startsWith("league-")) leaveDraft();
   try {
     if (hash in AUTH) { if (user && hash !== "newpassword") location.hash = lastPage; else authView(hash); }
     else if (hash === "help") helpView();

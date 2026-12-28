@@ -57,3 +57,6 @@ Turn on Google under Authentication > Providers in Supabase, with a client ID an
 
 ## Account page
 Run `supabase/account.sql` after `supabase/trades.sql`.
+
+## Draft list
+Run `supabase/queue.sql` after `supabase/account.sql`. It saves the players each team wants next. Autopick and the clock use that list first.
