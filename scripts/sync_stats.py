@@ -216,17 +216,15 @@ def check():
 
 
 def check_live():
-    """See whether the feed knows ESPN's numbers for games and players, which live scores need."""
+    """See how fresh the feed is: which of today's games already have box scores, and whether games in progress do."""
     now = datetime.now(timezone.utc)
-    window = {"season": SEASON, "startDateRange": (now - timedelta(days=1)).isoformat(), "endDateRange": now.isoformat()}
-    listed, boxes = cbbd("/games", **window), cbbd("/games/players", **window)
-    print("games with a source number:", sum(bool(g.get("sourceId")) for g in listed), "of", len(listed), [(g["id"], g.get("sourceId"), g["homeTeam"]) for g in listed[:3]])
-    people = [p for b in boxes for p in b["players"]]
-    print("players with a source number:", sum(bool(p.get("athleteSourceId")) for p in people), "of", len(people), [(p["athleteId"], p.get("athleteSourceId"), p["name"]) for p in people[:3]])
-    conf = cbbd("/stats/player/season", season=SEASON, conference="SEC")
-    print("season rows with a source number:", sum(bool(p.get("athleteSourceId")) for p in conf), "of", len(conf))
-    roster = cbbd("/teams/roster", season=SEASON, team="Old Dominion")
-    print("roster fields:", sorted(roster[0]), sorted(roster[0]["players"][0]) if roster else None)
+    window = {"season": SEASON, "startDateRange": (now - timedelta(hours=8)).isoformat(), "endDateRange": now.isoformat()}
+    boxes = {}
+    for b in cbbd("/games/players", **window):
+        boxes[b["gameId"]] = boxes.get(b["gameId"], 0) + len(b["players"])
+    print("now", now.isoformat(timespec="minutes"))
+    for g in cbbd("/games", **window):
+        print("game", g["startDate"][11:16], g["status"], g["homeTeam"], g.get("homePoints"), g.get("awayPoints"), "players:", boxes.get(g["id"], 0))
 
 
 def bracket_teams(games):
@@ -288,4 +286,4 @@ if __name__ == "__main__":
     if cmd == "games":
         games(int(sys.argv[2]) if len(sys.argv) > 2 else 3)
     else:
-        {"players": players, "rosters": rosters, "positions": positions, "bots": bots, "schedule": schedule, "lineups": lineups, "march": march, "check": check}[cmd]()
+        {"players": players, "rosters": rosters, "positions": positions, "bots": bots, "schedule": schedule, "lineups": lineups, "march": march, "check": check, "fresh": check_live}[cmd]()
