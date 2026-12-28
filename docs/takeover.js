@@ -109,7 +109,10 @@ async function bracketView(league, teams, spots, me) {
 async function fiveView(league, teams, spots, me) {
   const id = league.id, data = await takeoverData(id);
   const myTeam = teams.find((t) => t.user_id === user?.id), s = takeover(teams, data.scores, data.results), side = s.side(myTeam);
-  if (s.champion) { location.hash = "league-" + id; return; }
+  if (s.champion) {
+    if (me === run) $("app").innerHTML = squadHead(myTeam, side === myTeam ? "You took over everything. There are no more fives to set." : `The game is over. ${esc(side.name)}'s side won, with you on it.`);
+    return;
+  }
   const w = WEEKENDS[s.k], boss = s.captain(side), leading = boss.id === myTeam.id, crew = [side, ...s.helpers(side)];
   const ids = spots.filter((p) => p.team_id === side.id && !data.bracket.get(p.players.team)?.out_on).map((p) => p.player_id);
   const [players, saved, ideas] = await Promise.all([

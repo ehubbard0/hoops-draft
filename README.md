@@ -21,10 +21,11 @@ Points 1, rebounds 1.2, assists 1.5, steals 3, blocks 3, turnovers -1.
 ## In March
 The morning sync loads the bracket after it comes out on March 14, then tracks who's been knocked out. To load it the same night, run the `march` job. If the stats feed is late, list the teams in `scripts/tournament_teams.txt` first. Takeover drafts have to start by March 17, and any still going on the morning of March 18 finish themselves.
 
+## How the site is laid out
+`docs/shell.js` draws the league switcher and menus. Inside a league there are four tabs: Matchup (`#league-ID`), My team (`#squad/ID`, the court is in `docs/court.js`), Players (`#players/ID`) and League (`#table/ID`). Phones get bottom tabs, computers get a side menu.
+
 ## Limits to know
-- The draft has no timer. The commissioner can autopick for someone who is away.
-- No password reset yet (needs an email service).
-- No waivers. Best-5 scoring means nobody has to set lineups.
+- No waivers. Free agents go to whoever adds them first.
 - Supabase pauses free projects that sit unused for a week; restore it from the dashboard.
 - Keep it free. Entry fees or prizes bring in contest and gambling laws.
 
