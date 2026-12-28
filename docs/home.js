@@ -64,7 +64,7 @@ async function homeView(me) {
   const joinable = open.filter((l) => l.teams.length < l.max_teams && !l.teams.some((t) => t.user_id === user?.id)).slice(0, 5);
   const title = (text, href, link) => `<div class="sub"><h2>${text}</h2><a href="${href}">${link} &rarr;</a></div>`;
   $("app").innerHTML = `<h1>Draft it. Sweat it. <em>Win the week.</em></h1><p class="dim">College hoops fantasy with your friends. Free to play.</p>
-  ${user ? "" : `<a class="cta" href="#signin">Start playing</a>`}
+  ${user ? "" : `<a class="cta" href="#signup">Start playing</a>`}
   ${user ? title("My Teams", "#teams", "See all") + cards : ""}
   ${title("Leagues", "#season", "See all")}
   <div class="modes">${Object.entries(MODES).map(([k, v]) => `<section><h3>${v[0]}</h3><p class="dim">${v[1]}</p><a class="btn" href="#${k}">${k === "season" ? "Start or join" : "See pools"}</a></section>`).join("")}</div>

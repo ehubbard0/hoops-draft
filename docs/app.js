@@ -66,26 +66,6 @@ function renderAccount() {
   $("out").onclick = () => sb.auth.signOut();
 }
 
-function signInView() {
-  $("app").innerHTML = `<section><h2>Sign in or create an account</h2>
-  <form id="auth"><input name="email" type="email" placeholder="Email" required>
-  <input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
-  <input name="username" placeholder="Username (new accounts)" maxlength="24">
-  <button name="act" value="in">Sign in</button><button name="act" value="up" class="plain">Create account</button>
-  <button name="act" value="reset" class="link" formnovalidate>Forgot password?</button></form></section>`;
-  onSubmit("auth", async ({ email, password, username, act }) => {
-    if (act === "reset") {
-      if (!email) return say("Type your email first, then tap Forgot password.");
-      await q(sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
-      return say("If that email has an account, a reset link is on its way.");
-    }
-    await q(act === "up"
-      ? sb.auth.signUp({ email, password, options: { data: { username } } })
-      : sb.auth.signInWithPassword({ email, password }));
-    location.hash = lastPage;
-  });
-}
-
 async function lobby(mode, me) {
   const leagues = await q(sb.from("leagues").select("*, teams(user_id)").eq("mode", mode).order("created_at", { ascending: false }).limit(50));
   if (me !== run) return;
@@ -169,7 +149,7 @@ async function leagueView(id, me) {
   if (league.status === "open") {
     top = `<section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.</p><button id="invite">Copy invite link</button>
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
-    ${!user ? `<a href="#signin">Sign in</a> to join.` : ""}
+    ${!user ? `<a href="#signup">Create an account</a> or <a href="#signin">sign in</a> to join.` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
     ${boss && teams.some((t) => t.is_bot) ? `<form id="unbot"><button class="plain">Remove robots</button></form>` : ""}
     ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set pace</button></form>` : league.pick_seconds ? `<p class="dim">Pick clock: ${clockText(league.pick_seconds)} per pick</p>` : ""}
@@ -220,20 +200,19 @@ async function render() {
   const me = ++run, hash = location.hash.slice(1) || "home";
   if (!sb) { $("app").innerHTML = `<section><h2>Almost there</h2><p>Add your Supabase URL and publishable key to <code>config.js</code>. The README has the steps.</p></section>`; return; }
   renderAccount();
-  if (hash !== "signin" && hash !== "newpassword" && !hash.includes("=")) lastPage = hash;
+  if (!(hash in AUTH) && !hash.includes("=")) lastPage = hash;
   // Help stands alone; everything else sits under Home, in My Teams or Leagues.
   const section = hash === "help" ? "help" : "home";
   const part = hash === "teams" || hash.startsWith("team/") ? "teams" : hash in MODES || /^(league-|match\/|moves\/|trades\/)/.test(hash) ? "leagues" : "";
   for (const x of ["home", "help"]) $("nav-" + x).className = section === x ? "on" : "";
   for (const x of ["teams", "leagues"]) $("nav-" + x).className = part === x ? "on" : "";
-  $("subnav").hidden = section === "help";
+  $("subnav").hidden = section === "help" || hash in AUTH;
   if (!hash.startsWith("league-")) document.body.classList.remove("drafting");
   try {
-    if (hash === "signin") signInView();
+    if (hash in AUTH) { if (user && hash !== "newpassword") location.hash = lastPage; else authView(hash); }
     else if (hash === "help") helpView();
-    else if (hash === "teams") { if (user) await teamsView(me); else signInView(); }
-    else if (hash.startsWith("team/")) { if (user) await teamView(hash.slice(5), me); else signInView(); }
-    else if (hash === "newpassword") newPasswordView();
+    else if (hash === "teams") { if (user) await teamsView(me); else authView("signin"); }
+    else if (hash.startsWith("team/")) { if (user) await teamView(hash.slice(5), me); else authView("signin"); }
     else if (hash.startsWith("match/")) { const [, l, w, t] = hash.split("/"); await matchView(l, Number(w), t, me); }
     else if (hash.startsWith("moves/")) await movesView(hash.slice(6), me);
     else if (hash.startsWith("trades/")) { const [, l, t] = hash.split("/"); await tradesView(l, t, me); }
@@ -250,7 +229,7 @@ addEventListener("hashchange", (e) => {
   if (!(e.oldURL + e.newURL).includes("#player-")) search = ""; // keep a draft search across a profile visit
   render();
 });
-if (location.hash.includes("error_code=")) setTimeout(() => say("That link has expired. Ask for a new one from the sign in page."), 500);
+if (location.hash.includes("error_code=")) setTimeout(() => say("That link has expired. Ask for a new one with Forgot password."), 500);
 if (sb) sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") setTimeout(() => (location.hash = "newpassword"), 0);
   const next = session?.user || null, changed = next?.id !== user?.id;

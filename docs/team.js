@@ -1,4 +1,4 @@
-// Matchups, add/drop, how to play and password reset. Uses the helpers in app.js.
+// Matchups, add/drop, and how to play. Uses the helpers in app.js.
 const DAY = 864e5, WEEK = 7 * DAY;
 const shortDate = (ms) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const currentRoster = (league) => q(sb.from("roster_spots").select("*, players!roster_spots_player_id_fkey(name, team, position, jersey)").eq("league_id", league).is("to_date", null).order("id"));
@@ -90,13 +90,4 @@ function helpView() {
   ${card("Trades", "<p>In a Season Draft league, offer another team 1, 2 or 3 players for the same number of theirs. If they accept, the trade is final and counts from the next day. If a player in an offer leaves their team first, the offer is called off.</p><p>Robots answer right away, based on projections.</p>")}
   ${card("Tourney Pool", "<p>Draft tournament players after Selection Sunday. Every point from all 8 counts until they're knocked out. No add/drop or trades.</p>")}
   ${card("Add Buzzer to your phone", "<p><b>iPhone:</b> open this site in Safari, tap Share, then Add to Home Screen.</p><p><b>Android:</b> open it in Chrome, tap the three dots, then Add to Home screen.</p>")}`;
-}
-
-function newPasswordView() {
-  $("app").innerHTML = `<section><h2>Choose a new password</h2><form id="newpass">
-  <input name="password" type="password" placeholder="New password (8+ characters)" autocomplete="new-password" minlength="8" required><button>Save</button></form></section>`;
-  onSubmit("newpass", async ({ password }) => {
-    await q(sb.auth.updateUser({ password }));
-    location.hash = "season";
-  });
 }
