@@ -91,9 +91,8 @@ async function lobby(mode, me) {
   if (me !== run) return;
   const mine = (l) => l.teams.some((t) => t.user_id === user?.id);
   leagues.sort((a, b) => mine(b) - mine(a));
-  const hero = mode === "season" ? `<h1>Draft it. Sweat it. <em>Win the week.</em></h1><p class="dim">College hoops fantasy with your friends. Free to play.</p>` : `<h1>Survive and <em>advance.</em></h1>`;
-  $("app").innerHTML = `<div class="segment">${Object.entries(MODES).map(([k, v]) => `<a href="#${k}" class="${k === mode ? "on" : ""}">${v[0]}</a>`).join("")}</div>
-  ${hero}${user ? "" : `<a class="cta" href="#signin">Start a league</a>`}<p class="dim">${MODES[mode][1]}</p>
+  $("app").innerHTML = `<h1 class="small">Leagues</h1><div class="segment">${Object.entries(MODES).map(([k, v]) => `<a href="#${k}" class="${k === mode ? "on" : ""}">${v[0]}</a>`).join("")}</div>
+  <p class="dim">${MODES[mode][1]}</p>
   <section><h2>Start a league</h2>${user ? `<form id="new">
     <input name="name" placeholder="League name" minlength="3" maxlength="40" required>
     <input name="team" placeholder="Your team name" minlength="2" maxlength="30" required>
@@ -218,17 +217,21 @@ async function leagueView(id, me) {
 async function render() {
   clearTimeout(timer);
   clearInterval(draft.tick);
-  const me = ++run, hash = location.hash.slice(1) || (user ? "home" : "season");
+  const me = ++run, hash = location.hash.slice(1) || "home";
   if (!sb) { $("app").innerHTML = `<section><h2>Almost there</h2><p>Add your Supabase URL and publishable key to <code>config.js</code>. The README has the steps.</p></section>`; return; }
   renderAccount();
   if (hash !== "signin" && hash !== "newpassword" && !hash.includes("=")) lastPage = hash;
-  const section = hash === "help" ? "help" : hash === "home" || hash.startsWith("team/") ? "home" : "season";
-  for (const x of ["home", "season", "help"]) $("nav-" + x).className = section === x ? "on" : "";
+  // Help stands alone; everything else sits under Home, in My Teams or Leagues.
+  const section = hash === "help" ? "help" : "home";
+  const part = hash === "teams" || hash.startsWith("team/") ? "teams" : hash in MODES || /^(league-|match\/|moves\/|trades\/)/.test(hash) ? "leagues" : "";
+  for (const x of ["home", "help"]) $("nav-" + x).className = section === x ? "on" : "";
+  for (const x of ["teams", "leagues"]) $("nav-" + x).className = part === x ? "on" : "";
+  $("subnav").hidden = section === "help";
   if (!hash.startsWith("league-")) document.body.classList.remove("drafting");
   try {
     if (hash === "signin") signInView();
     else if (hash === "help") helpView();
-    else if (hash === "home") { if (user) await homeView(me); else await lobby("season", me); }
+    else if (hash === "teams") { if (user) await teamsView(me); else signInView(); }
     else if (hash.startsWith("team/")) { if (user) await teamView(hash.slice(5), me); else signInView(); }
     else if (hash === "newpassword") newPasswordView();
     else if (hash.startsWith("match/")) { const [, l, w, t] = hash.split("/"); await matchView(l, Number(w), t, me); }
@@ -236,7 +239,8 @@ async function render() {
     else if (hash.startsWith("trades/")) { const [, l, t] = hash.split("/"); await tradesView(l, t, me); }
     else if (hash.startsWith("league-")) await leagueView(hash.slice(7), me);
     else if (hash.startsWith("player-")) await playerView(Number(hash.slice(7)), me);
-    else await lobby(hash in MODES ? hash : "season", me);
+    else if (hash in MODES) await lobby(hash, me);
+    else await homeView(me);
   } catch (err) { say(err.message); }
 }
 render.later = () => { timer = setTimeout(() => (document.activeElement?.tagName === "INPUT" ? render.later() : render()), 8000); };

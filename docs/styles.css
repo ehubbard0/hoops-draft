@@ -164,3 +164,11 @@ legend{font:800 1.3rem var(--head);text-transform:uppercase;color:var(--accent);
 .deal{position:sticky;bottom:0;display:flex;border-top:3px solid var(--accent);align-items:center;justify-content:space-between;gap:8px;width:100%;background:var(--raise);padding:10px 14px}
 @media(max-width:719px){.deal{bottom:60px}}
 .deal button{flex:none}
+#subnav{display:flex;gap:24px;padding:0 20px;background:var(--card);border-bottom:1px solid var(--line)}
+#subnav[hidden],body.drafting #subnav{display:none}
+#subnav a{font:800 17px var(--head);text-transform:uppercase;text-decoration:none;color:var(--dim);padding:12px 0 9px;border-bottom:3px solid transparent}
+#subnav a.on{color:var(--ink);border-color:var(--accent)}
+.sub{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:28px 0 -4px}
+.sub h2{font-size:2rem;font-style:italic;margin:0}
+.modes{display:grid;gap:0 12px}.modes section{display:flex;flex-direction:column;align-items:flex-start}.modes h3{margin:0}.modes .btn{margin-top:auto}
+@media(min-width:720px){.modes{grid-template-columns:1fr 1fr}}

@@ -1,4 +1,4 @@
-// My Teams home screen and team customization. Uses the helpers in app.js.
+// Home page, My Teams and team customization. Uses the helpers in app.js.
 const SWATCHES = ["#d7ff3e", "#ff5a36", "#1d6fe0", "#7a1230", "#0f7a4f", "#6b34c9", "#f2b705", "#e7398a", "#101820", "#f4f6f8"];
 const LOGOS = ["🏀", "🔥", "⚡", "🐺", "🦅", "🐻", "🐯", "🦈", "🐐", "👑", "💀", "🚀"];
 const inkOn = (bg) => {
@@ -18,7 +18,8 @@ function teamLogo(t, big) {
 }
 const teamTag = (t) => `<span class="teamtag">${teamLogo(t)}<span>${esc(t.name)}</span></span>`;
 
-async function homeView(me) {
+// A card for each of my teams, the ones that need attention first.
+async function teamCards() {
   const mine = await q(sb.from("teams").select("*, leagues(*)").eq("user_id", user.id));
   const ids = mine.map((t) => t.league_id);
   const [teams, scores, offers] = ids.length ? await Promise.all([
@@ -26,7 +27,6 @@ async function homeView(me) {
     q(sb.from("team_week_scores").select("*").in("league_id", ids)),
     waitingFor(mine.map((t) => t.id)),
   ]) : [[], [], []];
-  if (me !== run) return;
   const rank = { drafting: 0, active: 1, open: 2 };
   mine.sort((a, b) => rank[a.leagues.status] - rank[b.leagues.status]);
 
@@ -46,7 +46,29 @@ async function homeView(me) {
     return `<section class="card" style="border-left-color:${teamStyle(own).bg}">${teamLogo(own, true)}<div><h2>${esc(own.name)}</h2><p class="dim">${esc(l.name)} &middot; ${MODES[l.mode][0]}</p><p>${line}</p>${offers.some((o) => o.to_team === t.id) ? `<p><a class="hot" href="#trades/${l.id}"><b>Trade offer waiting &rarr;</b></a></p>` : ""}
       <p class="actions"><a class="btn" href="#league-${l.id}">${l.status === "drafting" ? "Go to draft" : "Open league"}</a><a href="#team/${t.id}">Customize</a></p></div></section>`;
   };
-  $("app").innerHTML = `<h1>My Teams</h1>${mine.length ? mine.map(card).join("") : `<section><h2>No teams yet</h2><p>Start a league or open a friend's invite link.</p><a class="btn" href="#season">Find a league</a></section>`}`;
+  return mine.length ? mine.map(card).join("") : `<section><h2>No teams yet</h2><p>Start a league or open a friend's invite link.</p><a class="btn" href="#season">Find a league</a></section>`;
+}
+
+async function teamsView(me) {
+  const cards = await teamCards();
+  if (me !== run) return;
+  $("app").innerHTML = `<h1 class="small">My Teams</h1>${cards}`;
+}
+
+async function homeView(me) {
+  const [cards, open] = await Promise.all([
+    user ? teamCards() : "",
+    q(sb.from("leagues").select("*, teams(user_id)").eq("status", "open").order("created_at", { ascending: false }).limit(30)),
+  ]);
+  if (me !== run) return;
+  const joinable = open.filter((l) => l.teams.length < l.max_teams && !l.teams.some((t) => t.user_id === user?.id)).slice(0, 5);
+  const title = (text, href, link) => `<div class="sub"><h2>${text}</h2><a href="${href}">${link} &rarr;</a></div>`;
+  $("app").innerHTML = `<h1>Draft it. Sweat it. <em>Win the week.</em></h1><p class="dim">College hoops fantasy with your friends. Free to play.</p>
+  ${user ? "" : `<a class="cta" href="#signin">Start playing</a>`}
+  ${user ? title("My Teams", "#teams", "See all") + cards : ""}
+  ${title("Leagues", "#season", "See all")}
+  <div class="modes">${Object.entries(MODES).map(([k, v]) => `<section><h3>${v[0]}</h3><p class="dim">${v[1]}</p><a class="btn" href="#${k}">${k === "season" ? "Start or join" : "See pools"}</a></section>`).join("")}</div>
+  ${joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), MODES[l.mode][0], `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : ""}`;
 }
 
 async function teamView(id, me) {
@@ -62,7 +84,7 @@ async function teamView(id, me) {
   <section><h2>Main color</h2>${swatches("color")}<h2>Trim color</h2>${swatches("accent")}</section>
   <section><h2>Logo</h2><div class="swatches">${LOGOS.map((l) => `<button type="button" class="chip" data-logo="${l}">${l}</button>`).join("")}</div>
   <label class="drop">Or type up to 3 letters<input id="letters" maxlength="3" value="${LOGOS.includes(pick.emblem) ? "" : esc(pick.emblem)}" autocomplete="off"></label></section>
-  <button>Save team</button> <a href="#home">Cancel</a></form>`;
+  <button>Save team</button> <a href="#teams">Cancel</a></form>`;
   const form = $("edit");
   const paint = () => {
     const name = form.elements.name.value;
@@ -88,6 +110,6 @@ async function teamView(id, me) {
   paint();
   onSubmit("edit", async (v) => {
     await q(sb.rpc("update_team", { p_team: id, p_name: v.name, p_color: pick.color, p_accent: pick.accent, p_emblem: pick.emblem || null }));
-    location.hash = "home";
+    location.hash = "teams";
   });
 }
