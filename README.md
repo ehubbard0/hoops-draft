@@ -39,3 +39,9 @@ Run `supabase/draft.sql` after `supabase/bots.sql`.
 
 ## Pick clock
 Run `supabase/timer.sql` after `supabase/draft.sql`.
+
+## Add/drop
+Run `supabase/moves.sql` after `supabase/timer.sql`. The daily sync then makes the robots' moves.
+
+## Password reset emails
+Supabase only emails project members until you add custom SMTP (Authentication > Emails). Also set the site URL under Authentication > URL Configuration.

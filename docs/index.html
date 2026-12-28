@@ -6,16 +6,22 @@
 <title>Buzzer: college hoops fantasy</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,800;1,800&family=Barlow:wght@400;600&display=swap">
 <link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0b0d10">
+<meta name="apple-mobile-web-app-title" content="Buzzer">
 </head>
 <body>
 <header><a href="#season" class="logo">BUZZER<span>.</span></a>
-<nav><a href="#season" id="nav-season">Season Draft</a><a href="#madness" id="nav-madness">Tourney Pool</a></nav>
+<nav><a href="#season" id="nav-season">Season Draft</a><a href="#madness" id="nav-madness">Tourney Pool</a><a href="#help" id="nav-help">How to play</a></nav>
 <div id="account"></div></header>
 <p id="msg" role="status" hidden></p>
 <main id="app">Loading…</main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="draft.js"></script>
+<script src="team.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

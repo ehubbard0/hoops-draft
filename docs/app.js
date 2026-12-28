@@ -6,9 +6,9 @@ const MODES = {
 };
 const cfg = window.CONFIG || {};
 const sb = cfg.url && cfg.key ? supabase.createClient(cfg.url, cfg.key) : null;
-let user = null, search = "", timer = null, run = 0;
+let user = null, search = "", timer = null, run = 0, lastPage = "season";
 
-function say(text) { $("msg").textContent = text || ""; $("msg").hidden = !text; }
+function say(text) { $("msg").textContent = text || ""; $("msg").hidden = !text; if (text) $("msg").scrollIntoView({ block: "nearest" }); }
 async function q(promise) { const { data, error } = await promise; if (error) throw error; return data; }
 function table(head, rows) {
   return `<div class="scroll"><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows
@@ -71,12 +71,18 @@ function signInView() {
   <form id="auth"><input name="email" type="email" placeholder="Email" required>
   <input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
   <input name="username" placeholder="Username (new accounts)" maxlength="24">
-  <button name="act" value="in">Sign in</button><button name="act" value="up" class="plain">Create account</button></form></section>`;
+  <button name="act" value="in">Sign in</button><button name="act" value="up" class="plain">Create account</button>
+  <button name="act" value="reset" class="link" formnovalidate>Forgot password?</button></form></section>`;
   onSubmit("auth", async ({ email, password, username, act }) => {
+    if (act === "reset") {
+      if (!email) return say("Type your email first, then tap Forgot password.");
+      await q(sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
+      return say("If that email has an account, a reset link is on its way.");
+    }
     await q(act === "up"
       ? sb.auth.signUp({ email, password, options: { data: { username } } })
       : sb.auth.signInWithPassword({ email, password }));
-    location.hash = "season";
+    location.hash = lastPage;
   });
 }
 
@@ -118,7 +124,7 @@ function standings(league, teams, scores) {
   const total = (t) => scores.filter((s) => s.team_id === t.id).reduce((n, s) => n + Number(s.points), 0);
   if (league.mode === "madness") {
     return `<section><h2>Standings</h2>${table(["Team", "Points"], teams.map((t) => [t, total(t)])
-      .sort((a, b) => b[1] - a[1]).map(([t, p]) => [esc(t.name), p.toFixed(1)]))}</section>`;
+      .sort((a, b) => b[1] - a[1]).map(([t, p]) => [`<a href="#match/${league.id}/0/${t.id}">${esc(t.name)}</a>`, p.toFixed(1)]))}</section>`;
   }
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const WEEK = 7 * 864e5, first = day(league.starts_on), end = day("2027-03-14");
@@ -136,10 +142,10 @@ function standings(league, teams, scores) {
   const sorted = teams.slice().sort((a, b) => rec.get(b.id).w - rec.get(a.id).w || total(b) - total(a));
   const side = (t, o) => (t ? `<div class="${o && pts(t, w) > pts(o, w) ? "up" : ""}">${esc(t.name)} <b>${pts(t, w).toFixed(1)}</b></div>` : `<div>Bye</div>`);
   const current = first + w * WEEK <= end
-    ? `<section><h2>Week ${w + 1} matchups</h2><p class="dim">Starts ${new Date(first + w * WEEK).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>${matchups(teams, w).map(([a, b]) => `<div class="match">${side(a, b)}${side(b, a)}</div>`).join("")}</section>`
+    ? `<section><h2>Week ${w + 1} matchups</h2><p class="dim">Starts ${new Date(first + w * WEEK).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>${matchups(teams, w).map(([a, b]) => `<a class="match" href="#match/${league.id}/${w}/${(a || b).id}">${side(a, b)}${side(b, a)}<small>See player scores &rarr;</small></a>`).join("")}</section>`
     : `<section><h2>Season complete</h2></section>`;
   return current + `<section><h2>Standings</h2>${table(["Team", "W-L-T", "Points"], sorted.map((t) => {
-    const r = rec.get(t.id); return [esc(t.name), `${r.w}-${r.l}-${r.t}`, total(t).toFixed(1)];
+    const r = rec.get(t.id); return [`<a href="#match/${league.id}/${Math.max(0, w - 1)}/${t.id}">${esc(t.name)}</a>`, `${r.w}-${r.l}-${r.t}`, total(t).toFixed(1)];
   }))}</section>`;
 }
 
@@ -152,9 +158,9 @@ async function leagueView(id, me) {
   const myTeam = teams.find((t) => t.user_id === user?.id), boss = user?.id === league.owner;
   const n = teams.length, round = Math.floor(league.pick_number / n), i = league.pick_number % n;
   if (league.status === "drafting") return draftRoom(league, teams, picks, me);
-  let top = "", scores = [];
+  let top = "", scores = [], spots = [], moves = [];
   if (league.status === "open") {
-    top = `<section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Share this page's link to invite people.</p>
+    top = `<section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.</p><button id="invite">Copy invite link</button>
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
     ${!user ? `<a href="#signin">Sign in</a> to join.` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
@@ -164,12 +170,21 @@ async function leagueView(id, me) {
   } else {
     scores = await q(sb.from("team_week_scores").select("*").eq("league_id", id));
     top = standings(league, teams, scores);
+    spots = await currentRoster(id);
+    moves = await q(sb.from("roster_spots").select("team_id, players!roster_spots_player_id_fkey(name), dropped:players!roster_spots_dropped_id_fkey(name)").eq("league_id", id).not("added_at", "is", null).order("id", { ascending: false }).limit(10));
+    if (league.mode === "season" && myTeam) top = `<a class="cta" href="#moves/${league.id}">Add / drop players</a>` + top;
   }
-  const colors = await teamColors(picks.map((p) => p.players));
+  const roster = league.status === "active" ? spots : picks;
+  const colors = await teamColors(roster.map((p) => p.players));
   if (me !== run) return;
   $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${MODES[league.mode][0]}. ${MODES[league.mode][1]}</p>${top}
-  <section><h2>Rosters</h2>${teams.map((t) => `<h3>${esc(t.name)}${t === myTeam ? " (you)" : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>${table(["Pick", "Player", "Team"],
-    picks.filter((p) => p.team_id === t.id).map((p) => [p.pick_number + 1, playerLink(p.players, p.player_id, colors), esc(p.players.team)]))}`).join("")}</section>`;
+  <section><h2>Rosters</h2>${teams.map((t) => `<h3>${esc(t.name)}${t === myTeam ? " (you)" : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>${table(["Player", "Team"],
+    roster.filter((p) => p.team_id === t.id).map((p) => [playerLink(p.players, p.player_id, colors), esc(p.players.team)]))}`).join("")}</section>
+  ${moves.length ? `<section><h2>Recent moves</h2>${moves.map((m) => `<p><b>${esc(teams.find((t) => t.id === m.team_id)?.name)}</b> added ${esc(m.players.name)}, dropped ${esc(m.dropped?.name)}</p>`).join("")}</section>` : ""}`;
+  if ($("invite")) $("invite").onclick = async () => {
+    try { await navigator.clipboard.writeText(location.href); $("invite").textContent = "Link copied"; }
+    catch { prompt("Copy this invite link", location.href); }
+  };
   const act = (fn, args) => async () => { await q(sb.rpc(fn, args)); search = ""; render(); };
   onSubmit("join", (v) => act("join_league", { p_league: id, p_team: v.team })());
   onSubmit("bot", (v) => act("add_bots", { p_league: id, p_count: v.count ? Number(v.count) : null })());
@@ -190,9 +205,15 @@ async function render() {
   for (const m in MODES) $("nav-" + m).className = hash === m ? "on" : "";
   if (!sb) { $("app").innerHTML = `<section><h2>Almost there</h2><p>Add your Supabase URL and publishable key to <code>config.js</code>. The README has the steps.</p></section>`; return; }
   renderAccount();
+  if (hash !== "signin" && hash !== "newpassword" && !hash.includes("=")) lastPage = hash;
+  for (const x of ["help"]) $("nav-" + x).className = hash === x ? "on" : "";
   if (!hash.startsWith("league-")) document.body.classList.remove("drafting");
   try {
     if (hash === "signin") signInView();
+    else if (hash === "help") helpView();
+    else if (hash === "newpassword") newPasswordView();
+    else if (hash.startsWith("match/")) { const [, l, w, t] = hash.split("/"); await matchView(l, Number(w), t, me); }
+    else if (hash.startsWith("moves/")) await movesView(hash.slice(6), me);
     else if (hash.startsWith("league-")) await leagueView(hash.slice(7), me);
     else if (hash.startsWith("player-")) await playerView(Number(hash.slice(7)), me);
     else await lobby(hash in MODES ? hash : "season", me);
@@ -205,7 +226,9 @@ addEventListener("hashchange", (e) => {
   if (!(e.oldURL + e.newURL).includes("#player-")) search = ""; // keep a draft search across a profile visit
   render();
 });
-if (sb) sb.auth.onAuthStateChange((_e, session) => {
+if (location.hash.includes("error_code=")) setTimeout(() => say("That link has expired. Ask for a new one from the sign in page."), 500);
+if (sb) sb.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") setTimeout(() => (location.hash = "newpassword"), 0);
   const next = session?.user || null, changed = next?.id !== user?.id;
   user = next;
   if (changed) setTimeout(render, 0);

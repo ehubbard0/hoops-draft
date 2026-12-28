@@ -4,6 +4,7 @@ Env: CBBD_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY
   python sync_stats.py players          # load / refresh the player pool (~35 API calls)
   python sync_stats.py games [DAYS]     # box scores for the last DAYS days (default 3)
   python sync_stats.py rosters          # jersey numbers, heights, hometowns, team colors (2 calls)
+  python sync_stats.py bots             # robot add/drops
   python sync_stats.py tournament       # flag teams listed in tournament_teams.txt
 """
 import json, os, sys, urllib.parse, urllib.request
@@ -127,6 +128,11 @@ def rosters():
     print(f"{len(colors)} teams, {len(rows)} roster entries")
 
 
+def bots():
+    db("rpc/bot_moves", {})
+    print("robot moves done")
+
+
 def tournament():
     path = Path(__file__).with_name("tournament_teams.txt")
     teams = [t.strip() for t in path.read_text().splitlines() if t.strip() and not t.startswith("#")]
@@ -141,4 +147,4 @@ if __name__ == "__main__":
     if cmd == "games":
         games(int(sys.argv[2]) if len(sys.argv) > 2 else 3)
     else:
-        {"players": players, "rosters": rosters, "tournament": tournament}[cmd]()
+        {"players": players, "rosters": rosters, "bots": bots, "tournament": tournament}[cmd]()

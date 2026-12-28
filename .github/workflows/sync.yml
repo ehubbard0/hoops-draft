@@ -25,6 +25,9 @@ jobs:
       - name: Run
         run: |
           if [ "$JOB" = games ]; then python scripts/sync_stats.py games "$DAYS"; else python scripts/sync_stats.py "$JOB"; fi
+      - name: Robot moves
+        if: env.JOB == 'games'
+        run: python scripts/sync_stats.py bots
       - name: Refresh player averages
         if: env.JOB == 'games' && github.event_name == 'schedule'
         run: if [ "$(date +%u)" = 1 ]; then python scripts/sync_stats.py players; python scripts/sync_stats.py rosters; fi
