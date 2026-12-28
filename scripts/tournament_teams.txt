@@ -1,2 +1,3 @@
-# On Selection Sunday, list the 76 teams here, one per line,
-# spelled as they appear in the players table. Then run the "tournament" job.
+# The bracket loads by itself. If it's late, list the 76 teams here, one per line, with their seeds:
+#   Duke, 1
+# Spell them as they appear in the players table, then run the "march" job.

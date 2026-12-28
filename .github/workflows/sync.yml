@@ -6,7 +6,7 @@ on:
     inputs:
       job:
         type: choice
-        options: [games, players, rosters, positions, schedule, tournament, check]
+        options: [games, players, rosters, positions, schedule, march, check]
         default: games
       days:
         description: Days of box scores (games job only)
@@ -28,6 +28,9 @@ jobs:
       - name: Schedule and lineups
         if: env.JOB == 'games'
         run: python scripts/sync_stats.py schedule; python scripts/sync_stats.py lineups
+      - name: Takeover
+        if: env.JOB == 'games'
+        run: python scripts/sync_stats.py march
       - name: Robot moves
         if: env.JOB == 'games'
         run: python scripts/sync_stats.py bots

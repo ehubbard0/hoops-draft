@@ -9,7 +9,7 @@ Env: CBBD_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY
   python sync_stats.py check            # print what schedule and positions find, without saving
   python sync_stats.py lineups          # lock this week's starting fives
   python sync_stats.py bots             # robot add/drops
-  python sync_stats.py tournament       # flag teams listed in tournament_teams.txt
+  python sync_stats.py march            # the bracket, knockouts and Takeover (March 14 to April 12)
 """
 import json, os, sys, unicodedata, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -204,18 +204,64 @@ def positions(check=False):
 
 
 def check():
-    """Look at the schedule and missing positions without saving anything."""
+    """Look at the schedule, missing positions and last year's tournament without saving anything."""
     schedule(check=True)
     positions(check=True)
+    check_march()
 
 
-def tournament():
-    path = Path(__file__).with_name("tournament_teams.txt")
-    teams = [t.strip() for t in path.read_text().splitlines() if t.strip() and not t.startswith("#")]
-    db("players?in_tournament=is.true", {"in_tournament": False}, method="PATCH")
-    for t in teams:
-        db("players?team=eq." + urllib.parse.quote(t), {"in_tournament": True}, method="PATCH")
-    print(f"flagged {len(teams)} teams")
+def bracket_teams(games):
+    """Every team in the NCAA tournament so far, its seed, and the day it lost."""
+    teams = {}
+    for g in games:
+        if (g.get("tournament") or "").upper() != "NCAA":
+            continue
+        home, away = num(g.get("homePoints")), num(g.get("awayPoints"))
+        over = g.get("status") == "final" and home != away
+        for side, lost in (("home", home < away), ("away", away < home)):
+            if not g.get(side + "Team"):
+                continue
+            t = teams.setdefault(g[side + "Team"], {"team": g[side + "Team"], "seed": None, "out_on": None})
+            t["seed"] = t["seed"] or g.get(side + "Seed")
+            if over and lost:
+                t["out_on"] = game_day(g["startDate"]).isoformat()
+    return teams
+
+
+def march():
+    """Load the bracket and who's been knocked out, then run Takeover."""
+    today = datetime.now(ET).date()
+    if not datetime(SEASON, 3, 14).date() <= today <= datetime(SEASON, 4, 12).date():
+        return print("no tournament today")
+    teams = bracket_teams(cbbd("/games", season=SEASON, startDateRange=f"{SEASON}-03-14T05:00:00Z",
+                               endDateRange=f"{SEASON}-04-12T05:00:00Z"))
+    # Optional: teams typed in by hand, in case the feed is late with the bracket.
+    for line in Path(__file__).with_name("tournament_teams.txt").read_text().splitlines():
+        name, _, seed = line.partition(",")
+        if name.strip() and not name.startswith("#"):
+            t = teams.setdefault(name.strip(), {"team": name.strip(), "seed": None, "out_on": None})
+            t["seed"] = t["seed"] or (int(seed) if seed.strip().isdigit() else None)
+    if teams:
+        db("rpc/load_bracket", {"p_teams": list(teams.values())})
+    print(f"{len(teams)} tournament teams, {sum(t['out_on'] is not None for t in teams.values())} knocked out")
+    db("rpc/finish_drafts", {})
+    db("rpc/run_takeovers", {})
+
+
+def check_march():
+    """Read a finished tournament without saving anything, to prove the feed has what Takeover needs."""
+    year = SEASON - 1
+    games = cbbd("/games", season=year, startDateRange=f"{year}-03-14T05:00:00Z", endDateRange=f"{year}-04-12T05:00:00Z")
+    ncaa = [g for g in games if (g.get("tournament") or "").upper() == "NCAA"]
+    teams = bracket_teams(games)
+    days = {}
+    for g in ncaa:
+        days[game_day(g["startDate"]).isoformat()] = days.get(game_day(g["startDate"]).isoformat(), 0) + 1
+    print(f"{len(ncaa)} NCAA games, {len(teams)} teams, {sum(bool(t['seed']) for t in teams.values())} with seeds, still in:",
+          [t["team"] for t in teams.values() if not t["out_on"]], days)
+    print("fields:", {k: ncaa[0].get(k) for k in ("status", "tournament", "homeTeam", "homeSeed", "homePoints")} if ncaa else None)
+    lines = cbbd("/games/players", season=year, startDateRange=f"{year}-03-19T12:00:00Z", endDateRange=f"{year}-03-20T11:00:00Z")
+    print("box scores by tournament:", {k: sum(g.get("tournament") == k for g in lines) for k in {g.get("tournament") for g in lines}})
 
 
 if __name__ == "__main__":
@@ -223,4 +269,4 @@ if __name__ == "__main__":
     if cmd == "games":
         games(int(sys.argv[2]) if len(sys.argv) > 2 else 3)
     else:
-        {"players": players, "rosters": rosters, "positions": positions, "bots": bots, "schedule": schedule, "lineups": lineups, "tournament": tournament, "check": check}[cmd]()
+        {"players": players, "rosters": rosters, "positions": positions, "bots": bots, "schedule": schedule, "lineups": lineups, "march": march, "check": check}[cmd]()
