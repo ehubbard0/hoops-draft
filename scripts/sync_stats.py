@@ -208,6 +208,21 @@ def check():
     schedule(check=True)
     positions(check=True)
     check_march()
+    check_live()
+
+
+def check_live():
+    """See whether the feed knows ESPN's numbers for games and players, which live scores need."""
+    now = datetime.now(timezone.utc)
+    window = {"season": SEASON, "startDateRange": (now - timedelta(days=1)).isoformat(), "endDateRange": now.isoformat()}
+    listed, boxes = cbbd("/games", **window), cbbd("/games/players", **window)
+    print("games with a source number:", sum(bool(g.get("sourceId")) for g in listed), "of", len(listed), [(g["id"], g.get("sourceId"), g["homeTeam"]) for g in listed[:3]])
+    people = [p for b in boxes for p in b["players"]]
+    print("players with a source number:", sum(bool(p.get("athleteSourceId")) for p in people), "of", len(people), [(p["athleteId"], p.get("athleteSourceId"), p["name"]) for p in people[:3]])
+    conf = cbbd("/stats/player/season", season=SEASON, conference="SEC")
+    print("season rows with a source number:", sum(bool(p.get("athleteSourceId")) for p in conf), "of", len(conf))
+    roster = cbbd("/teams/roster", season=SEASON, team="Old Dominion")
+    print("roster fields:", sorted(roster[0]), sorted(roster[0]["players"][0]) if roster else None)
 
 
 def bracket_teams(games):
