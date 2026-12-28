@@ -89,5 +89,5 @@ function helpView() {
   ${card("Season Draft", "<p>Each Monday to Sunday you play one other team. Your best 5 players of the week count, so there is no lineup to set. Stats update each morning.</p><p>You get 2 add/drops a week. A new player starts counting the next day.</p>")}
   ${card("Trades", "<p>In a Season Draft league, offer another team 1, 2 or 3 players for the same number of theirs. If they accept, the trade is final and counts from the next day. If a player in an offer leaves their team first, the offer is called off.</p><p>Robots answer right away, based on projections.</p>")}
   ${card("Tourney Pool", "<p>Draft tournament players after Selection Sunday. Every point from all 8 counts until they're knocked out. No add/drop or trades.</p>")}
-  ${card("Add Buzzer to your phone", "<p><b>iPhone:</b> open this site in Safari, tap Share, then Add to Home Screen.</p><p><b>Android:</b> open it in Chrome, tap the three dots, then Add to Home screen.</p>")}`;
+  ${card("Add Heave to your phone", "<p><b>iPhone:</b> open this site in Safari, tap Share, then Add to Home Screen.</p><p><b>Android:</b> open it in Chrome, tap the three dots, then Add to Home screen.</p>")}`;
 }

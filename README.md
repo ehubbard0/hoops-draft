@@ -1,4 +1,4 @@
-# Buzzer
+# Heave
 
 A public college basketball fantasy site with two separate games: a season draft league and a March Madness pool. Free to play.
 

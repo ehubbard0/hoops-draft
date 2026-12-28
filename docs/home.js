@@ -18,7 +18,7 @@ function teamLogo(t, big) {
 }
 const teamTag = (t) => `<span class="teamtag">${teamLogo(t)}<span>${esc(t.name)}</span></span>`;
 
-// A card for each of my teams, the ones that need attention first.
+// A card for each of my teams, the ones that need attention first. Also returns this week's score for the signs on the home page.
 async function teamCards() {
   const mine = await q(sb.from("teams").select("*, leagues(*)").eq("user_id", user.id));
   const ids = mine.map((t) => t.league_id);
@@ -30,6 +30,7 @@ async function teamCards() {
   const rank = { drafting: 0, active: 1, open: 2 };
   mine.sort((a, b) => rank[a.leagues.status] - rank[b.leagues.status]);
 
+  let game = null;
   const card = (t) => {
     const l = t.leagues, all = teams.filter((x) => x.league_id === l.id);
     const own = all.find((x) => x.id === t.id) || t;
@@ -41,32 +42,35 @@ async function teamCards() {
       const s = season(l, all, scores.filter((x) => x.league_id === l.id)), r = s.rec.get(t.id);
       const pair = s.over ? null : matchups(all, s.w).find((m) => m.some((x) => x?.id === t.id));
       const opp = pair?.find((x) => x && x.id !== t.id);
+      if (opp && !game) game = { href: `#match/${l.id}/${s.w}/${t.id}`, sides: [own, opp].map((x) => [x.name, s.pts(x, s.w).toFixed(1)]) };
       line = s.over ? `Season complete &middot; ${r.w}-${r.l}-${r.t}` : `${r.w}-${r.l}-${r.t} &middot; Week ${s.w + 1}: ${opp ? `${s.pts(own, s.w).toFixed(1)} to ${s.pts(opp, s.w).toFixed(1)} vs ${esc(opp.name)}` : "bye week"}`;
     }
     return `<section class="card" style="border-left-color:${teamStyle(own).bg}">${teamLogo(own, true)}<div><h2>${esc(own.name)}</h2><p class="dim">${esc(l.name)} &middot; ${MODES[l.mode][0]}</p><p>${line}</p>${offers.some((o) => o.to_team === t.id) ? `<p><a class="hot" href="#trades/${l.id}"><b>Trade offer waiting &rarr;</b></a></p>` : ""}
       <p class="actions"><a class="btn" href="#league-${l.id}">${l.status === "drafting" ? "Go to draft" : "Open league"}</a><a href="#team/${t.id}">Customize</a></p></div></section>`;
   };
-  return mine.length ? mine.map(card).join("") : `<section><h2>No teams yet</h2><p>Start a league or open a friend's invite link.</p><a class="btn" href="#season">Find a league</a></section>`;
+  const html = mine.length ? mine.map(card).join("") : `<section><h2>No teams yet</h2><p>Start a league or open a friend's invite link.</p><a class="btn" href="#season">Find a league</a></section>`;
+  return { html, game };
 }
 
 async function teamsView(me) {
-  const cards = await teamCards();
+  const { html } = await teamCards();
   if (me !== run) return;
-  $("app").innerHTML = `<h1 class="small">My Teams</h1>${cards}`;
+  $("app").innerHTML = `<h1 class="small">My Teams</h1>${html}`;
 }
 
 async function homeView(me) {
-  const [cards, open] = await Promise.all([
-    user ? teamCards() : "",
+  const [mine, open] = await Promise.all([
+    user ? teamCards() : null,
     q(sb.from("leagues").select("*, teams(user_id)").eq("status", "open").order("created_at", { ascending: false }).limit(30)),
   ]);
   if (me !== run) return;
   const joinable = open.filter((l) => l.teams.length < l.max_teams && !l.teams.some((t) => t.user_id === user?.id)).slice(0, 5);
   const title = (text, href, link) => `<div class="sub"><h2>${text}</h2><a href="${href}">${link} &rarr;</a></div>`;
-  $("app").innerHTML = `<h1>Draft it. Sweat it. <em>Win the week.</em></h1><p class="dim">College hoops fantasy with your friends. Free to play.</p>
-  ${user ? "" : `<a class="cta" href="#signup">Start playing</a>`}
-  ${user ? title("My Teams", "#teams", "See all") + cards : ""}
-  ${title("Leagues", "#season", "See all")}
+  const sign = ([name, big]) => (mine?.game ? `<a class="sign" href="${mine.game.href}">${esc(name)}<b>${big}</b></a>` : `<div class="sign">${name}<b>${big}</b></div>`);
+  $("app").innerHTML = `<div class="front${user ? " in" : ""}"><div><h1>Take the<br>long shot. <em>Win the week.</em></h1><p>College hoops fantasy with your friends. Free to play.</p>
+  ${user ? "" : `<a class="cta" href="#signup">Start playing</a>`}</div>
+  <div class="signs${mine?.game ? "" : " plain"}">${(mine?.game?.sides || [["Draft your", "8"], ["Count your best", "5"]]).map(sign).join("")}</div></div><div class="crowd"></div>
+  ${user ? title("My Teams", "#teams", "See all") + mine.html + title("Leagues", "#season", "See all") : ""}
   <div class="modes">${Object.entries(MODES).map(([k, v]) => `<section><h3>${v[0]}</h3><p class="dim">${v[1]}</p><a class="btn" href="#${k}">${k === "season" ? "Start or join" : "See pools"}</a></section>`).join("")}</div>
   ${joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), MODES[l.mode][0], `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : ""}`;
 }

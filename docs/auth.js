@@ -1,7 +1,4 @@
 // Sign in, create account and password reset screens. Uses the helpers in app.js.
-const COURT = `<svg class="court" viewBox="0 0 400 300" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
-  <path d="M10 0V290H390V0M130 290V120H270V290M150 290V120M250 290V120M40 290V215A172 172 0 0 1 360 215V290"/>
-  <circle cx="200" cy="120" r="50"/><path d="M165 290V262A35 35 0 0 1 235 262V290M175 272H225"/><circle class="rim" cx="200" cy="260" r="11"/></svg>`;
 const AUTH = {
   signin: { head: ["Back in", "the game."], text: "Your teams are waiting.", title: "Sign in", button: "Sign in" },
   signup: { head: ["Build your", "squad."], text: "Draft college players, take on your friends, win the week. Free to play.", title: "Create account", button: "Create account" },
@@ -40,7 +37,7 @@ function authView(kind) {
   const a = AUTH[kind], invited = lastPage.startsWith("league-") && (kind === "signin" || kind === "signup");
   const tab = (k, label) => `<a href="#${k}"${k === kind ? ' class="on" aria-current="page"' : ""}>${label}</a>`;
   const fields = { signin: FIELDS.email + FIELDS.password(false), signup: FIELDS.username + FIELDS.email + FIELDS.password(true), forgot: FIELDS.email, newpassword: FIELDS.password(true) }[kind];
-  $("app").innerHTML = `<div class="auth"><div class="pitch">${COURT}<div><h1>${a.head[0]} <em>${a.head[1]}</em></h1><p>${invited ? "Then we'll take you straight to the league." : a.text}</p></div></div>
+  $("app").innerHTML = `<div class="auth"><div class="pitch"><h1>${a.head[0]} <em>${a.head[1]}</em></h1><p>${invited ? "Then we'll take you straight to the league." : a.text}</p><div class="crowd"></div></div>
   <div class="gate">${kind === "signin" || kind === "signup" ? `<div class="segment">${tab("signin", "Sign in")}${tab("signup", "Create account")}</div>` : `<h2>${a.title}</h2>`}
   ${kind === "signin" || kind === "signup" ? `<div id="google" hidden><button type="button" class="google">${GOOGLE_G}<span>Continue with Google</span></button><p class="or">or use email</p></div>` : ""}
   <form id="auth">${fields}<p id="autherr" role="alert" hidden></p><button id="go">${a.button}</button></form>
