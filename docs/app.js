@@ -285,3 +285,9 @@ if (sb) sb.auth.onAuthStateChange((event, session) => {
   if (changed) setTimeout(render, 0);
 });
 render();
+// If the first page never arrives, say so instead of loading forever.
+setTimeout(() => {
+  if ($("app").textContent.trim() !== "Loading…") return;
+  $("app").innerHTML = `<section><h2>This is taking too long</h2><p>Heave can't reach its server. Check your connection and try again. If you have Heave open in other tabs, close them first.</p><button id="again">Try again</button></section>`;
+  $("again").onclick = () => location.reload();
+}, 8000);
