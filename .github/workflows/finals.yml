@@ -1,0 +1,15 @@
+name: Scores
+on:
+  schedule:
+    - cron: "12,42 17-23,0-7 * * *"   # every half hour, about noon to 3am Eastern
+concurrency: scores
+jobs:
+  finals:
+    runs-on: ubuntu-latest
+    env:
+      CBBD_API_KEY: ${{ secrets.CBBD_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/sync_stats.py finals

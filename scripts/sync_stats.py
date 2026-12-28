@@ -3,6 +3,7 @@
 Env: CBBD_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY
   python sync_stats.py players          # load / refresh the player pool (~35 API calls)
   python sync_stats.py games [DAYS]     # box scores for the last DAYS days (default 3)
+  python sync_stats.py finals           # box scores for games that just ended (0 or 1 calls)
   python sync_stats.py rosters          # jersey numbers, heights, hometowns, team colors (2 calls)
   python sync_stats.py schedule         # games in the next three weeks (1 call)
   python sync_stats.py positions        # fill in positions the stats feed leaves blank
@@ -54,7 +55,7 @@ def player_row(p):
     pts, reb, ast = num(p["points"]), num(p["rebounds"]["total"]), num(p["assists"])
     fp = pts + 1.2 * reb + 1.5 * ast + 3 * num(p["steals"]) + 3 * num(p["blocks"]) - num(p["turnovers"])
     return {"id": p["athleteId"], "name": p["name"], "team": p["team"], "position": p["position"],
-            "espn_id": int(num(p.get("athleteSourceId"))) or None, "ppg": round(pts / g, 1), "rpg": round(reb / g, 1), "apg": round(ast / g, 1),
+            "ppg": round(pts / g, 1), "rpg": round(reb / g, 1), "apg": round(ast / g, 1),
             "fp_avg": round(fp / g, 2)}
 
 
@@ -96,13 +97,30 @@ def games(days):
                 if not p.get("minutes"):
                     continue
                 seen[p["athleteId"]] = {"id": p["athleteId"], "name": p["name"],
-                                        "team": game["team"], "position": p["position"],
-                                        "espn_id": int(num(p.get("athleteSourceId"))) or None}
+                                        "team": game["team"], "position": p["position"]}
                 stats[game["gameId"], p["athleteId"]] = stat_row(game, p)
     # Add anyone missing from the pool without overwriting existing averages.
     upsert("players", list(seen.values()), prefer="resolution=ignore-duplicates")
     upsert("game_stats", list(stats.values()))
     print(f"{len(stats)} stat lines")
+
+
+def finals():
+    """Post scores soon after games end. The morning sync checks them again."""
+    key = os.environ["SUPABASE_SECRET_KEY"]
+    waiting = http(os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/rpc/finals_due", {"apikey": key, "Authorization": "Bearer " + key})
+    if not waiting:
+        return print("no finished games to load")  # saves a call to the stats feed
+    now, stats, done = datetime.now(timezone.utc), {}, set()
+    for game in cbbd("/games/players", season=SEASON, startDateRange=(now - timedelta(hours=7)).isoformat(), endDateRange=now.isoformat()):
+        rows = [stat_row(game, p) for p in game["players"] if p.get("minutes")]
+        if rows and game["gameId"] in waiting:
+            done.add(game["gameId"])
+            stats.update({(r["game_id"], r["player_id"]): r for r in rows})
+    known = known_ids() if stats else set()
+    upsert("game_stats", [r for (_, player), r in stats.items() if player in known])
+    upsert("final_games", [{"game_id": g} for g in done])
+    print(f"{len(done)} of {len(waiting)} games finished, {len(stats)} stat lines")
 
 
 def known_ids():
@@ -128,8 +146,7 @@ def rosters():
             home = p.get("hometown") or {}
             place = ", ".join(x for x in (home.get("city"), home.get("state") or home.get("country")) if x)
             rows[p["id"]] = {"id": p["id"], "name": p["name"], "team": team["team"], "jersey": p.get("jersey"),
-                             "height": int(p["height"]) if p.get("height") else None, "hometown": place or None,
-                             "espn_id": int(num(p.get("sourceId"))) or None}
+                             "height": int(p["height"]) if p.get("height") else None, "hometown": place or None}
     upsert("players", list(rows.values()))
     print(f"{len(colors)} teams, {len(rows)} roster entries")
 
@@ -153,7 +170,6 @@ def schedule(check=False):
             if team:
                 rows[g["id"], team] = {"game_id": g["id"], "team": team, "opponent": opponent, "game_date": day.isoformat(),
                                        "site": "neutral" if g.get("neutralSite") else site,
-                                       "espn_id": int(num(g.get("sourceId"))) or None,
                                        "starts_at": None if g.get("startTimeTbd") else g["startDate"]}
     print(f"{len(rows)} team games from {monday} to {last}")
     if check:
@@ -212,19 +228,6 @@ def check():
     schedule(check=True)
     positions(check=True)
     check_march()
-    check_live()
-
-
-def check_live():
-    """See how fresh the feed is: which of today's games already have box scores, and whether games in progress do."""
-    now = datetime.now(timezone.utc)
-    window = {"season": SEASON, "startDateRange": (now - timedelta(hours=8)).isoformat(), "endDateRange": now.isoformat()}
-    boxes = {}
-    for b in cbbd("/games/players", **window):
-        boxes[b["gameId"]] = boxes.get(b["gameId"], 0) + len(b["players"])
-    print("now", now.isoformat(timespec="minutes"))
-    for g in cbbd("/games", **window):
-        print("game", g["startDate"][11:16], g["status"], g["homeTeam"], g.get("homePoints"), g.get("awayPoints"), "players:", boxes.get(g["id"], 0))
 
 
 def bracket_teams(games):
@@ -286,4 +289,4 @@ if __name__ == "__main__":
     if cmd == "games":
         games(int(sys.argv[2]) if len(sys.argv) > 2 else 3)
     else:
-        {"players": players, "rosters": rosters, "positions": positions, "bots": bots, "schedule": schedule, "lineups": lineups, "march": march, "check": check, "fresh": check_live}[cmd]()
+        {"players": players, "finals": finals, "rosters": rosters, "positions": positions, "bots": bots, "schedule": schedule, "lineups": lineups, "march": march, "check": check}[cmd]()
