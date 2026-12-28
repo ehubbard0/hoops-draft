@@ -36,10 +36,11 @@ const firstNames = (list) => list.map((t) => esc(t.name)).join(", ").replace(/, 
 // The Matchup tab in March: what just happened, then one weekend, my game first.
 async function clashView(league, teams, i, teamId, me) {
   const id = league.id;
-  const [{ scores, results, bracket }, spots, points] = await Promise.all([
+  const [{ scores, results, bracket }, spots, points, playing] = await Promise.all([
     takeoverData(id),
     q(sb.from("roster_spots").select("*, players!roster_spots_player_id_fkey(name, team, position, jersey)").eq("league_id", id).order("id")),
     q(sb.from("player_week_scores").select("*").eq("league_id", id)),
+    loadToday(),
   ]);
   const s = takeover(teams, scores, results), myTeam = teams.find((t) => t.user_id === user?.id), mySide = s.side(myTeam);
   const front = i === null, now = Math.min(s.k, 2);
@@ -72,7 +73,7 @@ async function clashView(league, teams, i, teamId, me) {
     const five = fives.find((x) => x.team_id === t.id)?.starters.map(Number);
     const rows = spots.filter((p) => p.team_id === t.id && p.from_date <= w.start && (!p.to_date || p.to_date > w.start))
       .filter((p) => !(bracket.get(p.players.team)?.out_on < w.start))
-      .map((p) => { const x = points.find((y) => y.team_id === t.id && y.player_id === p.player_id && y.week === w.start); return { id: p.player_id, p: p.players, points: Number(x?.points || 0), games: x?.games || 0 }; })
+      .map((p) => { const x = points.find((y) => y.team_id === t.id && y.player_id === p.player_id && y.week === w.start); return { id: p.player_id, p: p.players, points: Number(x?.points || 0), games: x?.games || 0, note: i === s.k ? todayNote(playing.get(p.players.team)) : "" }; })
       .sort((a, b) => b.points - a.points);
     return { team: t, total: s.pts(t, i), five: rows.filter((r) => five?.includes(r.id)), bench: five ? rows.filter((r) => !five.includes(r.id)) : [], hidden: five ? "" : "this five is hidden until the weekend starts." };
   };
@@ -82,9 +83,10 @@ async function clashView(league, teams, i, teamId, me) {
   $("app").innerHTML = `${news}<div class="week-head"><h1>${w.name}</h1><p>${status}<br>${w.dates}</p><div class="arrows">${nav(i - 1, "&larr;", "Weekend before")}${nav(i + 1, "&rarr;", "Weekend after")}</div></div>
   ${faceOff(column(sides[0]), column(sides[1]), colors)}
   ${mySide && !s.champion && i === s.k ? `<a class="cta" href="#squad/${id}">${leading ? "Set your five" : "Help pick the five"}</a>` : ""}
-  <p class="dim">Every point your five score counts. ${i < s.k ? "" : "Win, and you take their players who are still in the tournament."}</p>
+  <p class="dim">Every point your five score counts, and scores come in soon after each game ends. ${i < s.k ? "" : "Win, and you take their players who are still in the tournament."}</p>
   ${rest.length ? `<h2 class="part">Other games</h2><div class="minis">${rest.map(([a, b]) => miniMatch(`#clash/${id}/${i}/${a.id}`, a, b, (t) => s.pts(t, i))).join("")}</div>` : ""}`;
   if ($("grab")) $("grab").onclick = (e) => { localStorage.setItem(e.target.dataset.key, 1); $("took").classList.replace("shut", "open"); e.target.remove(); };
+  if (i === s.k) refreshSoon(playing);
 }
 
 // The League tab in March: every weekend's games, and who's on which side.

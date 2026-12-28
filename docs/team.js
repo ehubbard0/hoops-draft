@@ -6,18 +6,30 @@ const currentRoster = (league) => q(sb.from("roster_spots").select("*, players!r
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const mondayOf = (date) => isoDay(day(date) - ((new Date(day(date)).getUTCDay() + 6) % 7) * DAY);
 
+// What a player's team is doing today: tip-off time, or that they're on the court. Scores arrive after the final buzzer.
+const loadToday = async () => new Map((await q(sb.from("today_games").select("*").eq("final", false))).map((g) => [g.team, g]));
+function todayNote(g) {
+  if (!g?.starts_at) return g ? "Plays today" : "";
+  const start = new Date(g.starts_at);
+  return start > Date.now() ? `Today ${start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `<b class="now-playing">Playing now</b>`;
+}
+// Pick up new scores while the page is open, unless someone is in the middle of something.
+function refreshSoon(today) {
+  if (today.size) timer = setTimeout(() => (document.hidden || $("sheet") ? refreshSoon(today) : render()), 300000);
+}
+
 // Two teams face to face: the score on top, then their players in pairs.
-// Each side is { team, total, five, bench, hidden }, with players as { id, p, points, games, captain }.
+// Each side is { team, total, five, bench, hidden }, with players as { id, p, points, games, captain, note }.
 function faceOff(a, b, colors) {
   const head = (x, o) => (x ? `<div>${teamLogo(x.team)}<b>${esc(x.team.name)}</b><strong class="${o && x.total > o.total ? "up" : ""}">${x.total.toFixed(1)}</strong></div>` : `<div class="dim"><b>Bye week</b></div>`);
-  const half = (r, x) => (r ? `<a class="half" href="#player-${Number(r.id)}">${badge(r.p, colors)}<span><b>${esc(lastName(r.p.name))}</b><small>${[esc(spotName(r.p.position)), count(r.games, "game")].filter(Boolean).join(" &middot; ")}${r.captain ? ` <i class="cap">Captain</i>` : ""}</small></span></a><strong>${r.points.toFixed(1)}</strong>`
+  const half = (r, x) => (r ? `<a class="half" href="#player-${Number(r.id)}">${badge(r.p, colors)}<span><b>${esc(lastName(r.p.name))}</b><small>${[esc(spotName(r.p.position)), r.note || count(r.games, "game")].filter(Boolean).join(" &middot; ")}${r.captain ? ` <i class="cap">Captain</i>` : ""}</small></span></a><strong>${r.points.toFixed(1)}</strong>`
     : `<span class="half dim">${x ? (x.hidden ? "Hidden" : "Open spot") : ""}</span><strong class="dim">${x ? "-" : ""}</strong>`);
   const rows = (key, n) => Array.from({ length: n }, (_, i) => `<div class="duel">${half(a[key][i], a)}${half(b?.[key][i], b)}</div>`).join("");
   const size = (key) => Math.max(a[key].length, b?.[key].length || 0), sat = size("bench");
   const starters = a.hidden && (!b || b.hidden) ? 0 : size("five");
   return `<section class="face"><div class="face-top">${head(a, b)}<i>vs</i>${head(b, a)}</div>${rows("five", starters)}</section>
   ${[a, b].filter((x) => x?.hidden).map((x) => `<p class="dim">${esc(x.team.name)}: ${x.hidden}</p>`).slice(0, a.hidden && a.hidden === b?.hidden ? 0 : 2).join("")}${a.hidden && a.hidden === b?.hidden ? `<p class="dim">Both teams: ${a.hidden}</p>` : ""}
-  ${sat ? `<details class="sat"><summary>Bench</summary>${Array.from({ length: sat }, (_, i) => `<div class="duel">${half(a.bench[i], null)}${half(b?.bench[i], null)}</div>`).join("")}</details>` : ""}`;
+  ${sat ? `<details class="sat"${document.querySelector(".sat")?.open ? " open" : ""}><summary>Bench</summary>${Array.from({ length: sat }, (_, i) => `<div class="duel">${half(a.bench[i], null)}${half(b?.bench[i], null)}</div>`).join("")}</details>` : ""}`;
 }
 // The rest of the league's games, smaller.
 const miniMatch = (href, a, b, pts, label) => {
@@ -28,11 +40,12 @@ const miniMatch = (href, a, b, pts, label) => {
 // The Matchup tab for a season league: one week, my game first.
 async function matchView(league, teams, w, teamId, me) {
   const id = league.id;
-  const [spots, scores, totals, extras] = await Promise.all([
+  const [spots, scores, totals, extras, today] = await Promise.all([
     q(sb.from("roster_spots").select("*, players!roster_spots_player_id_fkey(name, team, position, jersey)").eq("league_id", id).order("id")),
     q(sb.from("player_week_scores").select("*").eq("league_id", id)),
     q(sb.from("team_week_scores").select("*").eq("league_id", id)),
     sidebar.matches ? leagueNews(league, teams, 4) : null,
+    loadToday(),
   ]);
   const plan = season(league, teams, totals), first = plan.first, last = plan.total - 1, myTeam = teams.find((t) => t.user_id === user?.id);
   if (last < 0) { if (me === run) $("app").innerHTML = `<section><h2>This season is over</h2></section>`; return; }
@@ -45,6 +58,7 @@ async function matchView(league, teams, w, teamId, me) {
   const lineups = league.lineup ? await q(sb.from("lineups").select("*").in("team_id", sides.map((t) => t.id)).eq("week", isoDay(start))) : [];
   const colors = await teamColors(spots.map((s) => s.players));
   if (me !== run) return;
+  const live = Date.now() > start - DAY / 2 && w === now && !plan.over;
 
   const column = (t) => {
     // Everyone who was on the team at some point during this week.
@@ -53,7 +67,7 @@ async function matchView(league, teams, w, teamId, me) {
       if (s.team_id !== t.id || day(s.from_date) > stop) continue;
       if (s.to_date && (day(s.to_date) <= start || s.to_date <= s.from_date)) continue;
       const score = scores.find((x) => x.team_id === t.id && x.player_id === s.player_id && day(x.week) === start);
-      rows.set(s.player_id, { id: s.player_id, p: s.players, position: s.players.position, points: Number(score?.points || 0), games: score?.games || 0 });
+      rows.set(s.player_id, { id: s.player_id, p: s.players, position: s.players.position, points: Number(score?.points || 0), games: score?.games || 0, note: live ? todayNote(today.get(s.players.team)) : "" });
     }
     const list = [...rows.values()].sort((a, b) => b.points - a.points);
     if (!league.lineup) {
@@ -76,12 +90,13 @@ async function matchView(league, teams, w, teamId, me) {
   ${faceOff(column(sides[0]), sides[1] ? column(sides[1]) : null, colors)}
   ${pairs ? "" : `<p class="dim">Playoff matchups are set when the week before ends.</p>`}
   ${myTeam && league.lineup && !plan.over ? `<a class="cta" href="#squad/${id}">Set next week's lineup</a>` : ""}
-  <p class="dim">${league.lineup ? "Each starter's best 2 games count, and the captain earns 1.5 times." : "Each team's best 5 count."} Stats update every morning.</p>
+  <p class="dim">${league.lineup ? "Each starter's best 2 games count, and the captain earns 1.5 times." : "Each team's best 5 count."} Scores come in soon after each game ends.</p>
   ${rest.length ? `<h2 class="part">Other games</h2><div class="minis">${rest.map(([a, b, label]) => miniMatch(`#match/${id}/${w}/${(a || b).id}`, a, b, (t) => plan.pts(t, w), label)).join("")}</div>` : ""}`;
   if (extras) {
     $("aside").innerHTML = `<h2>Standings</h2>${standingsTable(league, teams, totals, plan, true)}<p><a href="#table/${id}">See the league</a></p>${extras.length ? `<h2>Just happened</h2>${extras.join("")}` : ""}`;
     $("aside").hidden = false;
   }
+  if (live) refreshSoon(today);
 }
 
 // The Players tab: everyone in college basketball, who has them, and adding a free agent.
@@ -176,7 +191,7 @@ function helpView() {
   ${card("Finding your way", "<p>Pick a league, and its tabs show up. <b>Matchup</b> is this week's game, player by player. <b>My team</b> is your five on the court. <b>Players</b> is everyone you can look up or add. <b>League</b> has the standings, rosters and trades.</p>")}
   ${card("Draft", "<p>Teams take turns picking 10 players, or 8 in Takeover. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p>")}
   ${card("Scoring", table(["Stat", "Fantasy points"], [["Point", "1"], ["Rebound", "1.2"], ["Assist", "1.5"], ["Steal", "3"], ["Block", "3"], ["Turnover", "-1"]]))}
-  ${card("Starting Five", "<p>Each Monday to Sunday you play one other team. Start 2 guards, 2 forwards or centers, and 1 player of any position. Each starter's best 2 games of the week count, and your captain earns 1.5 times.</p><p>Set your lineup before Monday. If you forget, last week's lineup plays again. Nobody else can see it until the week starts. Stats update each morning.</p><p>You get 2 add/drops a week. A new player can start from the next Monday.</p>")}
+  ${card("Starting Five", "<p>Each Monday to Sunday you play one other team. Start 2 guards, 2 forwards or centers, and 1 player of any position. Each starter's best 2 games of the week count, and your captain earns 1.5 times.</p><p>Set your lineup before Monday. If you forget, last week's lineup plays again. Nobody else can see it until the week starts. Scores come in soon after each game ends, and get a second check the next morning.</p><p>You get 2 add/drops a week. A new player can start from the next Monday.</p>")}
   ${card("Playoffs", "<p>The top 4 teams play off in the last two weeks, and the final ends March 14, during conference tournament week. Leagues with 2 or 3 teams go straight to a final. The better record wins a tie.</p>")}
   ${card("Older leagues", "<p>Leagues that started before lineups keep their rules: 8 players, and your best 5 of the week count.</p>")}
   ${card("Trades", "<p>During the season, offer another team 1, 2 or 3 players for the same number of theirs. If they accept, the trade is final and counts from the next day. If a player in an offer leaves their team first, the offer is called off.</p><p>Robots answer right away, based on projections.</p>")}

@@ -67,3 +67,6 @@ Run `supabase/lineups.sql` after `supabase/queue.sql`, then the **schedule** and
 
 ## Takeover
 Run `supabase/takeover.sql` after `supabase/lineups.sql`. The daily sync's `march` step moves players the morning after each weekend: March 18 to 21, March 25 to 28 and April 3 to 5. It waits if a loser or a box score is still missing.
+
+## Scores after each game
+Run `supabase/live.sql` after `supabase/takeover.sql`. The **Scores** action runs every half hour in the afternoon and evening, and loads box scores for finished games that have a player someone owns. The morning sync checks them again. The free stats feed has no stats while a game is being played.
