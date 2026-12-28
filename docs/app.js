@@ -166,7 +166,7 @@ async function leagueView(id, me) {
   const myTeam = teams.find((t) => t.user_id === user?.id), boss = user?.id === league.owner;
   const n = teams.length, round = Math.floor(league.pick_number / n), i = league.pick_number % n;
   if (league.status === "drafting") return draftRoom(league, teams, picks, me);
-  let top = "", scores = [], spots = [], moves = [];
+  let top = "", scores = [], spots = [], moves = [], trades = [], traded = new Map();
   if (league.status === "open") {
     top = `<section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.</p><button id="invite">Copy invite link</button>
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
@@ -180,14 +180,23 @@ async function leagueView(id, me) {
     top = standings(league, teams, scores);
     spots = await currentRoster(id);
     moves = await q(sb.from("roster_spots").select("team_id, players!roster_spots_player_id_fkey(name), dropped:players!roster_spots_dropped_id_fkey(name)").eq("league_id", id).not("added_at", "is", null).order("id", { ascending: false }).limit(10));
-    if (league.mode === "season" && myTeam) top = `<a class="cta" href="#moves/${league.id}">Add / drop players</a>` + top;
+    if (league.mode === "season") {
+      trades = await q(sb.from("trades").select("*").eq("league_id", id).eq("status", "accepted").order("id", { ascending: false }).limit(10));
+      traded = await tradePlayers(tradeIds(trades));
+    }
+    if (league.mode === "season" && myTeam) {
+      const offers = (await waitingFor([myTeam.id])).length;
+      top = `${offers ? `<a class="alert" href="#trades/${id}">${offers === 1 ? "You have a trade offer" : `You have ${offers} trade offers`} &rarr;</a>` : ""}
+      <div class="ctas"><a class="cta" href="#moves/${id}">Add / drop</a><a class="cta alt" href="#trades/${id}">Trade</a></div>` + top;
+    }
   }
   const roster = league.status === "active" ? spots : picks;
   const colors = await teamColors(roster.map((p) => p.players));
   if (me !== run) return;
   $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${MODES[league.mode][0]}. ${MODES[league.mode][1]}</p>${top}
-  <section><h2>${league.status === "open" ? "Teams" : "Rosters"}</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>${league.status === "open" ? "" : table(["Player", "Team"],
+  <section><h2>${league.status === "open" ? "Teams" : "Rosters"}</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : myTeam && league.mode === "season" && league.status === "active" ? ` <a href="#trades/${id}/${t.id}">Trade</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>${league.status === "open" ? "" : table(["Player", "Team"],
     roster.filter((p) => p.team_id === t.id).map((p) => [playerLink(p.players, p.player_id, colors), esc(p.players.team)]))}`).join("")}</section>
+  ${trades.length ? `<section><h2>Recent trades</h2>${trades.map((t) => tradeLine(t, (x) => teams.find((y) => y.id === x), traded)).join("")}</section>` : ""}
   ${moves.length ? `<section><h2>Recent moves</h2>${moves.map((m) => `<p><b>${esc(teams.find((t) => t.id === m.team_id)?.name)}</b> added ${esc(m.players.name)}, dropped ${esc(m.dropped?.name)}</p>`).join("")}</section>` : ""}`;
   if ($("invite")) $("invite").onclick = async () => {
     try { await navigator.clipboard.writeText(location.href); $("invite").textContent = "Link copied"; }
@@ -224,6 +233,7 @@ async function render() {
     else if (hash === "newpassword") newPasswordView();
     else if (hash.startsWith("match/")) { const [, l, w, t] = hash.split("/"); await matchView(l, Number(w), t, me); }
     else if (hash.startsWith("moves/")) await movesView(hash.slice(6), me);
+    else if (hash.startsWith("trades/")) { const [, l, t] = hash.split("/"); await tradesView(l, t, me); }
     else if (hash.startsWith("league-")) await leagueView(hash.slice(7), me);
     else if (hash.startsWith("player-")) await playerView(Number(hash.slice(7)), me);
     else await lobby(hash in MODES ? hash : "season", me);

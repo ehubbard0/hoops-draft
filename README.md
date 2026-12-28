@@ -24,7 +24,7 @@ On Selection Sunday (March 14), fill in `scripts/tournament_teams.txt` and run t
 ## Limits to know
 - The draft has no timer. The commissioner can autopick for someone who is away.
 - No password reset yet (needs an email service).
-- No trades or waivers yet. Best-5 scoring means nobody has to set lineups.
+- No waivers. Best-5 scoring means nobody has to set lineups.
 - Supabase pauses free projects that sit unused for a week; restore it from the dashboard.
 - Keep it free. Entry fees or prizes bring in contest and gambling laws.
 
@@ -48,3 +48,6 @@ Supabase only emails project members until you add custom SMTP (Authentication >
 
 ## Team customization
 Run `supabase/custom.sql` after `supabase/moves.sql`.
+
+## Trades
+Run `supabase/trades.sql` after `supabase/custom.sql`.

@@ -21,10 +21,11 @@ const teamTag = (t) => `<span class="teamtag">${teamLogo(t)}<span>${esc(t.name)}
 async function homeView(me) {
   const mine = await q(sb.from("teams").select("*, leagues(*)").eq("user_id", user.id));
   const ids = mine.map((t) => t.league_id);
-  const [teams, scores] = ids.length ? await Promise.all([
+  const [teams, scores, offers] = ids.length ? await Promise.all([
     q(sb.from("teams").select("*").in("league_id", ids).order("slot")),
     q(sb.from("team_week_scores").select("*").in("league_id", ids)),
-  ]) : [[], []];
+    waitingFor(mine.map((t) => t.id)),
+  ]) : [[], [], []];
   if (me !== run) return;
   const rank = { drafting: 0, active: 1, open: 2 };
   mine.sort((a, b) => rank[a.leagues.status] - rank[b.leagues.status]);
@@ -42,7 +43,7 @@ async function homeView(me) {
       const opp = pair?.find((x) => x && x.id !== t.id);
       line = s.over ? `Season complete &middot; ${r.w}-${r.l}-${r.t}` : `${r.w}-${r.l}-${r.t} &middot; Week ${s.w + 1}: ${opp ? `${s.pts(own, s.w).toFixed(1)} to ${s.pts(opp, s.w).toFixed(1)} vs ${esc(opp.name)}` : "bye week"}`;
     }
-    return `<section class="card" style="border-left-color:${teamStyle(own).bg}">${teamLogo(own, true)}<div><h2>${esc(own.name)}</h2><p class="dim">${esc(l.name)} &middot; ${MODES[l.mode][0]}</p><p>${line}</p>
+    return `<section class="card" style="border-left-color:${teamStyle(own).bg}">${teamLogo(own, true)}<div><h2>${esc(own.name)}</h2><p class="dim">${esc(l.name)} &middot; ${MODES[l.mode][0]}</p><p>${line}</p>${offers.some((o) => o.to_team === t.id) ? `<p><a class="hot" href="#trades/${l.id}"><b>Trade offer waiting &rarr;</b></a></p>` : ""}
       <p class="actions"><a class="btn" href="#league-${l.id}">${l.status === "drafting" ? "Go to draft" : "Open league"}</a><a href="#team/${t.id}">Customize</a></p></div></section>`;
   };
   $("app").innerHTML = `<h1>My Teams</h1>${mine.length ? mine.map(card).join("") : `<section><h2>No teams yet</h2><p>Start a league or open a friend's invite link.</p><a class="btn" href="#season">Find a league</a></section>`}`;
