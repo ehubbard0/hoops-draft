@@ -54,7 +54,7 @@ def player_row(p):
     pts, reb, ast = num(p["points"]), num(p["rebounds"]["total"]), num(p["assists"])
     fp = pts + 1.2 * reb + 1.5 * ast + 3 * num(p["steals"]) + 3 * num(p["blocks"]) - num(p["turnovers"])
     return {"id": p["athleteId"], "name": p["name"], "team": p["team"], "position": p["position"],
-            "ppg": round(pts / g, 1), "rpg": round(reb / g, 1), "apg": round(ast / g, 1),
+            "espn_id": int(num(p.get("athleteSourceId"))) or None, "ppg": round(pts / g, 1), "rpg": round(reb / g, 1), "apg": round(ast / g, 1),
             "fp_avg": round(fp / g, 2)}
 
 
@@ -96,7 +96,8 @@ def games(days):
                 if not p.get("minutes"):
                     continue
                 seen[p["athleteId"]] = {"id": p["athleteId"], "name": p["name"],
-                                        "team": game["team"], "position": p["position"]}
+                                        "team": game["team"], "position": p["position"],
+                                        "espn_id": int(num(p.get("athleteSourceId"))) or None}
                 stats[game["gameId"], p["athleteId"]] = stat_row(game, p)
     # Add anyone missing from the pool without overwriting existing averages.
     upsert("players", list(seen.values()), prefer="resolution=ignore-duplicates")
@@ -127,7 +128,8 @@ def rosters():
             home = p.get("hometown") or {}
             place = ", ".join(x for x in (home.get("city"), home.get("state") or home.get("country")) if x)
             rows[p["id"]] = {"id": p["id"], "name": p["name"], "team": team["team"], "jersey": p.get("jersey"),
-                             "height": int(p["height"]) if p.get("height") else None, "hometown": place or None}
+                             "height": int(p["height"]) if p.get("height") else None, "hometown": place or None,
+                             "espn_id": int(num(p.get("sourceId"))) or None}
     upsert("players", list(rows.values()))
     print(f"{len(colors)} teams, {len(rows)} roster entries")
 
@@ -150,7 +152,9 @@ def schedule(check=False):
         for team, opponent, site in ((g["homeTeam"], g["awayTeam"], "home"), (g["awayTeam"], g["homeTeam"], "away")):
             if team:
                 rows[g["id"], team] = {"game_id": g["id"], "team": team, "opponent": opponent, "game_date": day.isoformat(),
-                                       "site": "neutral" if g.get("neutralSite") else site}
+                                       "site": "neutral" if g.get("neutralSite") else site,
+                                       "espn_id": int(num(g.get("sourceId"))) or None,
+                                       "starts_at": None if g.get("startTimeTbd") else g["startDate"]}
     print(f"{len(rows)} team games from {monday} to {last}")
     if check:
         print(list(rows.values())[:4])
