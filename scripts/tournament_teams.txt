@@ -1,0 +1,2 @@
+# On Selection Sunday, list the 76 teams here, one per line,
+# spelled as they appear in the players table. Then run the "tournament" job.

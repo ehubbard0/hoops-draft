@@ -1,0 +1,30 @@
+name: Sync stats
+on:
+  schedule:
+    - cron: "17 10 * * *"   # every morning, about 5-6am Eastern
+  workflow_dispatch:
+    inputs:
+      job:
+        type: choice
+        options: [games, players, tournament]
+        default: games
+      days:
+        description: Days of box scores (games job only)
+        default: "3"
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      CBBD_API_KEY: ${{ secrets.CBBD_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      JOB: ${{ inputs.job || 'games' }}
+      DAYS: ${{ inputs.days || '3' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        run: |
+          if [ "$JOB" = games ]; then python scripts/sync_stats.py games "$DAYS"; else python scripts/sync_stats.py "$JOB"; fi
+      - name: Refresh player averages
+        if: env.JOB == 'games' && github.event_name == 'schedule'
+        run: if [ "$(date +%u)" = 1 ]; then python scripts/sync_stats.py players; fi

@@ -1,1 +1,29 @@
-# hoops-draft
+# Hoops Draft
+
+A public college basketball fantasy site with two separate games: a season draft league and a March Madness pool. Free to play.
+
+## Setup (about 30 minutes)
+
+1. **Database.** Create a free project at supabase.com. Open SQL Editor, paste all of `supabase/schema.sql`, run it.
+2. **Sign-ups.** In Authentication settings for the Email provider, turn **Confirm email** off. The built-in mailer only allows 2 emails an hour.
+3. **Website keys.** Copy the Project URL and the **publishable (anon)** key into `docs/config.js`.
+4. **GitHub.** Create a repository and upload everything here, including the hidden `.github` folder (`git push` is the reliable way).
+5. **Stats key.** Get a free key at collegebasketballdata.com/key.
+6. **Secrets.** In the repo: Settings > Secrets and variables > Actions. Add `CBBD_API_KEY`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (the secret / service_role key). The secret key goes here only, never in a file.
+7. **Load data.** Actions tab > Sync stats > Run workflow > `players`. Then run `games` with days = 7.
+8. **Publish.** Settings > Pages > Deploy from a branch > `main`, folder `/docs`. GitHub shows your public address.
+
+Test with two accounts in two browsers before sharing the link.
+
+## Scoring
+Points 1, rebounds 1.2, assists 1.5, steals 3, blocks 3, turnovers -1.
+
+## In March
+On Selection Sunday (March 14), fill in `scripts/tournament_teams.txt` and run the `tournament` job. Drafts need to finish before the Opening Round on March 16; anything played before a draft ends does not count.
+
+## Limits to know
+- The draft has no timer. The commissioner can autopick for someone who is away.
+- No password reset yet (needs an email service).
+- No trades or waivers yet. Best-5 scoring means nobody has to set lineups.
+- Supabase pauses free projects that sit unused for a week; restore it from the dashboard.
+- Keep it free. Entry fees or prizes bring in contest and gambling laws.
