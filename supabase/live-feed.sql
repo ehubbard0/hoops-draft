@@ -139,7 +139,7 @@ begin
     + (select count(*) from generate_series(now(), now() + interval '21 hours', interval '1 minute') t where exists (select 1 from d where t between a and b))
     into need from d;
   again := now() + make_interval(mins => case when p_left is null then 5 when p_left <= 3 then 30 else least(greatest(ceil(need / (p_left - 3)), 1), 30)::int end) - interval '10 seconds';
-  update live_runs set ran_at = now(), calls_left = p_left, next_at = again;
+  update live_runs set ran_at = now(), calls_left = p_left, next_at = again where one;
   return again;
 end $$;
 
