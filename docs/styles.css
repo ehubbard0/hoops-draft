@@ -338,3 +338,4 @@ h2.part{margin:28px 0 10px}
 .spot-row .go{background:var(--ink);color:var(--bg);font:400 17px var(--mark);padding:7px 13px;border-radius:10px}.open-spot .spot-row{grid-template-columns:34px 1fr}
 .row-buttons{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px 58px}.row-buttons button{min-height:40px;padding:4px 14px}
 @media(min-width:900px){.spot-row{padding-right:18px}}
+.spots .ready .cap{background:var(--card)}
