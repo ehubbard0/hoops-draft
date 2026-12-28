@@ -27,3 +27,6 @@ On Selection Sunday (March 14), fill in `scripts/tournament_teams.txt` and run t
 - No trades or waivers yet. Best-5 scoring means nobody has to set lineups.
 - Supabase pauses free projects that sit unused for a week; restore it from the dashboard.
 - Keep it free. Entry fees or prizes bring in contest and gambling laws.
+
+## Player profiles
+New installs: run `supabase/profiles.sql` after `supabase/schema.sql`. Then run the Sync stats workflow with job `rosters`, and once with job `games` and days `60` to fill in the season.

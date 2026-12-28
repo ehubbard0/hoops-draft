@@ -6,7 +6,7 @@ on:
     inputs:
       job:
         type: choice
-        options: [games, players, tournament]
+        options: [games, players, rosters, tournament]
         default: games
       days:
         description: Days of box scores (games job only)
@@ -27,4 +27,4 @@ jobs:
           if [ "$JOB" = games ]; then python scripts/sync_stats.py games "$DAYS"; else python scripts/sync_stats.py "$JOB"; fi
       - name: Refresh player averages
         if: env.JOB == 'games' && github.event_name == 'schedule'
-        run: if [ "$(date +%u)" = 1 ]; then python scripts/sync_stats.py players; fi
+        run: if [ "$(date +%u)" = 1 ]; then python scripts/sync_stats.py players; python scripts/sync_stats.py rosters; fi

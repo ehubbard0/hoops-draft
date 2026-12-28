@@ -22,6 +22,43 @@ function onSubmit(id, fn) {
   });
 }
 
+// Jersey number on the team's color. Colors come from outside, so only plain hex is used.
+const hex = (c) => (/^#?[0-9a-f]{6}$/i.test(c || "") ? "#" + c.replace("#", "") : null);
+function badge(p, colors, big) {
+  const c = colors.get(p.team), bg = hex(c?.color) || "#3a424d", edge = hex(c?.secondary) || "#ffffff";
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16));
+  const ink = r * 0.299 + g * 0.587 + b * 0.114 > 150 ? "#0b0d10" : "#ffffff";
+  return `<span class="badge${big ? " big" : ""}" style="background:${bg};border-color:${edge};color:${ink}" aria-hidden="true">${esc(p.jersey || (p.name || "?").split(" ").map((w) => w[0]).join("").slice(0, 2))}</span>`;
+}
+async function teamColors(players) {
+  const names = [...new Set(players.map((p) => p.team))];
+  if (!names.length) return new Map();
+  return new Map((await q(sb.from("team_colors").select("*").in("team", names))).map((c) => [c.team, c]));
+}
+const playerLink = (p, id, colors, showTeam) => `<a class="player" href="#player-${Number(id)}">${badge(p, colors)}<span>${esc(p.name)}${showTeam ? `<small>${esc(p.team)}</small>` : ""}</span></a>`;
+
+async function playerView(id, me) {
+  const [p, games] = await Promise.all([
+    q(sb.from("players").select("*").eq("id", id).single()),
+    q(sb.from("game_stats").select("*").eq("player_id", id).order("game_date", { ascending: false })),
+  ]);
+  const colors = await teamColors([p]);
+  if (me !== run) return;
+  const avg = (rows, key) => (rows.length ? (rows.reduce((n, g) => n + Number(g[key]), 0) / rows.length).toFixed(1) : "-");
+  const tile = (label, value) => `<div><b>${value}</b>${label}</div>`;
+  const date = (s) => new Date(day(s)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const shots = (m, a) => (a == null ? "-" : `${Number(m)}-${Number(a)}`);
+  const facts = [p.team, p.position, p.height ? `${Math.floor(p.height / 12)}'${p.height % 12}"` : "", p.hometown].filter(Boolean);
+  $("app").innerHTML = `<button class="plain" id="back">Back</button>
+  <div class="hero">${badge(p, colors, true)}<div><h1>${esc(p.name)}</h1><p class="dim">${facts.map(esc).join(" &middot; ")}</p></div></div>
+  <div class="tiles">${tile("Fantasy avg", avg(games, "fp"))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}${tile("Games", games.length)}</div>
+  <section><h2>Game log</h2>${games.length ? `<div class="log">${table(["Date", "Opponent", "FPTS", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TO", "FG", "3PT", "FT"],
+    games.map((g) => [date(g.game_date), g.opponent ? `${g.site === "away" ? "@" : "vs"} ${esc(g.opponent)}` : "-",
+      `<b>${Number(g.fp).toFixed(1)}</b>`, g.minutes ?? "-", g.pts, g.reb, g.ast, g.stl, g.blk, g.tov,
+      shots(g.fgm, g.fga), shots(g.tpm, g.tpa), shots(g.ftm, g.fta)]))}</div>` : `<p class="dim">No games recorded yet.</p>`}</section>`;
+  $("back").onclick = () => (history.length > 1 ? history.back() : (location.hash = "season"));
+}
+
 function renderAccount() {
   if (!user) { $("account").innerHTML = `<a href="#signin">Sign in</a>`; return; }
   $("account").innerHTML = `<button class="plain" id="out">Sign out</button>`;
@@ -105,7 +142,7 @@ async function leagueView(id, me) {
   const [league, teams, picks] = await Promise.all([
     q(sb.from("leagues").select("*").eq("id", id).single()),
     q(sb.from("teams").select("*").eq("league_id", id).order("slot")),
-    q(sb.from("picks").select("*, players(name, team, position)").eq("league_id", id).order("pick_number")),
+    q(sb.from("picks").select("*, players(name, team, position, jersey)").eq("league_id", id).order("pick_number")),
   ]);
   const myTeam = teams.find((t) => t.user_id === user?.id), boss = user?.id === league.owner;
   const n = teams.length, round = Math.floor(league.pick_number / n), i = league.pick_number % n;
@@ -128,18 +165,21 @@ async function leagueView(id, me) {
     top = `<section class="clock"><h2>${myTurn ? "You're on the clock" : "On the clock: " + esc(onClock.name)}</h2>
     <p class="dim">Round ${round + 1} of ${league.roster_size}, pick ${league.pick_number + 1}</p>
     ${myTurn ? `<form id="find"><input name="s" placeholder="Search players" value="${esc(search)}"><button class="plain">Search</button></form>
-      <form id="pick">${table(["", "Player", "PPG", "Fantasy avg"], pool.map((p) => [
+      <form id="pick">${table(["", "Player", "PPG", "Fantasy avg"], pool.map((p, k) => [
         `<button name="player" value="${Number(p.id)}">Draft</button>`,
-        `${esc(p.name)}<br><span class="dim">${esc(p.team)}</span>`, Number(p.ppg).toFixed(1), Number(p.fp_avg).toFixed(1)]))}</form>` : ""}
+        `<!--p${k}-->`, Number(p.ppg).toFixed(1), Number(p.fp_avg).toFixed(1)]))}</form>` : ""}
     ${boss || myTurn ? `<form id="auto"><button class="plain">Autopick best available</button></form>` : ""}</section>`;
   } else {
     scores = await q(sb.from("team_week_scores").select("*").eq("league_id", id));
     top = standings(league, teams, scores);
   }
+  const colors = await teamColors([...pool, ...picks.map((p) => p.players)]);
   if (me !== run) return;
+  // Fill the badges in now that the colors are known.
+  if (myTurn) top = top.replace(/<!--p(\d+)-->/g, (_, k) => playerLink(pool[k], pool[k].id, colors, true));
   $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${MODES[league.mode][0]}. ${MODES[league.mode][1]}</p>${top}
   <section><h2>Rosters</h2>${teams.map((t) => `<h3>${esc(t.name)}${t === myTeam ? " (you)" : ""}</h3>${table(["Pick", "Player", "Team"],
-    picks.filter((p) => p.team_id === t.id).map((p) => [p.pick_number + 1, esc(p.players.name), esc(p.players.team)]))}`).join("")}</section>`;
+    picks.filter((p) => p.team_id === t.id).map((p) => [p.pick_number + 1, playerLink(p.players, p.player_id, colors), esc(p.players.team)]))}`).join("")}</section>`;
   const act = (fn, args) => async () => { await q(sb.rpc(fn, args)); search = ""; render(); };
   onSubmit("join", (v) => act("join_league", { p_league: id, p_team: v.team })());
   onSubmit("start", act("start_draft", { p_league: id }));
@@ -162,12 +202,17 @@ async function render() {
   try {
     if (hash === "signin") signInView();
     else if (hash.startsWith("league-")) await leagueView(hash.slice(7), me);
+    else if (hash.startsWith("player-")) await playerView(Number(hash.slice(7)), me);
     else await lobby(hash in MODES ? hash : "season", me);
   } catch (err) { say(err.message); }
 }
 render.later = () => { timer = setTimeout(() => (document.activeElement?.tagName === "INPUT" ? render.later() : render()), 8000); };
 
-addEventListener("hashchange", () => { say(""); search = ""; render(); });
+addEventListener("hashchange", (e) => {
+  say("");
+  if (!(e.oldURL + e.newURL).includes("#player-")) search = ""; // keep a draft search across a profile visit
+  render();
+});
 if (sb) sb.auth.onAuthStateChange((_e, session) => {
   const next = session?.user || null, changed = next?.id !== user?.id;
   user = next;
