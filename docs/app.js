@@ -149,9 +149,8 @@ async function leagueView(id, me) {
   ]);
   const myTeam = teams.find((t) => t.user_id === user?.id), boss = user?.id === league.owner;
   const n = teams.length, round = Math.floor(league.pick_number / n), i = league.pick_number % n;
-  const onClock = league.status === "drafting" ? teams[round % 2 ? n - 1 - i : i] : null;
-  const myTurn = onClock && onClock.user_id === user?.id;
-  let top = "", pool = [], scores = [];
+  if (league.status === "drafting") return draftRoom(league, teams, picks, me);
+  let top = "", scores = [];
   if (league.status === "open") {
     top = `<section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Share this page's link to invite people.</p>
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
@@ -159,29 +158,12 @@ async function leagueView(id, me) {
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
     ${boss && teams.some((t) => t.is_bot) ? `<form id="unbot"><button class="plain">Remove robots</button></form>` : ""}
     ${boss ? `<form id="start"><button>Start the draft</button></form>` : ""}</section>`;
-  } else if (league.status === "drafting") {
-    if (myTurn) {
-      let query = sb.from("players").select("*").order("fp_avg", { ascending: false }).limit(25);
-      if (league.mode === "madness") query = query.eq("in_tournament", true);
-      if (picks.length) query = query.not("id", "in", `(${picks.map((p) => p.player_id).join(",")})`);
-      if (search) query = query.ilike("name", `%${search}%`);
-      pool = await q(query);
-    }
-    top = `<section class="clock"><h2>${myTurn ? "You're on the clock" : "On the clock: " + esc(onClock.name)}</h2>
-    <p class="dim">Round ${round + 1} of ${league.roster_size}, pick ${league.pick_number + 1}</p>
-    ${myTurn ? `<form id="find"><input name="s" placeholder="Search players" value="${esc(search)}"><button class="plain">Search</button></form>
-      <form id="pick">${table(["", "Player", "PPG", "Fantasy avg"], pool.map((p, k) => [
-        `<button name="player" value="${Number(p.id)}">Draft</button>`,
-        `<!--p${k}-->`, Number(p.ppg).toFixed(1), Number(p.fp_avg).toFixed(1)]))}</form>` : ""}
-    ${boss || myTurn ? `<form id="auto"><button class="plain">Autopick best available</button></form>` : ""}</section>`;
   } else {
     scores = await q(sb.from("team_week_scores").select("*").eq("league_id", id));
     top = standings(league, teams, scores);
   }
-  const colors = await teamColors([...pool, ...picks.map((p) => p.players)]);
+  const colors = await teamColors(picks.map((p) => p.players));
   if (me !== run) return;
-  // Fill the badges in now that the colors are known.
-  if (myTurn) top = top.replace(/<!--p(\d+)-->/g, (_, k) => playerLink(pool[k], pool[k].id, colors, true));
   $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${MODES[league.mode][0]}. ${MODES[league.mode][1]}</p>${top}
   <section><h2>Rosters</h2>${teams.map((t) => `<h3>${esc(t.name)}${t === myTeam ? " (you)" : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>${table(["Pick", "Player", "Team"],
     picks.filter((p) => p.team_id === t.id).map((p) => [p.pick_number + 1, playerLink(p.players, p.player_id, colors), esc(p.players.team)]))}`).join("")}</section>`;
@@ -190,11 +172,8 @@ async function leagueView(id, me) {
   onSubmit("bot", (v) => act("add_bots", { p_league: id, p_count: v.count ? Number(v.count) : null })());
   onSubmit("unbot", act("remove_bots", { p_league: id }));
   onSubmit("start", act("start_draft", { p_league: id }));
-  onSubmit("auto", act("make_pick", { p_league: id }));
-  onSubmit("pick", (v) => act("make_pick", { p_league: id, p_player: Number(v.player) })());
-  onSubmit("find", async (v) => { search = v.s; render(); });
   // Refresh while waiting on other people, without wiping anything being typed.
-  if (league.status !== "active" && !myTurn) timer = setTimeout(() => {
+  if (league.status !== "active") timer = setTimeout(() => {
     if (document.activeElement?.tagName === "INPUT") return render.later();
     render();
   }, 8000);
@@ -206,6 +185,7 @@ async function render() {
   for (const m in MODES) $("nav-" + m).className = hash === m ? "on" : "";
   if (!sb) { $("app").innerHTML = `<section><h2>Almost there</h2><p>Add your Supabase URL and publishable key to <code>config.js</code>. The README has the steps.</p></section>`; return; }
   renderAccount();
+  if (!hash.startsWith("league-")) document.body.classList.remove("drafting");
   try {
     if (hash === "signin") signInView();
     else if (hash.startsWith("league-")) await leagueView(hash.slice(7), me);

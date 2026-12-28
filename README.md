@@ -33,3 +33,6 @@ New installs: run `supabase/profiles.sql` after `supabase/schema.sql`. Then run 
 
 ## Robot opponents
 Run `supabase/bots.sql` after `supabase/profiles.sql`.
+
+## Draft room
+Run `supabase/draft.sql` after `supabase/bots.sql`.
