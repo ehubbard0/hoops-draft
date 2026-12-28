@@ -3,13 +3,15 @@
 Env: CBBD_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY
   python sync_stats.py players          # load / refresh the player pool (~35 API calls)
   python sync_stats.py games [DAYS]     # box scores for the last DAYS days (default 3)
-  python sync_stats.py rosters          # jersey numbers, heights, hometowns, positions, team colors (2 calls)
-  python sync_stats.py schedule [check] # games in the next three weeks (1 call); check only prints what it found
+  python sync_stats.py rosters          # jersey numbers, heights, hometowns, team colors (2 calls)
+  python sync_stats.py schedule         # games in the next three weeks (1 call)
+  python sync_stats.py positions        # fill in positions the stats feed leaves blank
+  python sync_stats.py check            # print what schedule and positions find, without saving
   python sync_stats.py lineups          # lock this week's starting fives
   python sync_stats.py bots             # robot add/drops
   python sync_stats.py tournament       # flag teams listed in tournament_teams.txt
 """
-import json, os, sys, urllib.parse, urllib.request
+import json, os, sys, unicodedata, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -102,9 +104,9 @@ def games(days):
     print(f"{len(stats)} stat lines")
 
 
-def known_ids(where=""):
+def known_ids():
     key = os.environ["SUPABASE_SECRET_KEY"]
-    base = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/players?select=id&order=id&limit=1000" + where + "&offset="
+    base = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/players?select=id&order=id&limit=1000&offset="
     ids = set()
     while True:
         page = http(base + str(len(ids)), {"apikey": key, "Authorization": "Bearer " + key})
@@ -118,8 +120,7 @@ def rosters():
               for t in cbbd("/teams", season=SEASON)]
     upsert("team_colors", list({c["team"]: c for c in colors}.values()))
     known, rows = known_ids(), {}
-    teams = cbbd("/teams/roster", season=SEASON)
-    for team in teams:
+    for team in cbbd("/teams/roster", season=SEASON):
         for p in team["players"]:
             if p["id"] not in known:
                 continue
@@ -128,12 +129,7 @@ def rosters():
             rows[p["id"]] = {"id": p["id"], "name": p["name"], "team": team["team"], "jersey": p.get("jersey"),
                              "height": int(p["height"]) if p.get("height") else None, "hometown": place or None}
     upsert("players", list(rows.values()))
-    # Fill in positions the box scores left blank.
-    blank = known_ids("&or=(position.is.null,position.in.(%22%22,NA,ATH))")
-    spots = [{**rows[p["id"]], "position": p["position"]} for team in teams for p in team["players"]
-             if p["id"] in blank and p["id"] in rows and p.get("position") not in (None, "", "NA", "ATH")]
-    upsert("players", spots)
-    print(f"{len(colors)} teams, {len(rows)} roster entries, {len(spots)} positions filled in")
+    print(f"{len(colors)} teams, {len(rows)} roster entries")
 
 
 def game_day(start):
@@ -174,19 +170,43 @@ def bots():
     print("robot moves done")
 
 
+def plain(name):
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return "".join(c for c in text if c.isalnum())
+
+
+def positions(check=False):
+    """Fill in positions our stats feed leaves blank, from ESPN's team rosters."""
+    key = os.environ["SUPABASE_SECRET_KEY"]
+    base = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/players?select=id,name,team&or=(position.is.null,position.in.(%22%22,NA,ATH))&order=id&limit=1000&offset="
+    blank = []
+    while page := http(base + str(len(blank)), {"apikey": key, "Authorization": "Bearer " + key}):
+        blank += page
+    teams = {}
+    for p in blank:
+        teams.setdefault(plain(p["team"]), []).append(p)
+    espn = "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams"
+    rows = []
+    for t in http(espn + "?limit=500", {})["sports"][0]["leagues"][0]["teams"]:
+        missing = teams.get(plain(t["team"]["location"]))
+        if not missing:
+            continue
+        try:
+            roster = http(f"{espn}/{t['team']['id']}/roster", {}).get("athletes", [])
+        except OSError:
+            continue  # try this team again next week
+        spots = {plain(a["displayName"]): (a.get("position") or {}).get("abbreviation") for a in roster}
+        rows += [{**p, "position": spots[plain(p["name"])]} for p in missing
+                 if spots.get(plain(p["name"])) in ("G", "PG", "SG", "F", "SF", "PF", "C")]
+    print(f"{len(rows)} of {len(blank)} missing positions found")
+    if not check:
+        upsert("players", rows)
+
+
 def check():
-    """Look at the schedule and roster positions without saving anything."""
+    """Look at the schedule and missing positions without saving anything."""
     schedule(check=True)
-    blank = known_ids("&or=(position.is.null,position.in.(%22%22,NA,ATH))")
-    found = {}
-    for team in cbbd("/teams/roster", season=SEASON):
-        for p in team["players"]:
-            if p["id"] in blank:
-                found[p["id"]] = p.get("position")
-    tally = {}
-    for v in found.values():
-        tally[v] = tally.get(v, 0) + 1
-    print(f"{len(blank)} blank positions, {len(found)} on rosters: {tally}")
+    positions(check=True)
 
 
 def tournament():
@@ -202,7 +222,5 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "games"
     if cmd == "games":
         games(int(sys.argv[2]) if len(sys.argv) > 2 else 3)
-    elif cmd == "schedule":
-        schedule(check=sys.argv[2:] == ["check"])
     else:
-        {"players": players, "rosters": rosters, "bots": bots, "lineups": lineups, "tournament": tournament, "check": check}[cmd]()
+        {"players": players, "rosters": rosters, "positions": positions, "bots": bots, "schedule": schedule, "lineups": lineups, "tournament": tournament, "check": check}[cmd]()
