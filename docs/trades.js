@@ -35,11 +35,12 @@ async function tradesView(id, withTeam, me) {
   };
   const open = trades.filter((t) => t.status === "pending"), done = trades.filter((t) => t.status === "accepted");
   const choices = (t, name) => spots.filter((s) => s.team_id === t.id).map((s) => players.get(s.player_id)).filter(Boolean)
-    .sort((a, b) => b.proj - a.proj).map((p) => `<label class="choice"><input type="checkbox" name="${name}" value="${Number(p.id)}">${badge(p, colors)}<span>${esc(p.name)}<small>${esc(p.team)}${p.position ? ` &middot; ${esc(p.position)}` : ""}</small></span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("");
+    .sort((a, b) => b.proj - a.proj).map((p) => `<label class="choice"><input type="checkbox" name="${name}" value="${Number(p.id)}"${name === "give" && Number(p.id) === carry.trade ? " checked" : ""}>${badge(p, colors)}<span>${esc(p.name)}<small>${esc(p.team)}${p.position ? ` &middot; ${esc(p.position)}` : ""}</small></span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("");
 
-  $("app").innerHTML = `<p><a href="#league-${id}">&larr; ${esc(league.name)}</a></p><h1 class="small">Trades</h1>
+  const sending = mine && players.get(carry.trade);
+  $("app").innerHTML = `<p class="narrow-only"><a href="#table/${id}">&larr; League</a></p><h1 class="small">Trades</h1>
   ${open.filter((t) => t.to_team === mine.id).map(offer).join("")}${open.filter((t) => t.from_team === mine.id).map(offer).join("")}
-  <section><h2>Offer a trade</h2><p class="dim">Swap 1, 2 or 3 players each way. ${league.lineup ? "A starter you trade away stops counting the next day, and you can start the player you get from the next Monday." : "Traded players start counting for their new team the next day."} Trades don't use up your add/drops.</p>
+  <section><h2>Offer a trade</h2>${sending && !other ? `<p class="tip">Trading <b>${esc(sending.name)}</b>. Pick a team to trade with.</p>` : ""}<p class="dim">Swap 1, 2 or 3 players each way. ${league.lineup ? "A starter you trade away stops counting the next day, and you can start the player you get from the next Monday." : "Traded players start counting for their new team the next day."} Trades don't use up your add/drops.</p>
   <label class="drop">Trade with<select id="partner"><option value="">Choose a team</option>${others.map((t) => `<option value="${t.id}"${t === other ? " selected" : ""}>${esc(t.name)}${t.is_bot ? " (robot)" : ""}</option>`).join("")}</select></label>
   ${other ? `<form id="offer"><div class="versus"><fieldset><legend>You get</legend>${choices(other, "get")}</fieldset><fieldset><legend>You give</legend>${choices(mine, "give")}</fieldset></div>
     <div class="deal"><span id="deal" role="status"></span><button id="send">Send offer</button></div></form>
@@ -52,7 +53,7 @@ async function tradesView(id, withTeam, me) {
     if (what === "accept" && !confirm(`Trade away ${t.get.map((x) => players.get(x)?.name).join(", ")} for ${t.give.map((x) => players.get(x)?.name).join(", ")}? This can't be undone.`)) return;
     b.disabled = true; say("");
     let note = { accept: "Trade complete.", decline: "Offer declined.", cancel: "Offer canceled." }[what];
-    try { await q(sb.rpc("answer_trade", { p_trade: t.id, p_action: what })); } catch (err) { note = err.message; }
+    try { await q(sb.rpc("answer_trade", { p_trade: t.id, p_action: what })); forgetShell(); } catch (err) { note = err.message; }
     await render(); say(note);
   }));
   const form = $("offer");
@@ -73,6 +74,7 @@ async function tradesView(id, withTeam, me) {
     $("send").disabled = true;
     try {
       const answer = await q(sb.rpc("propose_trade", { p_league: id, p_to: other.id, p_give: give, p_get: get }));
+      carry.trade = null;
       if (answer === "declined") { paint(); return say(`${other.name} said no. Try offering more.`); }
       await render();
       say(answer === "accepted" ? `${other.name} said yes. Trade complete.` : `Offer sent to ${other.name}.`);

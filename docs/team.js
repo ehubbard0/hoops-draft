@@ -3,23 +3,46 @@ const DAY = 864e5, WEEK = 7 * DAY;
 const shortDate = (ms) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const currentRoster = (league) => q(sb.from("roster_spots").select("*, players!roster_spots_player_id_fkey(name, team, position, jersey)").eq("league_id", league).is("to_date", null).order("id"));
 
-async function matchView(id, w, teamId, me) {
-  const [league, teams, spots, scores] = await Promise.all([
-    q(sb.from("leagues").select("*").eq("id", id).single()),
-    q(sb.from("teams").select("*").eq("league_id", id).order("slot")),
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+const mondayOf = (date) => isoDay(day(date) - ((new Date(day(date)).getUTCDay() + 6) % 7) * DAY);
+
+// Two teams face to face: the score on top, then their players in pairs.
+// Each side is { team, total, five, bench, hidden }, with players as { id, p, points, games, captain }.
+function faceOff(a, b, colors) {
+  const head = (x, o) => (x ? `<div>${teamLogo(x.team)}<b>${esc(x.team.name)}</b><strong class="${o && x.total > o.total ? "up" : ""}">${x.total.toFixed(1)}</strong></div>` : `<div class="dim"><b>Bye week</b></div>`);
+  const half = (r, x) => (r ? `<a class="half" href="#player-${Number(r.id)}">${badge(r.p, colors)}<span><b>${esc(lastName(r.p.name))}</b><small>${[esc(spotName(r.p.position)), count(r.games, "game")].filter(Boolean).join(" &middot; ")}${r.captain ? ` <i class="cap">Captain</i>` : ""}</small></span></a><strong>${r.points.toFixed(1)}</strong>`
+    : `<span class="half dim">${x ? (x.hidden ? "Hidden" : "Open spot") : ""}</span><strong class="dim">${x ? "-" : ""}</strong>`);
+  const rows = (key, n) => Array.from({ length: n }, (_, i) => `<div class="duel">${half(a[key][i], a)}${half(b?.[key][i], b)}</div>`).join("");
+  const size = (key) => Math.max(a[key].length, b?.[key].length || 0), sat = size("bench");
+  const starters = a.hidden && (!b || b.hidden) ? 0 : size("five");
+  return `<section class="face"><div class="face-top">${head(a, b)}<i>vs</i>${head(b, a)}</div>${rows("five", starters)}</section>
+  ${[a, b].filter((x) => x?.hidden).map((x) => `<p class="dim">${esc(x.team.name)}: ${x.hidden}</p>`).slice(0, a.hidden && a.hidden === b?.hidden ? 0 : 2).join("")}${a.hidden && a.hidden === b?.hidden ? `<p class="dim">Both teams: ${a.hidden}</p>` : ""}
+  ${sat ? `<details class="sat"><summary>Bench</summary>${Array.from({ length: sat }, (_, i) => `<div class="duel">${half(a.bench[i], null)}${half(b?.bench[i], null)}</div>`).join("")}</details>` : ""}`;
+}
+// The rest of the league's games, smaller.
+const miniMatch = (href, a, b, pts, label) => {
+  const side = (t, o) => (t ? `<div class="${o && pts(t) > pts(o) ? "up" : ""}">${teamTag(t)} <b>${pts(t).toFixed(1)}</b></div>` : `<div class="dim">Bye</div>`);
+  return `<a class="match" href="${href}">${label ? `<small>${label}</small>` : ""}${side(a, b)}${side(b, a)}</a>`;
+};
+
+// The Matchup tab for a season league: one week, my game first.
+async function matchView(league, teams, w, teamId, me) {
+  const id = league.id;
+  const [spots, scores, totals, extras] = await Promise.all([
     q(sb.from("roster_spots").select("*, players!roster_spots_player_id_fkey(name, team, position, jersey)").eq("league_id", id).order("id")),
     q(sb.from("player_week_scores").select("*").eq("league_id", id)),
+    q(sb.from("team_week_scores").select("*").eq("league_id", id)),
+    sidebar.matches ? leagueNews(league, teams, 4) : null,
   ]);
-  const totals = league.lineup ? await q(sb.from("team_week_scores").select("*").eq("league_id", id)) : [];
-  const weekly = league.mode === "season", plan = weekly ? season(league, teams, totals) : null;
-  const first = day(league.starts_on), last = weekly ? plan.total - 1 : 0;
-  w = Math.min(Math.max(w || 0, 0), last);
-  const start = first + w * WEEK, stop = weekly ? start + 6 * DAY : Infinity;
-  const team = teams.find((t) => t.id === teamId) || teams[0];
-  const pairs = weekly ? plan.pairs(w) : [[team]];
-  const pair = pairs?.find((m) => m.includes(team)) || [team];
-  const sides = pair.slice(0, 2).filter(Boolean);
-  const lineups = league.lineup ? await q(sb.from("lineups").select("*").in("team_id", sides.map((t) => t.id)).eq("week", new Date(start).toISOString().slice(0, 10))) : [];
+  const plan = season(league, teams, totals), first = plan.first, last = plan.total - 1, myTeam = teams.find((t) => t.user_id === user?.id);
+  if (last < 0) { if (me === run) $("app").innerHTML = `<section><h2>This season is over</h2></section>`; return; }
+  const now = Math.min(plan.w, last), front = w === null;
+  w = Math.min(Math.max(front || Number.isNaN(w) ? now : w, 0), last);
+  const start = first + w * WEEK, stop = start + 6 * DAY;
+  const team = teams.find((t) => t.id === teamId) || myTeam || teams[0];
+  const pairs = plan.pairs(w), pair = pairs?.find((m) => m.includes(team)) || [team];
+  const sides = pair.slice(0, 2).filter(Boolean).sort((a, b) => (b === myTeam) - (a === myTeam));
+  const lineups = league.lineup ? await q(sb.from("lineups").select("*").in("team_id", sides.map((t) => t.id)).eq("week", isoDay(start))) : [];
   const colors = await teamColors(spots.map((s) => s.players));
   if (me !== run) return;
 
@@ -29,67 +52,128 @@ async function matchView(id, w, teamId, me) {
     for (const s of spots) {
       if (s.team_id !== t.id || day(s.from_date) > stop) continue;
       if (s.to_date && (day(s.to_date) <= start || s.to_date <= s.from_date)) continue;
-      const score = scores.find((x) => x.team_id === t.id && x.player_id === s.player_id && (!weekly || day(x.week) === start));
-      rows.set(s.player_id, { s, points: Number(score?.points || 0), games: score?.games || 0 });
+      const score = scores.find((x) => x.team_id === t.id && x.player_id === s.player_id && day(x.week) === start);
+      rows.set(s.player_id, { id: s.player_id, p: s.players, position: s.players.position, points: Number(score?.points || 0), games: score?.games || 0 });
     }
-    const five = lineups.find((x) => x.team_id === t.id), starts = (x) => five?.starters.includes(x.s.player_id);
-    if (league.lineup && !five) return `<section><h2 class="total">${teamTag(t)}</h2><p class="dim">${start > Date.now() ? "This lineup shows up when the week starts." : "No lineup for this week yet. It fills in with the morning update."}</p></section>`;
-    for (const x of rows.values()) if (five && x.s.player_id === five.captain) { x.captain = true; x.points *= 1.5; }
-    const list = [...rows.values()].sort((a, b) => (five ? starts(b) - starts(a) : 0) || b.points - a.points);
-    const counts = (x, i) => (five ? starts(x) : x.games > 0 && (!weekly || i < 5));
-    const total = list.reduce((n, x, i) => n + (counts(x, i) ? x.points : 0), 0);
-    return `<section><h2 class="total">${teamTag(t)} <b>${total.toFixed(1)}</b></h2><ul class="lineup">${list.map((x, i) =>
-      `<li class="${counts(x, i) ? "" : "bench"}">${playerLink(x.s.players, x.s.player_id, colors, true)}<span class="num"><b>${x.points.toFixed(1)}</b>${x.captain ? "Captain, " : ""}${x.games} game${x.games === 1 ? "" : "s"}</span></li>`).join("")}</ul></section>`;
+    const list = [...rows.values()].sort((a, b) => b.points - a.points);
+    if (!league.lineup) {
+      const five = list.filter((x) => x.games > 0).slice(0, 5);
+      return { team: t, five, bench: list.filter((x) => !five.includes(x)), total: plan.pts(t, w) };
+    }
+    const set = lineups.find((x) => x.team_id === t.id);
+    if (!set) return { team: t, five: [], bench: [], total: 0, hidden: start > Date.now() ? "this lineup shows up when the week starts." : "no lineup yet. It fills in with the morning update." };
+    for (const x of list) if (x.id === set.captain) { x.captain = true; x.points *= 1.5; }
+    const on = list.filter((x) => set.starters.includes(x.id));
+    return { team: t, five: seat(on), bench: list.filter((x) => !on.includes(x)), total: plan.pts(t, w) };
   };
-  const nav = (k, label) => (k >= 0 && k <= last ? `<a href="#match/${id}/${k}/${team.id}">${label}</a>` : "<span></span>");
-  $("app").innerHTML = `<p><a href="#league-${id}">&larr; ${esc(league.name)}</a></p>
-  <h1 class="small">${weekly ? weekName(plan, w) : "Tournament points"}</h1>${pair[2] ? `<p class="dim">${pair[2]}</p>` : ""}
-  ${weekly ? `<div class="weeks">${nav(w - 1, "&larr; Last week")}<span class="dim">${shortDate(start)} to ${shortDate(stop)}</span>${nav(w + 1, "Next week &rarr;")}</div>` : ""}
-  <div class="versus">${sides.map(column).join("")}</div>
-  ${weekly ? `<p class="dim">${league.lineup ? "Each starter's best 2 games count, and the captain earns 1.5 times." : "Each team's best 5 count."} Faded players don't add to the total.${pairs ? (sides.length === 1 ? " This is a bye week." : "") : " Playoff matchups are set when the week before ends."}</p>` : ""}`;
+
+  const nav = (k, label, text) => (k >= 0 && k <= last ? `<a href="#match/${id}/${k}/${team.id}" aria-label="${text}">${label}</a>` : `<span aria-hidden="true">${label}</span>`);
+  const offers = front ? shell.offers.filter((o) => o.league_id === id).length : 0;
+  const rest = (pairs || []).filter((m) => m !== pair);
+  $("app").innerHTML = `${front && plan.champion ? `<section class="champ"><h2>${esc(plan.champion.name)} won the title</h2><p>Season complete.</p></section>` : front && plan.over ? `<section class="champ"><h2>Season complete</h2></section>` : ""}
+  ${offers ? `<a class="alert" href="#trades/${id}">${offers === 1 ? "You have a trade offer" : `You have ${offers} trade offers`} &rarr;</a>` : ""}
+  <div class="week-head"><h1>${weekName(plan, w)}</h1><p>${pair[2] ? `${pair[2]}<br>` : ""}${shortDate(start)} to ${shortDate(stop)}</p><div class="arrows">${nav(w - 1, "&larr;", "Week before")}${nav(w + 1, "&rarr;", "Week after")}</div></div>
+  ${faceOff(column(sides[0]), sides[1] ? column(sides[1]) : null, colors)}
+  ${pairs ? "" : `<p class="dim">Playoff matchups are set when the week before ends.</p>`}
+  ${myTeam && league.lineup && !plan.over ? `<a class="cta" href="#squad/${id}">Set next week's lineup</a>` : ""}
+  <p class="dim">${league.lineup ? "Each starter's best 2 games count, and the captain earns 1.5 times." : "Each team's best 5 count."} Stats update every morning.</p>
+  ${rest.length ? `<h2 class="part">Other games</h2><div class="minis">${rest.map(([a, b, label]) => miniMatch(`#match/${id}/${w}/${(a || b).id}`, a, b, (t) => plan.pts(t, w), label)).join("")}</div>` : ""}`;
+  if (extras) {
+    $("aside").innerHTML = `<h2>Standings</h2>${standingsTable(league, teams, totals, plan, true)}<p><a href="#table/${id}">See the league</a></p>${extras.length ? `<h2>Just happened</h2>${extras.join("")}` : ""}`;
+    $("aside").hidden = false;
+  }
 }
 
-let wanted = "";
-async function movesView(id, me) {
+// The Players tab: everyone in college basketball, who has them, and adding a free agent.
+const browse = { league: "", text: "", pos: "all", sort: "proj", free: true, limit: 30 };
+async function playersView(id, me) {
   const [league, teams, spots] = await Promise.all([
     q(sb.from("leagues").select("*").eq("id", id).single()),
-    q(sb.from("teams").select("*").eq("league_id", id)),
+    q(sb.from("teams").select("*").eq("league_id", id).order("slot")),
     currentRoster(id),
   ]);
-  const myTeam = teams.find((t) => t.user_id === user?.id);
-  if (!myTeam || league.status !== "active" || league.mode !== "season") { location.hash = "league-" + id; return; }
-  let query = sb.from("draft_pool").select("*").order("proj", { ascending: false }).order("id").limit(30);
-  query = query.not("id", "in", `(${spots.map((s) => s.player_id).join(",")})`);
-  if (wanted) query = query.ilike("name", `%${wanted}%`);
-  const [pool, used] = await Promise.all([q(query), q(sb.rpc("moves_this_week", { p_team: myTeam.id }))]);
-  const mine = spots.filter((s) => s.team_id === myTeam.id);
-  const colors = await teamColors([...pool, ...mine.map((s) => s.players)]);
-  if (me !== run) return;
-  const left = Math.max(0, 2 - used);
-  $("app").innerHTML = `<p><a href="#league-${id}">&larr; ${esc(league.name)}</a></p><h1 class="small">Add / drop</h1>
-  <p class="dim">${left} of 2 moves left this week. ${league.lineup ? "You can start a new player from the next Monday." : "A new player starts counting the next day."}</p>
-  <section><form id="swap"><label class="drop">Player to drop<select name="drop" required><option value="">Choose one</option>${mine.map((s) =>
-    `<option value="${Number(s.player_id)}">${esc(s.players.name)} (${esc(s.players.team)}${s.players.position ? `, ${esc(s.players.position)}` : ""})</option>`).join("")}</select></label></form></section>
-  <section><h2>Free agents</h2><form id="seek"><input name="s" placeholder="Search players" aria-label="Search players" value="${esc(wanted)}"><button class="plain">Search</button></form>
-  <ul class="lineup">${pool.map((p) => `<li>${playerLink(p, p.id, colors, true)}<span class="num"><b>${Number(p.proj).toFixed(1)}</b>Proj</span>
-    <button form="swap" name="add" value="${Number(p.id)}" data-name="${esc(p.name)}"${left ? "" : " disabled"}>Add</button></li>`).join("") || `<li class="dim">No players match.</li>`}</ul></section>`;
-  onSubmit("seek", async (v) => { wanted = v.s.trim(); render(); });
-  $("swap").addEventListener("submit", async (e) => {
-    e.preventDefault(); say("");
-    const add = e.submitter, drop = e.target.elements.drop;
-    if (!add || !drop.value) return say("Choose a player to drop first.");
-    if (!confirm(`Add ${add.dataset.name} and drop ${drop.selectedOptions[0].text}?`)) return;
-    try {
-      await q(sb.rpc("add_drop", { p_league: id, p_add: Number(add.value), p_drop: Number(drop.value) }));
-      wanted = ""; location.hash = "league-" + id;
-    } catch (err) { say(err.message); }
-  });
+  if (league.status !== "active") { location.hash = "league-" + id; return; }
+  const myTeam = teams.find((t) => t.user_id === user?.id), march = league.mode === "takeover", adding = !!myTeam && !march;
+  if (browse.league !== id) Object.assign(browse, { league: id, text: "", pos: "all", sort: "proj", free: adding, limit: 30 });
+  if (carry.drop) browse.free = true;
+  const owner = new Map(spots.map((s) => [Number(s.player_id), teams.find((t) => t.id === s.team_id)]));
+  const [bracket, used, mine] = await Promise.all([
+    march ? q(sb.from("tourney_teams").select("*")) : [],
+    adding ? q(sb.rpc("moves_this_week", { p_team: myTeam.id })) : 0,
+    adding ? q(sb.from("draft_pool").select("*").in("id", spots.filter((s) => s.team_id === myTeam.id).map((s) => s.player_id)).order("proj")) : [],
+  ]);
+  const left = Math.max(0, 2 - used), seeds = new Map(bracket.map((t) => [t.team, t]));
+  let rows = [], colors = new Map(), asked = 0;
+  const load = async () => {
+    const turn = ++asked;
+    let query = sb.from("draft_pool").select("*").order(browse.sort, { ascending: false }).order("id").limit(browse.limit);
+    if (march) query = query.eq("in_tournament", true);
+    if (browse.free && spots.length) query = query.not("id", "in", `(${[...owner.keys()].join(",")})`);
+    if (browse.pos !== "all") query = query.in("position", POSITIONS[browse.pos][1]);
+    if (browse.text) query = query.ilike("name", `%${browse.text}%`);
+    const found = await q(query), more = await teamColors([...found, ...mine]);
+    if (turn !== asked || me !== run) return false;
+    rows = found; colors = more;
+    return true;
+  };
+  const where = (p) => [esc(p.team), esc(spotName(p.position)), seeds.get(p.team)?.seed ? `${Number(seeds.get(p.team).seed)} seed` : "", seeds.get(p.team)?.out_on ? "Knocked out" : ""].filter(Boolean).join(" &middot; ");
+  const list = () => rows.map((p) => {
+    const t = owner.get(Number(p.id)), is = Number(p.id);
+    const end = t ? (t === myTeam ? `<a class="own" href="#squad/${id}">Yours</a>` : adding ? `<a class="own" href="#trades/${id}/${t.id}">Trade</a>` : "")
+      : adding ? `<button type="button" data-add="${is}"${left ? "" : " disabled"}>Add</button>` : "";
+    return `<li>${playerLink(p, is, colors, `<small>${where(p)}</small>${t ? `<small><b>${esc(t.name)}</b></small>` : march ? "" : `<small>Free agent</small>`}`)}<strong>${Number(p[browse.sort]).toFixed(1)}</strong>${end}</li>`;
+  }).join("") || `<li class="dim">No players match.</li>`;
+  if (!(await load())) return;
+
+  const dropping = mine.find((p) => Number(p.id) === carry.drop);
+  $("app").innerHTML = `<h1 class="small">Players</h1>
+  ${dropping ? `<p class="tip">Pick who replaces <b>${esc(dropping.name)}</b>. <button type="button" class="link" id="keep">Cancel</button></p>` : ""}
+  ${adding ? `<p class="dim">${left} of 2 adds left this week. ${league.lineup ? "You can start a new player from the next Monday." : "A new player starts counting the next day."}</p>` : march ? `<p class="dim">Everyone in the tournament. You get new players by winning a weekend.</p>` : ""}
+  <div class="finder"><input id="seek" type="search" placeholder="Search players" aria-label="Search players" value="${esc(browse.text)}" autocomplete="off">
+  <div class="chips">${march ? "" : `<button type="button" class="chip" data-free>Free agents only</button>`}${Object.entries(POSITIONS).map(([k, v]) => `<button type="button" class="chip" data-pos="${k}">${v[0]}</button>`).join("")}</div>
+  <label class="sorter">Sort by <select id="sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}"${k === browse.sort ? " selected" : ""}>${v}</option>`).join("")}</select></label></div>
+  <ul class="people" id="people"></ul><button type="button" class="plain" id="more">Show more</button>`;
+  const paint = () => {
+    $("people").innerHTML = list();
+    $("more").hidden = rows.length < browse.limit;
+    document.querySelectorAll("[data-pos]").forEach((b) => { b.classList.toggle("on", b.dataset.pos === browse.pos); b.setAttribute("aria-pressed", String(b.dataset.pos === browse.pos)); });
+    const free = document.querySelector("[data-free]");
+    if (free) { free.classList.toggle("on", browse.free); free.setAttribute("aria-pressed", String(browse.free)); }
+  };
+  const again = (change) => { Object.assign(browse, { limit: 30 }, change); load().then((ok) => ok && paint(), (err) => say(err.message)); };
+  paint();
+  if ($("keep")) $("keep").onclick = () => { carry.drop = null; $("keep").parentElement.remove(); };
+  $("seek").oninput = (e) => { const text = e.target.value.trim(); clearTimeout(browse.typing); browse.typing = setTimeout(() => again({ text }), 250); };
+  $("sort").onchange = (e) => again({ sort: e.target.value });
+  $("more").onclick = () => again({ limit: browse.limit + 30 });
+  document.querySelector(".chips").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    again(b.dataset.pos ? { pos: b.dataset.pos } : { free: !browse.free });
+  };
+  $("people").onclick = (e) => {
+    const add = rows.find((p) => Number(p.id) === Number(e.target.closest("[data-add]")?.dataset.add));
+    if (!add) return;
+    const box = openSheet(`Add ${add.name}`, `<h2>Add ${esc(add.name)}</h2><p>Who are you dropping?</p><form id="swap">${mine.map((p) =>
+      `<label class="choice"><input type="radio" name="drop" value="${Number(p.id)}"${Number(p.id) === carry.drop ? " checked" : ""} required>${badge(p, colors)}<span>${esc(p.name)}<small>${where(p)}</small></span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("")}
+      <p class="note bad" role="alert" hidden></p><button>Add and drop</button></form>`);
+    $("swap").onsubmit = async (ev) => {
+      ev.preventDefault();
+      const form = ev.target, out = mine.find((p) => Number(p.id) === Number(form.elements.drop.value)), go = form.querySelector("button");
+      go.disabled = true;
+      try {
+        await q(sb.rpc("add_drop", { p_league: id, p_add: Number(add.id), p_drop: Number(out.id) }));
+        carry.drop = null; box.close(); location.hash = "squad/" + id;
+        setTimeout(() => say(`You added ${add.name} and dropped ${out.name}.`), 300);
+      } catch (err) { go.disabled = false; const note = form.querySelector(".note"); note.textContent = err.message; note.hidden = false; }
+    };
+  };
 }
 
 function helpView() {
   const card = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
   $("app").innerHTML = `<h1>How to play</h1>
   ${card("Start", "<p>Create an account, then start a league or open a friend's invite link. You can fill empty spots with robots. The commissioner (whoever made the league) starts the draft.</p>")}
+  ${card("Finding your way", "<p>Pick a league, and its tabs show up. <b>Matchup</b> is this week's game, player by player. <b>My team</b> is your five on the court. <b>Players</b> is everyone you can look up or add. <b>League</b> has the standings, rosters and trades.</p>")}
   ${card("Draft", "<p>Teams take turns picking 10 players, or 8 in Takeover. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p>")}
   ${card("Scoring", table(["Stat", "Fantasy points"], [["Point", "1"], ["Rebound", "1.2"], ["Assist", "1.5"], ["Steal", "3"], ["Block", "3"], ["Turnover", "-1"]]))}
   ${card("Starting Five", "<p>Each Monday to Sunday you play one other team. Start 2 guards, 2 forwards or centers, and 1 player of any position. Each starter's best 2 games of the week count, and your captain earns 1.5 times.</p><p>Set your lineup before Monday. If you forget, last week's lineup plays again. Nobody else can see it until the week starts. Stats update each morning.</p><p>You get 2 add/drops a week. A new player can start from the next Monday.</p>")}
