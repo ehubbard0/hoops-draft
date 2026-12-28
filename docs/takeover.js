@@ -83,7 +83,8 @@ async function clashView(league, teams, i, teamId, me) {
   $("app").innerHTML = `${news}<div class="week-head"><h1>${w.name}</h1><p>${status}<br>${w.dates}</p><div class="arrows">${nav(i - 1, "&larr;", "Weekend before")}${nav(i + 1, "&rarr;", "Weekend after")}</div></div>
   ${faceOff(column(sides[0]), column(sides[1]), colors)}
   ${mySide && !s.champion && i === s.k ? `<a class="cta" href="#squad/${id}">${leading ? "Set your five" : "Help pick the five"}</a>` : ""}
-  <p class="dim">Every point your five score counts, and scores come in soon after each game ends. ${i < s.k ? "" : "Win, and you take their players who are still in the tournament."}</p>
+  <p class="dim">Every point your five score counts, and scores update during games. ${i < s.k ? "" : "Win, and you take their players who are still in the tournament."}</p>
+  ${i === s.k ? liveStamp(playing) : ""}
   ${rest.length ? `<h2 class="part">Other games</h2><div class="minis">${rest.map(([a, b]) => miniMatch(`#clash/${id}/${i}/${a.id}`, a, b, (t) => s.pts(t, i))).join("")}</div>` : ""}`;
   if ($("grab")) $("grab").onclick = (e) => { localStorage.setItem(e.target.dataset.key, 1); $("took").classList.replace("shut", "open"); e.target.remove(); };
   if (i === s.k) refreshSoon(playing);

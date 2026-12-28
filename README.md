@@ -70,3 +70,13 @@ Run `supabase/takeover.sql` after `supabase/lineups.sql`. The daily sync's `marc
 
 ## Scores after each game
 Run `supabase/live.sql` after `supabase/takeover.sql`. The **Scores** action runs every half hour in the afternoon and evening, and loads box scores for finished games that have a player someone owns. The morning sync checks them again. The free stats feed has no stats while a game is being played.
+
+## Live scores
+Scores during games come from [Highlightly](https://highlightly.net/nba-api/).
+1. Save the API key as `HIGHLIGHTLY_KEY` in Supabase under Edge Functions, Secrets.
+2. Run `supabase/live-feed.sql` after `supabase/live.sql`.
+3. Deploy `supabase/functions/live-scores` with JWT checking off. It checks its own password, which is in the `live_runs` table.
+4. Call it once with `{"teams":true}` to match our teams to theirs.
+5. Run `supabase/live-timer.sql`. It checks every minute whether a game with an owned player is on.
+
+Updates come once a minute if the plan allows it, and further apart when calls are running low. If the live feed stops, the Scores action still loads each game after it ends.

@@ -6,16 +6,30 @@ const currentRoster = (league) => q(sb.from("roster_spots").select("*, players!r
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const mondayOf = (date) => isoDay(day(date) - ((new Date(day(date)).getUTCDay() + 6) % 7) * DAY);
 
-// What a player's team is doing today: tip-off time, or that they're on the court. Scores arrive after the final buzzer.
+// What a player's team is doing today: tip-off time, or how far along the game is.
 const loadToday = async () => new Map((await q(sb.from("today_games").select("*").eq("final", false))).map((g) => [g.team, g]));
 function todayNote(g) {
   if (!g?.starts_at) return g ? "Plays today" : "";
   const start = new Date(g.starts_at);
+  if (/postpone|cancel|abandon/i.test(g.state || "")) return esc(g.state);
+  if (g.period > 0) return `<b class="now-playing">${gameClock(g)}</b>`;
   return start > Date.now() ? `${start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `<b class="now-playing">Playing now</b>`;
 }
+// "2nd half 8:05", from the period and the seconds left in it.
+function gameClock({ state, period, clock }) {
+  if (/^finished/i.test(state)) return "Final";
+  if (/half ?time/i.test(state) || (period === 1 && !clock)) return "Halftime";
+  const part = period === 1 ? "1st half" : period === 2 ? "2nd half" : period === 3 ? "Overtime" : `${period - 2}OT`;
+  return clock ? `${part} ${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, "0")}` : part;
+}
+// "Updated 7:42 PM", so people know how fresh the live scores are.
+const liveStamp = (today) => {
+  const last = Math.max(0, ...[...today.values()].filter((g) => g.period > 0).map((g) => new Date(g.checked_at).getTime()));
+  return last ? `<p class="dim">Live scores updated ${new Date(last).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</p>` : "";
+};
 // Pick up new scores while the page is open, unless someone is in the middle of something.
 function refreshSoon(today) {
-  if (today.size) timer = setTimeout(() => (document.hidden || $("sheet") ? refreshSoon(today) : render()), 300000);
+  if (today.size) timer = setTimeout(() => (document.hidden || $("sheet") ? refreshSoon(today) : render()), [...today.values()].some((g) => g.starts_at && new Date(g.starts_at) < Date.now()) ? 60000 : 300000);
 }
 
 // Two teams face to face: the score on top, then their players in pairs.
@@ -90,7 +104,8 @@ async function matchView(league, teams, w, teamId, me) {
   ${faceOff(column(sides[0]), sides[1] ? column(sides[1]) : null, colors)}
   ${pairs ? "" : `<p class="dim">Playoff matchups are set when the week before ends.</p>`}
   ${myTeam && league.lineup && !plan.over ? `<a class="cta" href="#squad/${id}">Set next week's lineup</a>` : ""}
-  <p class="dim">${league.lineup ? "Each starter's best 2 games count, and the captain earns 1.5 times." : "Each team's best 5 count."} Scores come in soon after each game ends.</p>
+  <p class="dim">${league.lineup ? "Each starter's best 2 games count, and the captain earns 1.5 times." : "Each team's best 5 count."} Scores update during games.</p>
+  ${live ? liveStamp(today) : ""}
   ${rest.length ? `<h2 class="part">Other games</h2><div class="minis">${rest.map(([a, b, label]) => miniMatch(`#match/${id}/${w}/${(a || b).id}`, a, b, (t) => plan.pts(t, w), label)).join("")}</div>` : ""}`;
   if (extras) {
     $("aside").innerHTML = `<h2>Standings</h2>${standingsTable(league, teams, totals, plan, true)}<p><a href="#table/${id}">See the league</a></p>${extras.length ? `<h2>Just happened</h2>${extras.join("")}` : ""}`;
@@ -191,7 +206,7 @@ function helpView() {
   ${card("Finding your way", "<p>Pick a league, and its tabs show up. <b>Matchup</b> is this week's game, player by player. <b>My team</b> is your five on the court. <b>Players</b> is everyone you can look up or add. <b>League</b> has the standings, rosters and trades.</p>")}
   ${card("Draft", "<p>Teams take turns picking 10 players, or 8 in Takeover. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p>")}
   ${card("Scoring", table(["Stat", "Fantasy points"], [["Point", "1"], ["Rebound", "1.2"], ["Assist", "1.5"], ["Steal", "3"], ["Block", "3"], ["Turnover", "-1"]]))}
-  ${card("Starting Five", "<p>Each Monday to Sunday you play one other team. Start 2 guards, 2 forwards or centers, and 1 player of any position. Each starter's best 2 games of the week count, and your captain earns 1.5 times.</p><p>Set your lineup before Monday. If you forget, last week's lineup plays again. Nobody else can see it until the week starts. Scores come in soon after each game ends, and get a second check the next morning.</p><p>You get 2 add/drops a week. A new player can start from the next Monday.</p>")}
+  ${card("Starting Five", "<p>Each Monday to Sunday you play one other team. Start 2 guards, 2 forwards or centers, and 1 player of any position. Each starter's best 2 games of the week count, and your captain earns 1.5 times.</p><p>Set your lineup before Monday. If you forget, last week's lineup plays again. Nobody else can see it until the week starts. Scores update during games, and get a second check the next morning.</p><p>You get 2 add/drops a week. A new player can start from the next Monday.</p>")}
   ${card("Playoffs", "<p>The top 4 teams play off in the last two weeks, and the final ends March 14, during conference tournament week. Leagues with 2 or 3 teams go straight to a final. The better record wins a tie.</p>")}
   ${card("Older leagues", "<p>Leagues that started before lineups keep their rules: 8 players, and your best 5 of the week count.</p>")}
   ${card("Trades", "<p>During the season, offer another team 1, 2 or 3 players for the same number of theirs. If they accept, the trade is final and counts from the next day. If a player in an offer leaves their team first, the offer is called off.</p><p>Robots answer right away, based on projections.</p>")}
