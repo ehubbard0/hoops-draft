@@ -11,7 +11,7 @@ const loadToday = async () => new Map((await q(sb.from("today_games").select("*"
 function todayNote(g) {
   if (!g?.starts_at) return g ? "Plays today" : "";
   const start = new Date(g.starts_at);
-  return start > Date.now() ? `Today ${start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `<b class="now-playing">Playing now</b>`;
+  return start > Date.now() ? `${start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `<b class="now-playing">Playing now</b>`;
 }
 // Pick up new scores while the page is open, unless someone is in the middle of something.
 function refreshSoon(today) {
