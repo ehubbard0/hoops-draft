@@ -54,3 +54,6 @@ Run `supabase/trades.sql` after `supabase/custom.sql`.
 
 ## Sign in with Google
 Turn on Google under Authentication > Providers in Supabase, with a client ID and secret from the Google Auth Platform. The site shows the button once it is on.
+
+## Account page
+Run `supabase/account.sql` after `supabase/trades.sql`.

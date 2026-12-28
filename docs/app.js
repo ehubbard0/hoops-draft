@@ -62,8 +62,7 @@ async function playerView(id, me) {
 
 function renderAccount() {
   if (!user) { $("account").innerHTML = `<a href="#signin">Sign in</a>`; return; }
-  $("account").innerHTML = `<button class="plain" id="out">Sign out</button>`;
-  $("out").onclick = () => sb.auth.signOut();
+  $("account").innerHTML = `<a href="#account" class="mine">Account</a>`;
 }
 
 async function lobby(mode, me) {
@@ -202,15 +201,16 @@ async function render() {
   renderAccount();
   if (!(hash in AUTH) && !hash.includes("=")) lastPage = hash;
   // Help stands alone; everything else sits under Home, in My Teams or Leagues.
-  const section = hash === "help" ? "help" : "home";
+  const section = hash === "help" ? "help" : hash === "account" ? "" : "home";
   const part = hash === "teams" || hash.startsWith("team/") ? "teams" : hash in MODES || /^(league-|match\/|moves\/|trades\/)/.test(hash) ? "leagues" : "";
   for (const x of ["home", "help"]) $("nav-" + x).className = section === x ? "on" : "";
   for (const x of ["teams", "leagues"]) $("nav-" + x).className = part === x ? "on" : "";
-  $("subnav").hidden = section === "help" || hash in AUTH;
+  $("subnav").hidden = section !== "home" || hash in AUTH;
   if (!hash.startsWith("league-")) document.body.classList.remove("drafting");
   try {
     if (hash in AUTH) { if (user && hash !== "newpassword") location.hash = lastPage; else authView(hash); }
     else if (hash === "help") helpView();
+    else if (hash === "account") { if (user) await accountView(me); else authView("signin"); }
     else if (hash === "teams") { if (user) await teamsView(me); else authView("signin"); }
     else if (hash.startsWith("team/")) { if (user) await teamView(hash.slice(5), me); else authView("signin"); }
     else if (hash.startsWith("match/")) { const [, l, w, t] = hash.split("/"); await matchView(l, Number(w), t, me); }
@@ -229,6 +229,8 @@ addEventListener("hashchange", (e) => {
   if (!(e.oldURL + e.newURL).includes("#player-")) search = ""; // keep a draft search across a profile visit
   render();
 });
+const linkNote = new URLSearchParams(location.hash.slice(1)).get("message");
+if (linkNote) setTimeout(() => say(linkNote), 500);
 if (location.hash.includes("error_code=")) setTimeout(() => say("That link has expired. Ask for a new one with Forgot password."), 500);
 if (sb) sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") setTimeout(() => (location.hash = "newpassword"), 0);
