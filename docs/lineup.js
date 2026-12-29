@@ -67,7 +67,7 @@ async function squadView(id, me) {
   if (me !== run) return;
   const playing = (p) => games.filter((g) => g.team === p.team);
   $("app").innerHTML = `${squadHead(team, league.lineup ? "The season is over, so lineups are locked." : "There's no lineup to set in this league. Your best 5 of the week count.", id)}
-  <ul class="spots" id="squad">${players.map((p) => `<li><button type="button" class="spot-row" data-p="${Number(p.id)}"><i class="spot">${esc(spotName(p.position))}</i>${badge(p, colors)}<span><b>${esc(p.name)}</b><small>${!games.length ? esc(p.team) : playing(p).length ? `${count(playing(p).length, "game")} this week` : "No games this week"}</small></span><strong>${Number(p.proj).toFixed(1)}<small>proj</small></strong></button></li>`).join("")}</ul>`;
+  <ul class="spots" id="squad">${players.map((p) => `<li><button type="button" class="spot-row" data-p="${Number(p.id)}"><i class="spot">${esc(spotName(p.position))}</i>${badge(p, colors)}<span><b>${esc(p.name)}</b><small>${esc(p.team)}</small><small>${!games.length ? "" : playing(p).length ? `${count(playing(p).length, "game")} this week` : "No games this week"}</small></span><strong>${Number(p.proj).toFixed(1)}<small>proj</small></strong></button></li>`).join("")}</ul>`;
   $("squad").onclick = (e) => {
     const p = players.find((x) => x.id === Number(e.target.closest("button")?.dataset.p));
     if (p) memberSheet(p, { colors, tiles: playerTiles(p), games: playing(p), buttons: rosterButtons(id) });

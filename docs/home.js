@@ -63,9 +63,9 @@ async function myLeagues() {
 
 // A made-up matchup for the front page, drawn the same way as the real ones.
 function sampleGame() {
-  const colors = new Map([["a", { color: "e0202b" }], ["b", { color: "2f5bff" }]]);
+  const colors = new Map([["North State", { color: "e0202b" }], ["Bay Union", { color: "2f5bff" }]]);
   const side = (name, color, emblem, total, five) => ({ team: { name, color, accent: "#ffffff", emblem }, total, bench: [],
-    five: five.map(([who, jersey, position, note, points, captain]) => ({ id: 0, p: { name: who, jersey, position, team: name === "Rim City" ? "a" : "b" }, note, points, captain })) });
+    five: five.map(([who, jersey, position, note, points, captain]) => ({ id: 0, p: { name: who, jersey, position, team: name === "Rim City" ? "North State" : "Bay Union" }, note, points, captain })) });
   const a = side("Rim City", HEAVE_LIGHTS[0], "RC", 214.6, [["Jay Moss", "11", "G", "Final", 41.2, true], ["Theo Park", "4", "G", "2nd half 6:12", 27.5], ["Omar Reed", "32", "F", "Final", 22.8]]);
   const b = side("Net Gains", HEAVE_LIGHTS[1], "NG", 207.9, [["Cal West", "2", "G", "Final", 33.4], ["Luca Hart", "15", "F", "2nd half 6:12", 30.1, true], ["Nico Shaw", "50", "C", "8:00 PM", 0]]);
   return `<figure>${stillGame(faceOff(a, b, colors))}<figcaption>A sample matchup</figcaption></figure>`;

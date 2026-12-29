@@ -91,7 +91,7 @@ async function practiceView(me) {
     page(`<p class="kicker">Pick ${k + 1} of 5</p><h1 class="small">${title}</h1><p>${practice.note ? `<b>${esc(practice.note)}</b> ` : ""}${tip}</p>
     <div class="choices">${choices.map((x, i) => `<button type="button" data-pick="${i}">${badge(x.p, practice.colors, true)}<span><b>${esc(x.p.name)}</b><small>${esc(x.p.team)} &middot; ${esc(plainSpot(x.p.position))}</small><span>${plainly(x.games)}</span></span><strong>${x.avg.toFixed(1)}<small>a game</small></strong></button>`).join("")}</div>
     <button type="button" class="plain" id="any">Pick for me</button>
-    ${k ? `<h2 class="part">Your team so far</h2><p class="so-far">${practice.mine.map((x) => `<span>${badge(x.p, practice.colors)}${esc(lastName(x.p.name))}</span>`).join("")}</p>` : ""}`);
+    ${k ? `<h2 class="part">Your team so far</h2><p class="so-far">${practice.mine.map((x) => `<span>${badge(x.p, practice.colors)}<b>${esc(lastName(x.p.name))}<small>${schoolSpot(x.p)}</small></b></span>`).join("")}</p>` : ""}`);
     const pick = (i) => {
       const left = choices.filter((_, j) => j !== i), other = left[Math.floor(Math.random() * left.length)];
       practice.mine.push(choices[i]); practice.theirs.push(other);

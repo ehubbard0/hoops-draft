@@ -167,11 +167,11 @@ function standingsTable(league, teams, scores, s, small) {
 async function leagueNews(league, teams, limit) {
   const id = league.id, name = (x) => esc(teams.find((t) => t.id === x)?.name);
   const [moves, trades] = await Promise.all([
-    q(sb.from("roster_spots").select("team_id, added_at, players!roster_spots_player_id_fkey(name), dropped:players!roster_spots_dropped_id_fkey(name)").eq("league_id", id).not("added_at", "is", null).order("id", { ascending: false }).limit(limit)),
+    q(sb.from("roster_spots").select("team_id, added_at, players!roster_spots_player_id_fkey(name, team), dropped:players!roster_spots_dropped_id_fkey(name, team)").eq("league_id", id).not("added_at", "is", null).order("id", { ascending: false }).limit(limit)),
     q(sb.from("trades").select("*").eq("league_id", id).eq("status", "accepted").order("closed_at", { ascending: false }).limit(limit)),
   ]);
   const players = await tradePlayers(tradeIds(trades));
-  return [...moves.map((m) => [m.added_at, `<p class="news"><b>${name(m.team_id)}</b> added ${esc(m.players.name)}, dropped ${esc(m.dropped?.name)}</p>`]),
+  return [...moves.map((m) => [m.added_at, `<p class="news"><b>${name(m.team_id)}</b> added ${esc(m.players.name)} (${esc(m.players.team)})${m.dropped ? `, dropped ${esc(m.dropped.name)} (${esc(m.dropped.team)})` : ""}</p>`]),
     ...trades.map((t) => [t.closed_at || t.created_at, tradeLine(t, (x) => teams.find((y) => y.id === x), players)])]
     .sort((a, b) => Date.parse(b[0]) - Date.parse(a[0])).slice(0, limit).map((x) => x[1]);
 }
