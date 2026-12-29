@@ -124,3 +124,6 @@ Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sq
 ## Before publishing
 
 Run `python scripts/stamp.py`. It adds a fingerprint to each file's address in `docs/index.html`, so nobody is left looking at an old copy. Browsers keep files from heavehoops.app for 4 hours.
+
+## Scouting
+Run `supabase/scout.sql` after `supabase/chat.sql`. Once an hour it works out each player's form, minutes, schedule and matchups for the Players tab (`docs/scout.js`). To update it right away, run `select public.refresh_scouting();`.
