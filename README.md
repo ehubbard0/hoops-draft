@@ -93,3 +93,7 @@ Run `supabase/daily.sql` after `supabase/moments.sql`. In lineup leagues, a row 
 ## The look
 
 The page glows in team colors. `docs/lights.js` picks them: a matchup gets two spotlights, one per team, and every other page gets your team's one color. Signed out, it uses Heave's red and blue. Colors are darkened until white text is easy to read on them, and paler versions are used for scores. If two teams have nearly the same color, the second one uses its trim color. The rest of the styling is in `docs/styles.css`.
+
+## Before publishing
+
+Run `python scripts/stamp.py`. It adds a fingerprint to each file's address in `docs/index.html`, so nobody is left looking at an old copy. Browsers keep files from heavehoops.app for 4 hours.
