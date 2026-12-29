@@ -60,6 +60,16 @@ async function myLeagues() {
   return { teams: cards, needs: cards.flatMap((c) => c.needs) };
 }
 
+// A made-up matchup for the front page, drawn the same way as the real ones.
+function sampleGame() {
+  const colors = new Map([["a", { color: "e0202b" }], ["b", { color: "2f5bff" }]]);
+  const side = (name, color, emblem, total, five) => ({ team: { name, color, accent: "#ffffff", emblem }, total, bench: [],
+    five: five.map(([who, jersey, position, note, points, captain]) => ({ id: 0, p: { name: who, jersey, position, team: name === "Rim City" ? "a" : "b" }, note, points, captain })) });
+  const a = side("Rim City", HEAVE_LIGHTS[0], "RC", 214.6, [["Jay Moss", "11", "G", "Final", 41.2, true], ["Theo Park", "4", "G", "2nd half 6:12", 27.5], ["Omar Reed", "32", "F", "Final", 22.8]]);
+  const b = side("Net Gains", HEAVE_LIGHTS[1], "NG", 207.9, [["Cal West", "2", "G", "Final", 33.4], ["Luca Hart", "15", "F", "2nd half 6:12", 30.1, true], ["Nico Shaw", "50", "C", "8:00 PM", 0]]);
+  return `<figure>${faceOff(a, b, colors).replaceAll(/<a class="half" href="[^"]*"/g, '<span class="half"').replaceAll("</a>", "</span>")}<figcaption>A sample matchup</figcaption></figure>`;
+}
+
 async function homeView(me) {
   const [mine, open] = await Promise.all([
     user ? myLeagues() : null,
@@ -72,7 +82,7 @@ async function homeView(me) {
   const joins = joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : "";
   if (!mine) {
     $("app").innerHTML = `<div class="front"><div><h1>Take the<br>long shot. <em>Win the week.</em></h1><p>College hoops fantasy with your friends. Free to play.</p><a class="cta" href="#signup">Start playing</a></div>
-    <div class="signs plain"><div class="sign">Draft your<b>10</b></div><div class="sign">Start your<b>5</b></div></div></div><div class="crowd"></div>${modes}${joins}`;
+    ${sampleGame()}</div>${modes}${joins}`;
     return;
   }
   if (!mine.teams.length) { $("app").innerHTML = `<h1>Pick a game</h1><p>Start a league, or open a friend's invite link.</p>${modes}${joins}`; return; }

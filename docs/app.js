@@ -37,7 +37,7 @@ function kit(team, colors) {
 function badge(p, colors, big) {
   const { bg, edge, ink } = kit(p.team, colors);
   const mark = esc(p.jersey || (p.name || "?").split(" ").map((w) => w[0]).join("").slice(0, 2));
-  return `<span class="badge${big ? " big" : ""}" aria-hidden="true"><svg viewBox="0 0 40 41"><path d="${JERSEY}" stroke="#1b1b1d" stroke-width="5"/><path d="${JERSEY}" fill="${bg}" stroke="${edge}" stroke-width="2.4"/><text x="20" y="31.5" fill="${ink}">${mark}</text></svg></span>`;
+  return `<span class="badge${big ? " big" : ""}" aria-hidden="true"><svg viewBox="0 0 40 41"><path d="${JERSEY}" fill="${bg}" stroke="${edge}" stroke-width="2.4"/><text x="20" y="31.5" fill="${ink}">${mark}</text></svg></span>`;
 }
 async function teamColors(players) {
   const names = [...new Set(players.map((p) => p.team))];

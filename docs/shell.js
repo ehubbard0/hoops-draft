@@ -37,6 +37,7 @@ function leagueLogo(l) {
 function paintShell(hash) {
   const at = place(hash), mine = shell.mine || [];
   shell.last = at;
+  pageLights(at);
   const team = mine.find((t) => t.league_id === at.league), league = team?.leagues || shell.guests.get(at.league);
   const live = league?.status === "active", offers = shell.offers.filter((o) => o.league_id === at.league).length;
   document.body.classList.toggle("side", !!user || !!at.league);

@@ -123,6 +123,7 @@ async function matchView(league, teams, w, teamId, me) {
   const offers = front ? shell.offers.filter((o) => o.league_id === id).length : 0;
   const cols = sides.map(column), strip = (pairs || []).map((m) => ({ on: m === pair, a: m[0] || m[1], b: m[0] ? m[1] : null, href: `#match/${id}/${w}/${(m[0] || m[1]).id}`, pts: [plan.pts(m[0] || m[1], w), m[0] && m[1] ? plan.pts(m[1], w) : 0] }));
   nightKey(`${id}-${w}-${sides.map((t) => t.id)}`);
+  teamLights(...sides);
   const dayTabs = daily ? dayStrip(days, night.day, current, (d) => (d > current ? "" : `${[...new Set(cols.map((c) => lines.filter((s) => s.team_id === c.team.id && s.game_date === d && s.counts).reduce((n, s) => n + Number(s.fp) * (s.captain ? 1.5 : 1), 0)))].slice(0, 2).map((x) => x.toFixed(0)).join("-")}`), `<button type="button" data-day="" aria-pressed="${!night.day}"><small>All</small><b>Week</b><small></small></button>`) : "";
   $("app").innerHTML = `${front && plan.champion ? `<section class="champ"><h2>${esc(plan.champion.name)} won the title</h2><p>Season complete.</p></section>` : front && plan.over ? `<section class="champ"><h2>Season complete</h2></section>` : ""}
   ${offers ? `<a class="alert" href="#trades/${id}">${offers === 1 ? "You have a trade offer" : `You have ${offers} trade offers`} &rarr;</a>` : ""}

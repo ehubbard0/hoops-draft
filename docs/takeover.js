@@ -81,6 +81,7 @@ async function clashView(league, teams, i, teamId, me) {
   const nav = (k, label, text) => (k >= 0 && k <= now ? `<a href="#clash/${id}/${k}/${(mySide || pair[0]).id}" aria-label="${text}">${label}</a>` : `<span aria-hidden="true">${label}</span>`);
   const cols = sides.map(column), strip = games.map((m) => ({ on: m === pair, a: m[0], b: m[1], href: `#clash/${id}/${i}/${m[0].id}`, pts: m.map((t) => s.pts(t, i)) }));
   nightKey(`${id}-${i}-${sides.map((t) => t.id)}`);
+  teamLights(...sides);
   const leading = mySide && s.captain(mySide)?.id === myTeam.id;
   $("app").innerHTML = `${news}<div class="week-head"><h1>${w.name}</h1><p>${status}<br>${w.dates}</p><div class="arrows">${nav(i - 1, "&larr;", "Weekend before")}${nav(i + 1, "&rarr;", "Weekend after")}</div></div>
   ${gameStrip(strip)}

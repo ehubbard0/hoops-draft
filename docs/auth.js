@@ -37,7 +37,7 @@ function authView(kind) {
   const a = AUTH[kind], invited = lastPage.startsWith("league-") && (kind === "signin" || kind === "signup");
   const tab = (k, label) => `<a href="#${k}"${k === kind ? ' class="on" aria-current="page"' : ""}>${label}</a>`;
   const fields = { signin: FIELDS.email + FIELDS.password(false), signup: FIELDS.username + FIELDS.email + FIELDS.password(true), forgot: FIELDS.email, newpassword: FIELDS.password(true) }[kind];
-  $("app").innerHTML = `<div class="auth"><div class="pitch"><h1>${a.head[0]} <em>${a.head[1]}</em></h1><p>${invited ? "Then we'll take you straight to the league." : a.text}</p><div class="crowd"></div></div>
+  $("app").innerHTML = `<div class="auth"><div class="pitch"><h1>${a.head[0]} <em>${a.head[1]}</em></h1><p>${invited ? "Then we'll take you straight to the league." : a.text}</p></div>
   <div class="gate">${kind === "signin" || kind === "signup" ? `<div class="segment">${tab("signin", "Sign in")}${tab("signup", "Create account")}</div>` : `<h2>${a.title}</h2>`}
   ${kind === "signin" || kind === "signup" ? `<div id="google" hidden><button type="button" class="google">${GOOGLE_G}<span>Continue with Google</span></button><p class="or">or use email</p></div>` : ""}
   <form id="auth">${fields}<p id="autherr" role="alert" hidden></p><button id="go">${a.button}</button></form>

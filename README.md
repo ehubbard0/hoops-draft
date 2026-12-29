@@ -89,3 +89,7 @@ Run `supabase/daily.sql` after `supabase/moments.sql`. In lineup leagues, a row 
 
 ## Trading cards
 `docs/card.js` draws each player's card on a canvas, so the player page and the shared picture are the same. It uses the jersey from `kit` in `docs/app.js`, the style and form from `player_looks`, and the best game from the game log. No database changes.
+
+## The look
+
+The page glows in team colors. `docs/lights.js` picks them: a matchup gets two spotlights, one per team, and every other page gets your team's one color. Signed out, it uses Heave's red and blue. Colors are darkened until white text is easy to read on them, and paler versions are used for scores. If two teams have nearly the same color, the second one uses its trim color. The rest of the styling is in `docs/styles.css`.
