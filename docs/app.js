@@ -219,7 +219,7 @@ async function leagueView(id, me, w = null, teamId = "") {
   $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>
   <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p><button id="invite">Copy invite link</button>
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
-    ${!user ? `<a href="#signup">Create an account</a> or <a href="#signin">sign in</a> to join.` : ""}
+    ${!user ? `<a href="#signup">Create an account</a> or <a href="#signin">sign in</a> to join. New to fantasy? <a href="#practice">Try it in one minute</a>.` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
     ${boss && teams.some((t) => t.is_bot) ? `<form id="unbot"><button class="plain">Remove robots</button></form>` : ""}
     ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set pace</button></form>` : league.pick_seconds ? `<p class="dim">Pick clock: ${clockText(league.pick_seconds)} per pick</p>` : ""}
@@ -259,6 +259,8 @@ async function render() {
   try {
     if (hash in AUTH) { if (user && hash !== "newpassword") location.hash = lastPage; else authView(hash); }
     else if (hash === "help") helpView();
+    else if (hash === "practice") await practiceView(me);
+    else if (hash === "start") await (user ? startView(me) : authView("signup"));
     else if (hash === "account") await mine(() => accountView(me));
     else if (head === "team") await mine(() => teamView(id, me));
     else if (head === "match" || head === "clash") await leagueView(id, me, Number(a), b);

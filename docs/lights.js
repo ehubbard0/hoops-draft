@@ -32,5 +32,5 @@ function teamLights(a, b) {
 function pageLights(at) {
   if (litFor === location.hash) return;
   const mine = shell.mine || [], team = at.league ? mine.find((t) => t.league_id === at.league) : mine[0];
-  if (team) lights(teamStyle(team).bg); else if (!user) lights(...HEAVE_LIGHTS); else lights(HEAVE_LIGHTS[1]);
+  if (team) lights(teamStyle(team).bg); else if (!user) lights(...HEAVE_LIGHTS); else lights(hex(recall("color")) || HEAVE_LIGHTS[1]);
 }

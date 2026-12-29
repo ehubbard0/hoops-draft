@@ -108,7 +108,7 @@ async function dailyView(league, team, today, me) {
   const boost = (p) => (p === captain() ? 1.5 : 1);
   const open = (d) => d >= first && d <= until;
 
-  $("app").innerHTML = `${squadHead(team, "Set a five for each day. Players lock at tip-off.", id)}<div id="plan"></div><div id="five"></div>
+  $("app").innerHTML = `${squadHead(team, "Set a five for each day. Players lock at tip-off.", id)}${firstTip("squad", (league.starts_on > today ? `Your first week starts ${shortDate(day(league.starts_on))}. ` : "") + "Tap a player to swap them or make them captain. Not sure? Fill my week picks your best games for you.")}<div id="plan"></div><div id="five"></div>
   <p class="dim">Your first 10 starts of the week count. A start is one game played by one of your five. Your captain earns 1.5 times all week, and locks when their first game of the week starts.</p>${liveStamp(now)}`;
   let paint = () => {}, undo = null, queue = Promise.resolve();
   const top = () => {

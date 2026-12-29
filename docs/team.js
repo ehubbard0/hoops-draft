@@ -128,7 +128,7 @@ async function matchView(league, teams, w, teamId, me) {
   $("app").innerHTML = `${front && plan.champion ? `<section class="champ"><h2>${esc(plan.champion.name)} won the title</h2><p>Season complete.</p></section>` : front && plan.over ? `<section class="champ"><h2>Season complete</h2></section>` : ""}
   ${offers ? `<a class="alert" href="#trades/${id}">${offers === 1 ? "You have a trade offer" : `You have ${offers} trade offers`} &rarr;</a>` : ""}
   <div class="week-head"><h1>${weekName(plan, w)}</h1><p>${pair[2] ? `${pair[2]}<br>` : ""}${shortDate(start)} to ${shortDate(stop)}</p><div class="arrows">${nav(w - 1, "&larr;", "Week before")}${nav(w + 1, "&rarr;", "Week after")}</div></div>
-  ${gameStrip(strip)}
+  ${myTeam && front ? firstTip("match", "This is your game for the week. The team with more points on Sunday night wins.") : ""}${gameStrip(strip)}
   ${faceOff(cols[0], cols[1] || null, colors, dayTabs)}
   <div id="moments"${night.all ? ` class="all"` : ""}>${night.feed}</div>
   ${pairs ? "" : `<p class="dim">Playoff matchups are set when the week before ends.</p>`}
@@ -239,6 +239,7 @@ async function playersView(id, me) {
 function helpView() {
   const card = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
   $("app").innerHTML = `<h1>How to play</h1>
+  <section><h2>Learn by playing</h2><p>Draft five players and play a week against a robot. It takes about a minute.</p><a class="btn" href="#practice">Try it</a></section>
   ${card("Start", "<p>Create an account, then start a league or open a friend's invite link. You can fill empty spots with robots. The commissioner (whoever made the league) starts the draft.</p>")}
   ${card("Finding your way", "<p>Pick a league, and its tabs show up. <b>Matchup</b> is this week's game, player by player. <b>My team</b> is your five for each day. <b>Players</b> is everyone you can look up or add. <b>League</b> has the standings, rosters and trades.</p>")}
   ${card("Draft", "<p>Teams take turns picking 10 players, or 8 in Takeover. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p>")}

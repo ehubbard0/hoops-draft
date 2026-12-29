@@ -93,3 +93,7 @@ Run `supabase/daily.sql` after `supabase/moments.sql`. In lineup leagues, a row 
 ## The look
 
 The page glows in team colors. `docs/lights.js` picks them: a matchup gets two spotlights, one per team, and every other page gets your team's one color. Signed out, it uses Heave's red and blue. Colors are darkened until white text is easy to read on them, and paler versions are used for scores. If two teams have nearly the same color, the second one uses its trim color. The rest of the styling is in `docs/styles.css`.
+
+## A first visit
+
+`docs/practice.js` has the one minute practice round (`#practice`) and the short way into a first league (`#start`). Practice needs no account and saves nothing to the database. It offers players from the top projections and replays their last two real games as a week. Notes like "finished practice" and "seen this tip" are kept on the device. `#start` uses the same database functions as the league pages: create a league, add robots, start the draft and make picks.

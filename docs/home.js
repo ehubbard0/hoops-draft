@@ -67,7 +67,15 @@ function sampleGame() {
     five: five.map(([who, jersey, position, note, points, captain]) => ({ id: 0, p: { name: who, jersey, position, team: name === "Rim City" ? "a" : "b" }, note, points, captain })) });
   const a = side("Rim City", HEAVE_LIGHTS[0], "RC", 214.6, [["Jay Moss", "11", "G", "Final", 41.2, true], ["Theo Park", "4", "G", "2nd half 6:12", 27.5], ["Omar Reed", "32", "F", "Final", 22.8]]);
   const b = side("Net Gains", HEAVE_LIGHTS[1], "NG", 207.9, [["Cal West", "2", "G", "Final", 33.4], ["Luca Hart", "15", "F", "2nd half 6:12", 30.1, true], ["Nico Shaw", "50", "C", "8:00 PM", 0]]);
-  return `<figure>${faceOff(a, b, colors).replaceAll(/<a class="half" href="[^"]*"/g, '<span class="half"').replaceAll("</a>", "</span>")}<figcaption>A sample matchup</figcaption></figure>`;
+  return `<figure>${stillGame(faceOff(a, b, colors))}<figcaption>A sample matchup</figcaption></figure>`;
+}
+
+// Someone with no team yet. New people can learn first, and everyone else goes straight to a team.
+function welcome(joins) {
+  const learn = `<section><h3>New to fantasy?</h3><p>Play a one minute practice week against a robot. You'll learn as you go, even if you don't know any players.</p><a class="btn" href="#practice">Learn by playing</a></section>`;
+  const team = `<section><h3>${recall("practiced") ? "You're ready" : "Played before?"}</h3><p>Name a team, then play robots right now or make a league with friends.</p><a class="btn" href="#start"${recall("practiced") ? "" : " data-expert"}>Get a team</a></section>`;
+  return `<h1>Welcome to <em>Heave</em></h1><p>Pick college players, earn points from their real games, and beat a new team every week.</p><div class="modes">${recall("practiced") ? team + learn : learn + team}</div>${joins}
+  <p class="plain-links"><a href="#season">All league options</a><a href="#takeover">Takeover, the March game</a></p>`;
 }
 
 async function homeView(me) {
@@ -81,11 +89,11 @@ async function homeView(me) {
   const modes = `<div class="modes">${Object.entries(MODES).map(([k, v]) => `<section><h3>${v[0]}</h3><p class="dim">${v[1]}</p><a class="btn" href="#${k}">Start or join</a></section>`).join("")}</div>`;
   const joins = joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : "";
   if (!mine) {
-    $("app").innerHTML = `<div class="front"><div><h1>Take the<br>long shot. <em>Win the week.</em></h1><p>College hoops fantasy with your friends. Free to play.</p><a class="cta" href="#signup">Start playing</a></div>
+    $("app").innerHTML = `<div class="front"><div><h1>Take the<br>long shot. <em>Win the week.</em></h1><p>College hoops fantasy with your friends. Free to play.</p><div class="front-ctas"><a class="cta" href="#signup">Start playing</a><a class="cta alt" href="#practice">Try it first</a></div><p>New to fantasy? Try it in one minute, no account needed.</p></div>
     ${sampleGame()}</div>${modes}${joins}`;
     return;
   }
-  if (!mine.teams.length) { $("app").innerHTML = `<h1>Pick a game</h1><p>Start a league, or open a friend's invite link.</p>${modes}${joins}`; return; }
+  if (!mine.teams.length) { $("app").innerHTML = welcome(joins); return; }
   $("app").innerHTML = `${mine.needs.length ? `<section class="needs"><h1 class="small">Needs you</h1>${mine.needs.map((x) => `<a href="#${x.href}">${leagueLogo(x.league)}<span><b>${x.text}</b><small>${esc(x.league.name)}</small></span><i class="btn">${x.button}</i></a>`).join("")}</section>` : ""}
   <h2 class="part">Your leagues</h2>
   <div class="league-cards">${mine.teams.map(({ team: t, own, line }) => `<a class="league-card" href="#league-${t.league_id}">${leagueLogo(t.leagues)}<span><b>${esc(t.leagues.name)}</b><small>${line}</small><small>${rules(t.leagues)[0]} as ${esc(own.name)}</small></span></a>`).join("")}</div>
