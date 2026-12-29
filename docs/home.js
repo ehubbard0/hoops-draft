@@ -80,10 +80,11 @@ function welcome(joins) {
 }
 
 async function homeView(me) {
-  const [mine, open, next] = await Promise.all([
+  const [mine, open, next, alert] = await Promise.all([
     user ? myLeagues() : null,
     q(sb.from("leagues").select("*, teams(user_id)").eq("status", "open").eq("listed", true).order("created_at", { ascending: false }).limit(30)),
     publicNext(),
+    reportAlert(),
   ]);
   if (me !== run) return;
   if (mine) paintShell(location.hash.slice(1) || "home");
@@ -93,11 +94,11 @@ async function homeView(me) {
   const joins = strangers + (joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : "");
   if (!mine) {
     $("app").innerHTML = `<div class="front"><div><h1>Take the<br>long shot. <em>Win the week.</em></h1><p>College hoops fantasy with your friends. Free to play.</p><div class="front-ctas"><a class="cta" href="#signup">Start playing</a><a class="cta alt" href="#practice">Try it first</a></div><p>New to fantasy? Try it in one minute, no account needed.</p></div>
-    ${sampleGame()}</div>${modes}${joins}`;
+    ${sampleGame()}</div>${modes}${joins}${SAFE_LINKS}`;
     return;
   }
-  if (!mine.teams.length) { $("app").innerHTML = welcome(joins); return; }
-  $("app").innerHTML = `${mine.needs.length ? `<section class="needs"><h1 class="small">Needs you</h1>${mine.needs.map((x) => `<a href="#${x.href}">${leagueLogo(x.league)}<span><b>${x.text}</b><small>${esc(x.league.name)}</small></span><i class="btn">${x.button}</i></a>`).join("")}</section>` : ""}
+  if (!mine.teams.length) { $("app").innerHTML = alert + welcome(joins); return; }
+  $("app").innerHTML = `${alert}${mine.needs.length ? `<section class="needs"><h1 class="small">Needs you</h1>${mine.needs.map((x) => `<a href="#${x.href}">${leagueLogo(x.league)}<span><b>${x.text}</b><small>${esc(x.league.name)}</small></span><i class="btn">${x.button}</i></a>`).join("")}</section>` : ""}
   <h2 class="part">Your leagues</h2>
   <div class="league-cards">${mine.teams.map(({ team: t, own, line }) => `<a class="league-card" href="#league-${t.league_id}">${leagueLogo(t.leagues)}<span><b>${esc(t.leagues.name)}</b><small>${line}</small><small>${rules(t.leagues)[0]} as ${esc(own.name)}</small></span></a>`).join("")}</div>
   <a class="cta" href="#start">Start or join a league</a>${joins}`;

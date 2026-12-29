@@ -23,11 +23,25 @@ async function googleSignIn() {
 function afterGoogle() {
   const page = sessionStorage.getItem("after-google");
   sessionStorage.removeItem("after-google");
-  if (page) location.hash = page;
+  const confirmed = recall("after-confirm");
+  if (confirmed) remember("after-confirm", "");
+  if (page || confirmed) location.hash = page || confirmed;
+}
+// Another confirmation email, at most once a minute.
+function resendButton(email) {
+  const b = Object.assign(document.createElement("button"), { type: "button", className: "plain", textContent: "Send it again" });
+  document.querySelector(".sent").append(b);
+  b.onclick = async () => {
+    b.disabled = true;
+    const { error } = await sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: location.origin + location.pathname } });
+    b.textContent = error ? plainError(error) : "Sent. Check your inbox";
+    setTimeout(() => { b.disabled = false; b.textContent = "Send it again"; }, 60000);
+  };
 }
 const plainError = (err) => ({
   invalid_credentials: "That email and password don't match. Try again, or reset your password.",
   user_already_exists: "That email already has an account. Sign in instead.",
+  email_not_confirmed: "Open the link in the email we sent you first, then sign in.",
   email_exists: "That email already has an account. Sign in instead.",
   same_password: "That's your current password. Choose a different one.",
   over_email_send_rate_limit: "Too many emails sent. Wait a few minutes and try again.",
@@ -41,6 +55,7 @@ function authView(kind) {
   <div class="gate">${kind === "signin" || kind === "signup" ? `<div class="segment">${tab("signin", "Sign in")}${tab("signup", "Create account")}</div>` : `<h2>${a.title}</h2>`}
   ${kind === "signin" || kind === "signup" ? `<div id="google" hidden><button type="button" class="google">${GOOGLE_G}<span>Continue with Google</span></button><p class="or">or use email</p></div>` : ""}
   <form id="auth">${fields}<p id="autherr" role="alert" hidden></p><button id="go">${a.button}</button></form>
+  ${kind === "signup" ? `<p class="dim agree">By creating an account, you confirm you're 13 or older and agree to our <a href="#fair-play">fair play rules</a> and <a href="#privacy">privacy policy</a>.</p>` : ""}
   ${kind === "signin" ? `<p><a href="#forgot">Forgot password?</a></p>` : kind === "forgot" ? `<p><a href="#signin">&larr; Back to sign in</a></p>` : ""}</div></div>`;
   const box = $("google");
   if (box) {
@@ -70,8 +85,15 @@ function authView(kind) {
       if (kind === "newpassword") { await q(sb.auth.updateUser({ password })); location.hash = "home"; return; }
       if (kind === "signin") await q(sb.auth.signInWithPassword({ email, password }));
       else {
-        const { session } = await q(sb.auth.signUp({ email, password, options: { data: { username: username.trim() } } }));
-        if (!session) return sent(`Open the link we sent to <b>${esc(email)}</b> to finish.`);
+        const { data: fine } = await sb.rpc("name_ok", { p_name: username });
+        if (fine === false) throw new Error("That username isn't allowed on Heave. Try a different one.");
+        const { session, user: made } = await q(sb.auth.signUp({ email, password, options: { data: { username: username.trim() }, emailRedirectTo: location.origin + location.pathname } }));
+        if (!session && made?.identities?.length === 0) throw new Error("That email already has an account. Sign in instead.");
+        if (!session) {
+          remember("after-confirm", lastPage); // the link in the email opens the front page
+          sent(`Open the link we sent to <b>${esc(email)}</b> to finish.`);
+          return resendButton(email);
+        }
       }
       location.hash = lastPage;
     } catch (err) {

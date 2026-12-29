@@ -102,6 +102,14 @@ The page glows in team colors. `docs/lights.js` picks them: a matchup gets two s
 
 Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sql`. A public league has no commissioner (`owner` is null) and `is_public` is true. `join_public` puts people in tonight's league, 8 to a league. Two timers run it: `public-leagues` starts the 9 PM Eastern drafts every minute they're due and picks for anyone whose clock ran out, and `quiet-teams` hands a team to a robot after two weeks away. Other leagues only show up in lists when their commissioner turns that on (`listed`). The pages are in `docs/public.js`.
 
+## Safety
+
+`supabase/safety.sql` (run after `public.sql`) refuses rude names, takes reports and lets admins settle them. The words themselves live only in the database table `blocked_words`, because this repository is public. Without them, only links and names like "Heave Support" are refused.
+
+- Reports: people tap Report next to a team or league. Admins see them at `#reports`. To make someone an admin, add their user id to the `admins` table.
+- A name reported by three people is swapped for a plain one until an admin looks.
+- `contact` in `docs/config.js` is the email address shown on the Privacy and Fair play pages. Leave it out to show none.
+
 ## Before publishing
 
 Run `python scripts/stamp.py`. It adds a fingerprint to each file's address in `docs/index.html`, so nobody is left looking at an old copy. Browsers keep files from heavehoops.app for 4 hours.

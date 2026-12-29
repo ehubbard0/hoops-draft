@@ -199,10 +199,10 @@ async function tableView(id, me) {
   <section><h2>Teams</h2>${teams.map((t) => rosterFold(t, myTeam, spots.filter((p) => p.team_id === t.id).map((p) => `<li>${playerLink(p.players, p.player_id, colors, true)}<span class="num">${esc(spotName(p.players.position))}</span></li>`).join(""),
     t !== myTeam && myTeam ? `<p><a href="#trades/${id}/${t.id}">Trade with ${esc(t.name)}</a></p>` : "")).join("")}</section>
   ${news.length ? `<section><h2>Just happened</h2>${news.join("")}</section>` : ""}
-  <section><h2>Rules</h2><p>${rules(league)[1]}</p><p><a href="#help">How to play</a></p></section>`;
+  <section><h2>Rules</h2><p>${rules(league)[1]}</p><p><a href="#help">How to play</a></p>${reportLeague(league)}</section>`;
 }
 // A team that opens to show its players.
-const rosterFold = (t, myTeam, players, extra = "", note = "") => `<details class="fold"><summary>${teamTag(t)}${t === myTeam ? ' <span class="tag">You</span>' : t.is_bot ? ' <span class="tag">Robot</span>' : ""}${note}</summary>${extra}<ul class="lineup">${players}</ul></details>`;
+const rosterFold = (t, myTeam, players, extra = "", note = "") => `<details class="fold"><summary>${teamTag(t)}${t === myTeam ? ' <span class="tag">You</span>' : t.is_bot ? ' <span class="tag">Robot</span>' : ""}${note}</summary>${extra}<ul class="lineup">${players}</ul>${reportTeam(t)}</details>`;
 
 // A league's front page: the lobby before the draft, the draft room during it, and the Matchup tab after.
 async function leagueView(id, me, w = null, teamId = "") {
@@ -229,7 +229,7 @@ async function leagueView(id, me, w = null, teamId = "") {
     ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set pace</button></form>` : league.pick_seconds ? `<p class="dim">Pick clock: ${clockText(league.pick_seconds)} per pick</p>` : ""}
     ${boss && n < league.max_teams ? `<label class="check"><input type="checkbox" id="listed"${league.listed ? " checked" : ""}>Let anyone on Heave find and join this league</label>` : ""}
     ${boss ? `<form id="start"><button>Start the draft</button></form>` : ""}</section>
-  <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>`).join("")}</section>`;
+  <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}${reportTeam(t)}</h3>`).join("")}${reportLeague(league)}</section>`;
   $("invite").onclick = async () => {
     try { await navigator.clipboard.writeText(location.href); $("invite").textContent = "Link copied"; }
     catch { prompt("Copy this invite link", location.href); }
@@ -267,6 +267,9 @@ async function render() {
   try {
     if (hash in AUTH) { if (user && hash !== "newpassword") location.hash = lastPage; else authView(hash); }
     else if (hash === "help") helpView();
+    else if (hash === "privacy") privacyView();
+    else if (hash === "fair-play") fairPlayView();
+    else if (hash === "reports") await mine(() => reportsView(me));
     else if (hash === "practice") await practiceView(me);
     else if (hash === "start") await (user ? startView(me) : authView("signup"));
     else if (hash === "account") await mine(() => accountView(me));

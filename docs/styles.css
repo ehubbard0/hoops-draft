@@ -359,3 +359,10 @@ h2.part{margin:28px 0 10px}
 /* Schools */
 .so-far small{display:block;color:var(--dim);font-size:13px;font-weight:400}
 @media(max-width:360px){.duel{grid-template-columns:minmax(0,1fr) 34px 34px minmax(0,1fr)}.duel strong{font-size:15px}.duel .half{flex-direction:column;align-items:flex-start;gap:2px;padding:6px 0}.duel>.half:nth-child(3){flex-direction:column;align-items:flex-end}}
+/* Safety */
+.report{font-size:14px;font-weight:400;color:var(--dim);min-height:44px;padding:0 4px}.teamhead .report{margin-left:auto}.fold .report{margin:4px 0}
+#report fieldset{border:0;padding:0;margin:0 0 16px}#report legend{font-weight:600;padding:0}#report .more{display:grid;gap:6px;font-weight:600}
+textarea{width:100%;font:inherit;color:var(--ink);background:#0a0c13cc;border:1px solid var(--edge);border-radius:12px;padding:10px 12px;resize:vertical}
+.case blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line)}.agree{font-size:14px}.safe-links{margin-top:32px}
+.report.report{color:var(--dim)}.stop.stop{background:none;border-color:var(--alt);color:var(--ink)}
+#msg{scroll-margin-top:84px}#report legend{margin:12px 0 4px}.sent button{margin-top:12px}.case .ctas .stop{grid-column:1/-1}
