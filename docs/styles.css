@@ -216,15 +216,18 @@ body.drafting main{max-width:1320px;margin-top:0}
 @media(prefers-reduced-motion:reduce){.took .stamp{animation:none!important}}
 /* The frame: league switcher, menu, tabs */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#rail,#menu svg,.switch svg{flex:none}
-#rail svg,#menu svg,.switch svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#rail,.menu-head,.menu-foot,.toplinks{display:none}
-body.drafting :is(#rail,#menu,#top){display:none}
+#menu svg,.switch svg,.home svg,.drop svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#menu:empty,.menu-head,.menu-foot,.toplinks{display:none}
+body.drafting :is(#menu,#top){display:none}
 #menu .dot{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--warn);color:var(--on);font:700 12px var(--head)}
-.switch{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;background:var(--glow);border:0;border-radius:0;color:var(--ink);padding:9px 16px;text-align:left;font:400 16px/1.25 var(--head)}
-.switch>span:nth-child(2){flex:1;min-width:0}.switch b{display:block;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.switch small{font-size:13px}.duo .switch{background:#08090e}
-.logo-badge{overflow:hidden;white-space:nowrap}.switch .logo-badge,#rail .logo-badge,.pick-league .logo-badge,.league-card .logo-badge,.needs .logo-badge{border:0}.switch .logo-badge{width:38px;height:38px;font-size:16px}
-body.in-league header{padding:0;border:0}
+.switch{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;min-height:44px;background:none;border:0;border-radius:10px;color:var(--ink);padding:0;text-align:left;font:700 18px/1.25 var(--head)}
+.switch b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.switch svg{width:20px!important;height:20px!important;color:var(--dim)}.switch:hover svg{color:var(--ink)}
+.home{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0 -10px 0 auto;color:var(--ink)}
+#sheet.drop{position:fixed;margin:0!important;width:min(340px,calc(100vw - 16px));padding:8px;border:1px solid var(--line);border-radius:18px;background:var(--solid);box-shadow:0 18px 50px #000b;animation:none}#sheet.drop::backdrop{background:#0000004d}#sheet.drop #shut{display:none}
+.drop .row{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 14px;border-radius:12px;color:var(--ink);text-decoration:none}.drop .row:hover,.drop .row.on{background:var(--raise)}.drop .row span{flex:1;min-width:0;overflow-wrap:anywhere}.drop .row b{display:block;font:700 16px/1.3 var(--head)}.drop .row small{display:block;color:var(--dim);font-size:14px}.drop .row small.hot{color:var(--warn);font-weight:600}
+.drop .more{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}.drop .more:first-child,.drop #leagues:empty+.more{border:0;margin:0;padding:0}.drop .more b{font-weight:600}
+.logo-badge{overflow:hidden;white-space:nowrap}.league-card .logo-badge,.needs .logo-badge{border:0}
+body.in-league header{padding:8px 16px 0;border:0}
 header .mine{margin-left:auto}
 #aside{display:none}
 @media(max-width:959px){
@@ -234,19 +237,14 @@ header .mine{margin-left:auto}
   #menu .dot{position:absolute;top:2px;left:calc(50% + 8px)}
   body:not(.drafting){padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   body:not(.drafting) #shout{bottom:calc(88px + env(safe-area-inset-bottom))}
-  body.in-league:not(.drafting) #top{position:sticky;top:0;z-index:5}
 }
 @media(min-width:960px){
   .narrow-only{display:none}
   body:not(.side) #menu{display:none}.toplinks{display:flex;gap:24px;flex:1}.toplinks a{font:700 17px var(--head);color:var(--dim);text-decoration:none;padding:6px 0;border-bottom:3px solid transparent}
   .toplinks svg,.toplinks a:last-child{display:none}.toplinks a.on{color:var(--ink);border-color:var(--accent)}
-  body.side:not(.drafting) #page{margin-left:290px}body.side #top{display:none}
-  body.side:not(.drafting) #rail{position:fixed;inset:0 auto 0 0;width:76px;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0;overflow-y:auto;scrollbar-width:none;background:#050608a6;border-right:1px solid var(--line)}
-  #rail a{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:12px;color:var(--ink);text-decoration:none}
-  #rail .logo-badge{width:52px;height:52px;font-size:19px;border-radius:12px;opacity:.8}#rail a:hover .logo-badge,#rail a.on .logo-badge{opacity:1}
-  #rail a.on{outline:3px solid var(--ink)}#rail .add{border:2px dashed var(--edge)}#rail :focus-visible{outline:3px solid #8db8ff}
-  #menu{position:fixed;inset:0 auto 0 76px;width:214px;display:flex;flex-direction:column;overflow-y:auto;background:#050608a6;border-right:1px solid var(--line);padding:16px 0}
-  .menu-head{display:grid;gap:2px;padding:0 16px 18px}.menu-head b{font-size:18px;line-height:1.25;margin-top:14px;overflow-wrap:anywhere}.menu-head small{color:var(--dim)}
+  body.side:not(.drafting) #page{margin-left:236px}body.side #top{display:none}
+  #menu{position:fixed;inset:0 auto 0 0;width:236px;display:flex;flex-direction:column;overflow-y:auto;background:#050608a6;border-right:1px solid var(--line);padding:16px 0}
+  .menu-head{display:grid;justify-items:start;gap:6px;padding:0 18px 12px}.menu-head .switch b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere}
   #menu a:not(.logo){display:flex;align-items:center;gap:12px;min-height:46px;padding:0 16px;color:var(--dim);font:600 16px var(--head);text-decoration:none}
   #menu a:not(.logo):hover{color:var(--ink)}#menu a:not(.logo){margin:0 8px;padding:0 10px;border-radius:12px}#menu a.on:not(.logo){background:#ffffff24;color:var(--ink)}#menu .dot{margin-left:auto}
   .menu-foot{display:block;margin-top:auto;padding-top:20px}.menu-foot a:not(.logo){font-size:15px!important}
@@ -262,15 +260,15 @@ header .mine{margin-left:auto}
 .news{margin:0;padding:9px 0;border-top:1px solid var(--line)}
 .ranks a{display:flex;align-items:center;color:var(--ink);font-weight:600;text-decoration:none}.ranks .teamtag{overflow-wrap:anywhere}.ranks td:nth-child(n+2){white-space:nowrap}
 /* Sheets and league lists */
-.pick-league,.league-card,.needs>a{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none}
-.pick-league>span:last-child,.league-card>span:last-child,.needs>a>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
-.pick-league b,.league-card b,.needs b{display:block;font-size:18px;line-height:1.25}.pick-league small,.league-card small,.needs small{display:block;color:var(--dim);font-size:14px}.pick-league small.hot{color:var(--warn);font-weight:600}
-.pick-league,.league-card{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:12px;margin:10px 0}.pick-league.on{background:var(--raise);border-color:var(--ink)}
-.pick-league .logo-badge,.league-card .logo-badge{width:46px;height:46px;font-size:18px;border-radius:11px}
+.league-card,.needs>a{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none}
+.league-card>span:last-child,.needs>a>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.league-card b,.needs b{display:block;font-size:18px;line-height:1.25}.league-card small,.needs small{display:block;color:var(--dim);font-size:14px}
+.league-card{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:12px;margin:10px 0}
+.league-card .logo-badge{width:46px;height:46px;font-size:18px;border-radius:11px}
 .needs>a{padding:10px 0;border-top:1px solid var(--line)}.needs h1{margin:0 0 8px}
 .league-cards{display:grid;gap:12px}.league-card{margin:0;align-items:flex-start}
 @media(min-width:1180px){.league-cards{grid-template-columns:1fr 1fr}}
-.league-card:hover,.pick-league:hover{background:var(--raise)}
+.league-card:hover{background:var(--raise)}
 h2.part{margin:28px 0 10px}
 .plain-links{display:flex;flex-wrap:wrap;gap:6px 20px;margin:12px 0}
 /* Matchup */

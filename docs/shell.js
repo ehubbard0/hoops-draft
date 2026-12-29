@@ -8,7 +8,8 @@ const ICONS = {
   swap: '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
   help: '<path d="M8 9a4 4 0 118 0c0 3-4 3-4 6M12 19v.5"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-7 8-7s8 2 8 7"/>',
-  down: '<path d="M5 9l7 7 7-7"/>',
+  down: '<path d="M6 9.5l6 6 6-6"/>',
+  check: '<path d="M5 12.5l5 5 9-11"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
@@ -52,19 +53,18 @@ function paintShell(hash) {
     + `<a href="#table/${id}" class="${at.tab === "table" ? "on" : trading ? "under" : ""}"${at.tab === "table" ? ' aria-current="page"' : ""}>${icon("cup")}<span>League</span>${dot}</a>`
     + (team && league.mode === "season" ? `<a href="#trades/${id}" class="wide-only${trading ? " on" : ""}"${trading ? ' aria-current="page"' : ""}>${icon("swap")}<span>Trades</span>${dot}</a>` : "") : "";
 
-  const n = mine.length;
+  // The league's name opens the list of leagues. Away from a league, computers still offer the list.
+  const pickOne = (text) => `<button type="button" class="switch" data-switch aria-haspopup="dialog"><b>${esc(text)}</b>${icon("down")}</button>`;
   const top = at.league
-    ? `<button type="button" class="switch" data-switch>${league ? leagueLogo(league) : ""}<span><b>${esc(league?.name || "League")}</b><small>${user ? (n > 1 ? `${n} leagues. Tap to switch` : "Tap to switch or start a league") : "Tap for more"}</small></span>${icon("down")}</button>`
+    ? `${pickOne(league?.name || "League")}<a href="#home" class="home" aria-label="Home">${icon("home")}</a>`
     : `<a href="#home" class="logo">Heave</a>${user ? "" : `<nav class="toplinks" aria-label="Main">${pages}</nav><a href="#signin" class="mine">Sign in</a>`}`;
-  const rail = `<a href="#home" class="${at.page === "home" ? "on" : ""}" aria-label="Home" title="Home">${icon("home")}</a>${mine.map((t) =>
-    `<a href="#league-${t.league_id}" class="${t.league_id === at.league ? "on" : ""}" aria-label="${esc(t.leagues.name)}" title="${esc(t.leagues.name)}">${leagueLogo(t.leagues)}</a>`).join("")}<a href="#season" class="add" aria-label="Start or join a league" title="Start or join a league">${icon("plus")}</a>`;
-  const menu = `<div class="menu-head"><a href="#home" class="logo">Heave</a>${league ? `<b>${esc(league.name)}</b><small>${rules(league)[0]}</small>` : ""}</div>${tabs || pages}${tabs ? `<div class="menu-foot">${link("help", false, "help", "How to play")}${user ? link("account", false, "person", "Account") : link("signin", false, "person", "Sign in")}</div>` : ""}`;
+  const menu = `<div class="menu-head"><a href="#home" class="logo">Heave</a>${league ? pickOne(league.name) : mine.length ? pickOne("Your leagues") : ""}</div>${tabs || pages}${tabs ? `<div class="menu-foot">${link("home", false, "home", "Home")}${link("help", false, "help", "How to play")}${user ? link("account", false, "person", "Account") : link("signin", false, "person", "Sign in")}</div>` : ""}`;
 
   // Only touch the page when something changed, so a refresh never steals a tap.
-  const key = top + rail + menu;
+  const key = top + menu;
   if (key === shell.key) return;
   shell.key = key;
-  $("top").innerHTML = top; $("rail").innerHTML = rail; $("menu").innerHTML = menu;
+  $("top").innerHTML = top; $("menu").innerHTML = menu;
 }
 
 // Bring the menus up to date in the background, at most once a minute.
@@ -111,19 +111,25 @@ function openSheet(label, html) {
   return box;
 }
 
-async function switchSheet() {
-  const here = shell.last.league;
-  const row = (t, line, hot) => `<a class="pick-league${t.league_id === here ? " on" : ""}" href="#league-${t.league_id}">${leagueLogo(t.leagues)}<span><b>${esc(t.leagues.name)}</b><small class="${hot ? "hot" : ""}">${line}</small></span></a>`;
-  const list = shell.mine || [];
-  const box = openSheet("Your leagues", `<h2>${user ? "Your leagues" : "Heave"}</h2><div id="leagues">${list.map((t) => row(t, "&nbsp;")).join("")}</div>
-    <div class="ctas">${user ? `<a class="cta" href="#season">Start or join</a><a class="cta alt" href="#home">Home</a>` : `<a class="cta" href="#signup">Start playing</a><a class="cta alt" href="#home">Home</a>`}</div>
-    <p class="plain-links"><a href="#help">How to play</a>${user ? `<a href="#account">Account</a>` : `<a href="#signin">Sign in</a>`}</p>`);
+// The list of leagues drops down from the name you tapped.
+async function switchList(button) {
+  const here = shell.last.league, list = shell.mine || [];
+  const row = (href, name, line = "", on = false, hot = false) => `<a class="row${on ? " on" : ""}" href="#${href}"${on ? ' aria-current="true"' : ""}><span><b>${name}</b>${line ? `<small${hot ? ' class="hot"' : ""}>${line}</small>` : ""}</span>${on ? icon("check") : ""}</a>`;
+  const short = (line) => { const m = line.match(/(losing|winning|tied) [\d.]+ to [\d.]+/); return m ? m[0][0].toUpperCase() + m[0].slice(1) : line; }; // just the score
+  const leagues = (all) => all.map((x) => row(`league-${x.team.league_id}`, esc(x.team.leagues.name), x.line, x.team.league_id === here, x.hot)).join("");
+  const box = openSheet("Your leagues", `<div id="leagues">${leagues(list.map((team) => ({ team, line: "&nbsp;" })))}</div>
+    <div class="more">${user ? row("start", "Start or join a league") : row("signup", "Start playing") + row("signin", "Sign in")}<div class="narrow-only">${row("help", "How to play")}${user ? row("account", "Account") : ""}</div></div>`);
+  box.classList.add("drop");
+  const at = button.getBoundingClientRect();
+  box.style.left = `${Math.max(8, at.left - 8)}px`;
+  box.style.top = `${at.bottom + 6}px`;
+  box.style.maxHeight = `${innerHeight - at.bottom - 22}px`;
   // Tapping the league you're already in changes nothing, so close it here.
   box.addEventListener("click", (e) => { if (e.target.closest("a")) box.close(); });
   if (!list.length) return;
   try {
     const { teams } = await myLeagues();
-    if (box.isConnected) box.querySelector("#leagues").innerHTML = teams.map((x) => row(x.team, x.needs[0]?.text || x.line, x.needs.length)).join("");
+    if (box.isConnected) box.querySelector("#leagues").innerHTML = leagues(teams.map((x) => ({ team: x.team, line: x.needs[0]?.text || short(x.line), hot: x.needs.length })));
   } catch { /* the names alone still work */ }
 }
-addEventListener("click", (e) => { if (e.target.closest?.("[data-switch]")) switchSheet(); });
+addEventListener("click", (e) => { const b = e.target.closest?.("[data-switch]"); if (b) switchList(b); });
