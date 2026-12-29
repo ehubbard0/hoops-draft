@@ -98,6 +98,10 @@ The page glows in team colors. `docs/lights.js` picks them: a matchup gets two s
 
 `docs/practice.js` has the one minute practice round (`#practice`) and the short way into a first league (`#start`). Practice needs no account and saves nothing to the database. It offers players from the top projections and replays their last two real games as a week. Notes like "finished practice" and "seen this tip" are kept on the device. `#start` uses the same database functions as the league pages: create a league, add robots, start the draft and make picks.
 
+## Public leagues
+
+Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sql`. A public league has no commissioner (`owner` is null) and `is_public` is true. `join_public` puts people in tonight's league, 8 to a league. Two timers run it: `public-leagues` starts the 9 PM Eastern drafts every minute they're due and picks for anyone whose clock ran out, and `quiet-teams` hands a team to a robot after two weeks away. Other leagues only show up in lists when their commissioner turns that on (`listed`). The pages are in `docs/public.js`.
+
 ## Before publishing
 
 Run `python scripts/stamp.py`. It adds a fingerprint to each file's address in `docs/index.html`, so nobody is left looking at an old copy. Browsers keep files from heavehoops.app for 4 hours.

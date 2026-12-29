@@ -41,6 +41,7 @@ async function myLeagues() {
     else if (l.status === "open") {
       line = `${all.length} of ${l.max_teams} teams in`;
       if (l.owner === user.id) all.length < l.max_teams ? need(`Invite ${count(l.max_teams - all.length, "more team")}`, `league-${l.id}`, "Invite") : l.mode === "season" && need("Everyone's in. Start the draft", `league-${l.id}`, "Start");
+      if (l.is_public) line = `Drafts ${draftTime(l.drafts_at)}, ${line}`;
     } else if (l.mode === "takeover") {
       const s = takeover(all, scores, results.filter((r) => r.league_id === l.id)), side = s.side(own);
       const foe = s.champion ? null : s.pairs(s.k).find((m) => m.includes(side))?.find((x) => x !== side);
@@ -79,15 +80,17 @@ function welcome(joins) {
 }
 
 async function homeView(me) {
-  const [mine, open] = await Promise.all([
+  const [mine, open, next] = await Promise.all([
     user ? myLeagues() : null,
-    q(sb.from("leagues").select("*, teams(user_id)").eq("status", "open").order("created_at", { ascending: false }).limit(30)),
+    q(sb.from("leagues").select("*, teams(user_id)").eq("status", "open").eq("listed", true).order("created_at", { ascending: false }).limit(30)),
+    publicNext(),
   ]);
   if (me !== run) return;
   if (mine) paintShell(location.hash.slice(1) || "home");
   const joinable = open.filter((l) => l.teams.length < l.max_teams && !l.teams.some((t) => t.user_id === user?.id)).slice(0, 5);
   const modes = `<div class="modes">${Object.entries(MODES).map(([k, v]) => `<section><h3>${v[0]}</h3><p class="dim">${v[1]}</p><a class="btn" href="#${k}">Start or join</a></section>`).join("")}</div>`;
-  const joins = joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : "";
+  const strangers = next.mine ? "" : publicCard(next);
+  const joins = strangers + (joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : "");
   if (!mine) {
     $("app").innerHTML = `<div class="front"><div><h1>Take the<br>long shot. <em>Win the week.</em></h1><p>College hoops fantasy with your friends. Free to play.</p><div class="front-ctas"><a class="cta" href="#signup">Start playing</a><a class="cta alt" href="#practice">Try it first</a></div><p>New to fantasy? Try it in one minute, no account needed.</p></div>
     ${sampleGame()}</div>${modes}${joins}`;
@@ -97,7 +100,7 @@ async function homeView(me) {
   $("app").innerHTML = `${mine.needs.length ? `<section class="needs"><h1 class="small">Needs you</h1>${mine.needs.map((x) => `<a href="#${x.href}">${leagueLogo(x.league)}<span><b>${x.text}</b><small>${esc(x.league.name)}</small></span><i class="btn">${x.button}</i></a>`).join("")}</section>` : ""}
   <h2 class="part">Your leagues</h2>
   <div class="league-cards">${mine.teams.map(({ team: t, own, line }) => `<a class="league-card" href="#league-${t.league_id}">${leagueLogo(t.leagues)}<span><b>${esc(t.leagues.name)}</b><small>${line}</small><small>${rules(t.leagues)[0]} as ${esc(own.name)}</small></span></a>`).join("")}</div>
-  <a class="cta" href="#season">Start or join a league</a>${joins}`;
+  <a class="cta" href="#start">Start or join a league</a>${joins}`;
 }
 
 async function teamView(id, me) {

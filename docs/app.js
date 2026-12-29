@@ -75,12 +75,15 @@ async function playerView(id, me) {
 }
 
 async function lobby(mode, me) {
-  const leagues = await q(sb.from("leagues").select("*, teams(user_id)").eq("mode", mode).order("created_at", { ascending: false }).limit(50));
+  const [found, next] = await Promise.all([q(sb.from("leagues").select("*, teams(user_id)").eq("mode", mode).order("created_at", { ascending: false }).limit(200)), mode === "season" ? publicNext() : {}]);
   if (me !== run) return;
   const mine = (l) => l.teams.some((t) => t.user_id === user?.id), open = (l) => l.status === "open" && l.teams.length < l.max_teams;
+  // Friends' leagues stay out of sight unless the commissioner opened them up.
+  const leagues = found.filter((l) => mine(l) || (l.listed && open(l)));
   leagues.sort((a, b) => open(b) - open(a) || mine(b) - mine(a));
   $("app").innerHTML = `<h1 class="small">Find a league</h1><div class="segment">${Object.entries(MODES).map(([k, v]) => `<a href="#${k}" class="${k === mode ? "on" : ""}">${v[0]}</a>`).join("")}</div>
   <p class="dim">${MODES[mode][1]}</p>
+  ${publicCard(next)}
   <section><h2>Start a league</h2>${user ? `<form id="new">
     <input name="name" placeholder="League name" minlength="3" maxlength="40" required>
     <input name="team" placeholder="Your team name" minlength="2" maxlength="30" required>
@@ -90,7 +93,7 @@ async function lobby(mode, me) {
     <button>Create</button></form>${mode === "takeover" ? `<p class="dim">Invite friends now. The draft opens after the bracket comes out on March 14, and has to start by March 17.</p>` : ""}` : `<a href="#signin">Sign in</a> to create or join a league.`}</section>
   <section><h2>Leagues</h2>${leagues.length ? table(["League", "Teams", "Status", ""], leagues.map((l) => [
     esc(l.name), `${l.teams.length}/${l.max_teams}`, { open: "Open", drafting: "Drafting", active: "Playing" }[l.status] || esc(l.status),
-    `<a href="#league-${l.id}">${mine(l) ? "Yours" : open(l) ? "Join" : "View"}</a>`])) : `<p class="dim">No leagues yet. Start the first one.</p>`}</section>`;
+    `<a href="#league-${l.id}">${mine(l) ? "Yours" : open(l) ? "Join" : "View"}</a>`])) : `<p class="dim">No open leagues right now. If a friend invited you, open their link.</p>`}</section>`;
   onSubmit("new", async (v) => {
     const id = await q(sb.rpc("create_league", { p_name: v.name, p_mode: mode, p_max: Number(v.max || 8), p_team: v.team }));
     if (v.pace) await setPace(id, v.pace);
@@ -216,6 +219,7 @@ async function leagueView(id, me, w = null, teamId = "") {
   }
   leaveDraft();
   if (league.status === "active") return league.mode === "takeover" ? clashView(league, teams, w, teamId, me) : matchView(league, teams, w, teamId, me);
+  if (league.is_public) { publicRoom(league, teams, myTeam); render.later(); return; }
   $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>
   <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p><button id="invite">Copy invite link</button>
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
@@ -223,6 +227,7 @@ async function leagueView(id, me, w = null, teamId = "") {
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
     ${boss && teams.some((t) => t.is_bot) ? `<form id="unbot"><button class="plain">Remove robots</button></form>` : ""}
     ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set pace</button></form>` : league.pick_seconds ? `<p class="dim">Pick clock: ${clockText(league.pick_seconds)} per pick</p>` : ""}
+    ${boss && n < league.max_teams ? `<label class="check"><input type="checkbox" id="listed"${league.listed ? " checked" : ""}>Let anyone on Heave find and join this league</label>` : ""}
     ${boss ? `<form id="start"><button>Start the draft</button></form>` : ""}</section>
   <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}</h3>`).join("")}</section>`;
   $("invite").onclick = async () => {
@@ -230,6 +235,9 @@ async function leagueView(id, me, w = null, teamId = "") {
     catch { prompt("Copy this invite link", location.href); }
   };
   const act = (fn, args) => async () => { await q(sb.rpc(fn, args)); search = ""; render(); };
+  if ($("listed")) $("listed").onchange = async (e) => {
+    try { await q(sb.rpc("set_listed", { p_league: id, p_on: e.target.checked })); } catch (err) { e.target.checked = !e.target.checked; say(err.message); }
+  };
   onSubmit("join", (v) => act("join_league", { p_league: id, p_team: v.team })());
   onSubmit("bot", (v) => act("add_bots", { p_league: id, p_count: v.count ? Number(v.count) : null })());
   onSubmit("unbot", act("remove_bots", { p_league: id }));
@@ -294,7 +302,7 @@ if (sb) sb.auth.onAuthStateChange((event, session) => {
   const next = session?.user || null, changed = next?.id !== user?.id;
   user = next;
   if (changed) Object.assign(shell, { mine: null, offers: [], at: 0 });
-  if (user) setTimeout(afterGoogle, 0);
+  if (user) setTimeout(() => { afterGoogle(); stillHere(); }, 0);
   if (changed) setTimeout(render, 0);
 });
 render();

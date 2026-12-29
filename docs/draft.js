@@ -48,6 +48,9 @@ async function draftRoom(league, teams, picks, me) {
   let colors = await teamColors([...pool, ...draft.list.map((id) => draft.info.get(id)).filter(Boolean), ...picks.map((p) => p.players)]);
   if (me !== run) return;
 
+  // Missed a pick in a public league? Coming back to the room takes over again.
+  const cover = !!myTeam?.auto;
+  if (cover && draft.back !== league.id) { draft.back = league.id; q(sb.rpc("im_back", { p_league: league.id })).then(render, () => {}); }
   let wait = 0;
   while (myTeam && now + wait < total && teams[slotFor(now + wait, n)] !== myTeam) wait++;
   const subText = !myTeam ? "You're watching" : myTurn ? "Pick a player below" : now + wait >= total ? "Your team is full" : wait === 1 ? "You're next" : `You're up in ${wait} picks`;
@@ -101,6 +104,7 @@ async function draftRoom(league, teams, picks, me) {
     ${end === null ? "" : `<time id="clock" role="timer">${clockText((end - Date.now()) / 1000)}</time>`}</div>
   <ol class="strip" id="strip">${strip}</ol>
   ${myTurn ? firstTip("draft", "The best players left are at the top. Tap a name to see more about them, or let Autopick choose for you.") : ""}
+  ${cover ? `<p class="tip first"><span>You missed a pick, so Heave is picking for you.</span><button type="button" id="back-in">I'm here</button></p>` : ""}
   <div class="dr-tools"><div class="dr-tabs">${tabs.map(([k, v]) => `<button type="button" data-tab="${k}" class="${draft.tab === k ? "on" : ""}">${v}${k === "list" ? ` <small>${draft.list.length}</small>` : k === "team" ? ` <small>${mine.length}/${league.roster_size}</small>` : ""}</button>`).join("")}</div>
     ${myTurn || boss ? `<button type="button" class="plain" id="auto">${myTurn ? "Autopick for me" : "Autopick for them"}</button>` : ""}
     ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set clock</button></form>` : ""}</div>
@@ -181,6 +185,7 @@ async function draftRoom(league, teams, picks, me) {
       clearTimeout(draft.calm);
       draft.calm = setTimeout(() => { draft.sure = 0; if (me === run) repaint(); }, 4000);
     } else if (d.info) playerSheet(Number(d.info), { myTeam, myTurn, taken: taken.get(Number(d.info)), teamName, toggle, take, colors }).catch(fail);
+    else if (b.id === "back-in") q(sb.rpc("im_back", { p_league: league.id })).then(render, fail);
     else if (b.id === "more") { draft.limit += 50; reload().catch(fail); }
     else if (b.id === "auto") {
       if (b.dataset.sure) return take();

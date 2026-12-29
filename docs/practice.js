@@ -20,7 +20,7 @@ const remember = (k, v = "1") => { try { localStorage.setItem("heave-" + k, v); 
 // A one-time tip for someone new. People who say they know fantasy never see them.
 const firstTip = (k, text) => (!user || recall("expert") || recall("tip-" + k) ? "" : `<p class="tip first" data-tip="${k}"><span>${text}</span><button type="button" class="plain">Got it</button></p>`);
 addEventListener("click", (e) => {
-  const tip = e.target.closest?.(".tip.first button")?.parentElement;
+  const tip = e.target.closest?.(".tip[data-tip] button")?.parentElement;
   if (tip) { remember("tip-" + tip.dataset.tip); tip.remove(); }
   if (e.target.closest?.("[data-expert]")) remember("expert");
 });
@@ -158,13 +158,14 @@ const stillGame = (html) => html.replaceAll(/<a class="half" href="[^"]*"/g, '<s
 
 // The shortest way into a league: name a team, then play robots or friends.
 async function startView(me) {
-  const open = (await q(sb.from("leagues").select("*, teams(user_id)").eq("status", "open").eq("mode", "season").order("created_at", { ascending: false }).limit(30)))
-    .filter((l) => l.teams.length < l.max_teams && !l.teams.some((t) => t.user_id === user.id)).slice(0, 5);
+  const [listed, next] = await Promise.all([q(sb.from("leagues").select("*, teams(user_id)").eq("status", "open").eq("mode", "season").eq("listed", true).order("created_at", { ascending: false }).limit(30)), publicNext()]);
+  const open = listed.filter((l) => l.teams.length < l.max_teams && !l.teams.some((t) => t.user_id === user.id)).slice(0, 5);
   if (me !== run) return;
   let name = TEAM_NAMES[Math.floor(Math.random() * TEAM_NAMES.length)];
   $("app").innerHTML = `<h1>Get your <em>team</em></h1>
   <form id="first"><section><h2>Name your team</h2><div class="name-row"><input name="team" value="${name}" minlength="2" maxlength="30" aria-label="Team name" autocomplete="off" required><button type="button" class="plain" id="other">New idea</button></div></section>
   <section><h2>Play robots</h2><p>Good for a first season. You and five robots, ready right now.</p><div class="ctas"><button name="how" value="quick">Pick my players for me</button><button name="how" value="draft" class="plain">Draft my own</button></div></section>
+  ${publicCard(next, `<button name="how" value="public" class="plain">Join a public league</button>`)}
   <section><h2>Play friends</h2><p>We'll make a league and give you a link to send them.</p><div class="ctas"><select name="max" aria-label="How many teams">${[4, 6, 8, 10, 12].map((n) => `<option value="${n}"${n === 8 ? " selected" : ""}>${n} teams</option>`).join("")}</select><button name="how" value="friends" class="plain">Make a league</button></div><p class="dim">Did a friend send you a link? Open it to join their league.</p></section></form>
   ${open.length ? `<section><h2>Open to join</h2>${table(["League", "Teams", ""], open.map((l) => [esc(l.name), `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : ""}
   <p class="plain-links"><a href="#season">All league options</a><a href="#takeover">Takeover, the March game</a>${recall("practiced") ? "" : `<a href="#practice">Practice first</a>`}</p>`;
@@ -178,13 +179,13 @@ async function startView(me) {
     busy(true); if (b) b.textContent = how === "quick" ? "Drafting your team…" : "One second…";
     let id;
     try {
-      id = await q(sb.rpc("create_league", { p_name: `${team} ${how === "friends" ? "and friends" : "vs robots"}`, p_mode: "season", p_max: how === "friends" ? max : 6, p_team: team }));
+      id = how === "public" ? await q(sb.rpc("join_public", { p_team: team })) : await q(sb.rpc("create_league", { p_name: `${team} ${how === "friends" ? "and friends" : "vs robots"}`, p_mode: "season", p_max: how === "friends" ? max : 6, p_team: team }));
       if (color) {
         const t = await q(sb.from("teams").select("id").eq("league_id", id).eq("user_id", user.id).single());
         await q(sb.rpc("update_team", { p_team: t.id, p_name: team, p_color: color, p_accent: "#ffffff", p_emblem: null }));
       }
       if (how === "friends") await setPace(id, 90);
-      else {
+      else if (how !== "public") {
         await q(sb.rpc("add_bots", { p_league: id })); await q(sb.rpc("start_draft", { p_league: id }));
         // Robots pick as soon as you do, so this goes around once per pick.
         for (let i = 0; how === "quick" && i < 20; i++) {
