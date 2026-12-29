@@ -104,7 +104,7 @@ async function draftRoom(league, teams, picks, me) {
     ${end === null ? "" : `<time id="clock" role="timer">${clockText((end - Date.now()) / 1000)}</time>`}</div>
   <ol class="strip" id="strip">${strip}</ol>
   ${myTurn ? firstTip("draft", "The best players left are at the top. Tap a name to see more about them, or let Autopick choose for you.") : ""}
-  ${cover ? `<p class="tip first"><span>You missed a pick, so Heave is picking for you.</span><button type="button" id="back-in">I'm here</button></p>` : ""}
+  ${cover ? `<p class="tip first"><span>You missed two picks, so Heave is picking for you.</span><button type="button" id="back-in">I'm here</button></p>` : ""}
   <div class="dr-tools"><div class="dr-tabs">${tabs.map(([k, v]) => `<button type="button" data-tab="${k}" class="${draft.tab === k ? "on" : ""}">${v}${k === "list" ? ` <small>${draft.list.length}</small>` : k === "team" ? ` <small>${mine.length}/${league.roster_size}</small>` : ""}</button>`).join("")}</div>
     ${myTurn || boss ? `<button type="button" class="plain" id="auto">${myTurn ? "Autopick for me" : "Autopick for them"}</button>` : ""}
     ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set clock</button></form>` : ""}</div>

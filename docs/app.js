@@ -221,7 +221,7 @@ async function leagueView(id, me, w = null, teamId = "") {
   if (league.status === "active") return league.mode === "takeover" ? clashView(league, teams, w, teamId, me) : matchView(league, teams, w, teamId, me);
   if (league.is_public) { publicRoom(league, teams, myTeam); render.later(); return; }
   $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>
-  <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p><button id="invite">Copy invite link</button>
+  <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p><button id="invite">Copy invite link</button>${myTeam && !boss ? `<div id="nudge"></div>` : ""}
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
     ${!user ? `<a href="#signup">Create an account</a> or <a href="#signin">sign in</a> to join. New to fantasy? <a href="#practice">Try it in one minute</a>.` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
@@ -230,6 +230,7 @@ async function leagueView(id, me, w = null, teamId = "") {
     ${boss && n < league.max_teams ? `<label class="check"><input type="checkbox" id="listed"${league.listed ? " checked" : ""}>Let anyone on Heave find and join this league</label>` : ""}
     ${boss ? `<form id="start"><button>Start the draft</button></form>` : ""}</section>
   <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}${reportTeam(t)}</h3>`).join("")}${reportLeague(league)}</section>`;
+  if ($("nudge")) remindMe($("nudge"), "We'll tell you when the draft starts.");
   $("invite").onclick = async () => {
     try { await navigator.clipboard.writeText(location.href); $("invite").textContent = "Link copied"; }
     catch { prompt("Copy this invite link", location.href); }

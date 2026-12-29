@@ -366,3 +366,5 @@ textarea{width:100%;font:inherit;color:var(--ink);background:#0a0c13cc;border:1p
 .case blockquote{margin:8px 0;padding-left:12px;border-left:3px solid var(--line)}.agree{font-size:14px}.safe-links{margin-top:32px}
 .report.report{color:var(--dim)}.stop.stop{background:none;border-color:var(--alt);color:var(--ink)}
 #msg{scroll-margin-top:84px}#report legend{margin:12px 0 4px}.sent button{margin-top:12px}.case .ctas .stop{grid-column:1/-1}
+/* Reminders */
+.picks{display:grid;gap:4px;margin:12px 0}.picks .check{margin:0;padding:8px 0;align-items:flex-start}.picks small{display:block;color:var(--dim);font-weight:400}.steps{padding-left:22px;display:grid;gap:6px}#nudge:not(:empty){margin:12px 0}#nudge p{margin:0}#nudge .note{margin-top:8px}

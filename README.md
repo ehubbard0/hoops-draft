@@ -105,6 +105,10 @@ The page glows in team colors. `docs/lights.js` picks them: a matchup gets two s
 
 Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sql`. A public league has no commissioner (`owner` is null) and `is_public` is true. `join_public` puts people in tonight's league, 8 to a league. Two timers run it: `public-leagues` starts the 9 PM Eastern drafts every minute they're due and picks for anyone whose clock ran out, and `quiet-teams` hands a team to a robot after two weeks away. Other leagues only show up in lists when their commissioner turns that on (`listed`). The pages are in `docs/public.js`.
 
+## Reminders
+
+`supabase/reminders.sql` (run after `safety.sql`) decides who to remind each minute, and `supabase/functions/remind` sends it. Deploy the function with JWT checks off; it only answers the database's own password. It makes its signing keys the first time it runs, and they stay in the database. Browsers show reminders through `docs/sw.js`. iPhones need Heave on the Home Screen first.
+
 ## Safety
 
 `supabase/safety.sql` (run after `public.sql`) refuses rude names, takes reports and lets admins settle them. The words themselves live only in the database table `blocked_words`, because this repository is public. Without them, only links and names like "Heave Support" are refused.
