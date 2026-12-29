@@ -1,15 +1,16 @@
 // Account page. Uses the helpers in app.js and auth.js.
 async function accountView(me) {
-  const [{ user: u }, profile, teams, google, admin] = await Promise.all([
+  const [{ user: u }, profile, teams, ways, admin] = await Promise.all([
     q(sb.auth.getUser()),
     q(sb.from("profiles").select("username").eq("id", user.id).single()),
     q(sb.from("teams").select("id, leagues(name, status)").eq("user_id", user.id)),
-    googleReady(),
+    signInWays(),
     checkAdmin(),
   ]);
   if (me !== run) return;
   const has = (provider) => (u.identities || []).some((x) => x.provider === provider);
-  const secret = has("email"), linked = has("google");
+  const secret = has("email"), linked = Object.keys(WAYS).filter(has);
+  const outside = linked.map((k) => WAYS[k][0]).join(" or ");
   const started = teams.filter((t) => t.leagues.status !== "open").length;
   const field = (label, name, type, auto, extra = "") => `<label>${label}<input name="${name}" type="${type}" autocomplete="${auto}" ${extra} required></label>`;
   const note = `<p class="note" role="status" hidden></p>`;
@@ -18,10 +19,10 @@ async function accountView(me) {
   ${admin ? `<section><h2>Reports</h2><p>Review the names and teams people have reported.</p><a class="btn" href="#reports">Open reports</a></section>` : ""}
   <section><h2>Username</h2><form id="username" class="stack">${field("Username", "username", "text", "nickname", `maxlength="24" value="${esc(profile.username)}"`)}${note}<button>Save username</button></form></section>
   <section><h2>Email</h2>${secret ? `<form id="email" class="stack">${field("New email", "email", "email", "email")}<p class="dim">We'll send a link to confirm the change. Your email stays the same until then.</p>${note}<button>Change email</button></form>`
-    : `<p>You sign in with Google as <b>${esc(u.email)}</b>. To change your email, add a password first.</p>`}</section>
-  <section><h2>Password</h2><form id="pass" class="stack">${secret ? field("Current password", "current", "password", "current-password") : `<p class="dim">Add a password so you can also sign in without Google.</p>`}
+    : `<p>You sign in with ${outside} as <b>${esc(u.email)}</b>. To change your email, add a password first.</p>`}</section>
+  <section><h2>Password</h2><form id="pass" class="stack">${secret ? field("Current password", "current", "password", "current-password") : `<p class="dim">Add a password so you can also sign in without ${outside}.</p>`}
     ${field("New password (8+ characters)", "password", "password", "new-password", 'minlength="8"')}${note}<button>${secret ? "Change password" : "Add password"}</button></form></section>
-  ${google || linked ? `<section><h2>Google</h2><p>${linked ? "Connected. You can use Continue with Google to sign in." : `Not connected. Sign out, then choose Continue with Google and pick <b>${esc(u.email)}</b> to connect it.`}</p></section>` : ""}
+  ${Object.entries(WAYS).filter(([k]) => ways.includes(k) || has(k)).map(([k, [name]]) => `<section><h2>${name}</h2><p>${has(k) ? `Connected. You can use Continue with ${name} to sign in.` : `Not connected. Sign out, then choose Continue with ${name} and ${k === "apple" ? `share <b>${esc(u.email)}</b>. If you hide your email, Apple makes a separate account` : `pick <b>${esc(u.email)}</b> to connect it`}.`}</p></section>`).join("")}
   <section><h2>Other devices</h2><p class="dim">Used a shared computer? This signs you out everywhere, including here.</p><button class="plain" id="everywhere">Sign out everywhere</button></section>
   <section class="danger"><h2>Delete account</h2><p>This permanently deletes your account and can't be undone.</p>
     <ul>${started ? `<li>A robot takes over your team in ${started === 1 ? "1 league" : `${started} leagues`} that already started.</li>` : ""}<li>You're removed from leagues that haven't drafted yet.</li><li>Leagues you run pass to another player, or are deleted if nobody else is in them.</li></ul>

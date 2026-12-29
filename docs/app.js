@@ -305,7 +305,7 @@ if (sb) sb.auth.onAuthStateChange((event, session) => {
   const next = session?.user || null, changed = next?.id !== user?.id;
   user = next;
   if (changed) Object.assign(shell, { mine: null, offers: [], at: 0 });
-  if (user) setTimeout(() => { afterGoogle(); stillHere(); }, 0);
+  if (user) setTimeout(() => { afterSignIn(); stillHere(); }, 0);
   if (changed) setTimeout(render, 0);
 });
 render();

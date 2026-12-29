@@ -56,6 +56,9 @@ Run `supabase/trades.sql` after `supabase/custom.sql`.
 ## Sign in with Google
 Turn on Google under Authentication > Providers in Supabase, with a client ID and secret from the Google Auth Platform. The site shows the button once it is on.
 
+## Sign in with Apple
+Needs a paid Apple Developer account. In Apple's console, make an App ID with Sign in with Apple, a Services ID that returns to `https://<project>.supabase.co/auth/v1/callback`, and a signing key. Turn on Apple under Authentication > Providers in Supabase, with the Services ID first in the Client IDs list. The site shows the button once it is on. **The secret made from the key expires every 6 months**, and Apple sign in stops working until you make a new one.
+
 ## Account page
 Run `supabase/account.sql` after `supabase/trades.sql`.
 

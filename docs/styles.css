@@ -115,7 +115,7 @@ legend{font:700 1.2rem var(--head);padding:0 0 4px}
 #autherr{margin:0;padding:10px 12px;border-left:4px solid var(--alt);background:var(--raise)}
 .sent{border-left:4px solid var(--accent);background:var(--raise);padding:14px 16px}.sent h3{margin:0}.sent p{margin:8px 0 0;overflow-wrap:anywhere}
 @media(min-width:720px){.auth{grid-template-columns:1fr 1fr;min-height:520px;margin-top:32px}.pitch{padding:40px;align-self:center}.gate{padding:32px;align-self:center}}
-.google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;background:#fff;border-color:#747775;color:#1f1f1f;font:500 16px Roboto,Arial,sans-serif;text-transform:none}
+.way{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;background:#fff;border-color:#747775;color:#1f1f1f;font:500 16px Roboto,Arial,sans-serif;text-transform:none}.way[hidden]{display:none}.way+.way{margin-top:10px}.apple{color:#000;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif}
 .or{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--dim);font-size:14px}.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
 a.mine{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:#0a0c1366;color:var(--ink);font:700 16px var(--head);text-decoration:none}
 .who{display:flex;flex-wrap:wrap;align-items:center;gap:14px}.who>div{flex:1;min-width:0}.who h2,.who p{margin:0;overflow-wrap:anywhere}
