@@ -97,3 +97,7 @@ The page glows in team colors. `docs/lights.js` picks them: a matchup gets two s
 ## A first visit
 
 `docs/practice.js` has the one minute practice round (`#practice`) and the short way into a first league (`#start`). Practice needs no account and saves nothing to the database. It offers players from the top projections and replays their last two real games as a week. Notes like "finished practice" and "seen this tip" are kept on the device. `#start` uses the same database functions as the league pages: create a league, add robots, start the draft and make picks.
+
+## Before publishing
+
+Run `python scripts/stamp.py`. It adds a fingerprint to each file's address in `docs/index.html`, so nobody is left looking at an old copy. Browsers keep files from heavehoops.app for 4 hours.
