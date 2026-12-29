@@ -34,21 +34,22 @@ async function checkAdmin() {
 }
 async function reportAlert() {
   if (!user || recall("admin") !== user.id) return "";
-  const n = (await q(sb.rpc("open_reports")).catch(() => [])).length;
+  const n = (await Promise.all(["open_reports", "open_chat_reports"].map((x) => q(sb.rpc(x)).catch(() => [])))).flat().length;
   return n ? `<a class="alert" href="#reports">${count(n, "report")} to review &rarr;</a>` : "";
 }
 
 async function reportsView(me) {
-  const list = await q(sb.rpc("open_reports"));
+  const [list, talk] = await Promise.all([q(sb.rpc("open_reports")), chatReports(() => { forgetShell(); render(); })]);
   if (me !== run) return;
   const kind = (r) => (r.team_id ? `Team in <a href="#league-${r.league_id}">${esc(r.league)}</a>` : `<a href="#league-${r.league_id}">League name</a>`);
-  $("app").innerHTML = `<h1 class="small">Reports</h1>${list.length ? "" : `<section><h2>All clear</h2><p>Nothing to review right now.</p></section>`}${list.map((r) => `<section class="case" data-id="${Number(r.id)}">
+  $("app").innerHTML = `<h1 class="small">Reports</h1>${list.length || talk.n ? "" : `<section><h2>All clear</h2><p>Nothing to review right now.</p></section>`}${list.map((r) => `<section class="case" data-id="${Number(r.id)}">
     <h2>${esc(r.said)}</h2><p class="dim">${kind(r)}. ${count(r.people, "person").replace("persons", "people")} reported it, first on ${new Date(r.since).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.</p>
     <p><b>${REASONS[r.reason]}</b></p>${r.notes.map((x) => `<blockquote>${esc(x)}</blockquote>`).join("")}
     ${r.hidden ? `<p>Hidden for now, because three people reported it. It shows as <b>${esc(r.now_named)}</b>.</p>` : r.now_named !== r.said ? `<p>They already changed it to <b>${esc(r.now_named)}</b>.</p>` : ""}
     ${r.removed_before ? `<p>${count(r.removed_before, "earlier report")} about this person ${r.removed_before === 1 ? "was" : "were"} upheld.</p>` : ""}${r.is_suspended ? `<p>Already kept out of public leagues.</p>` : ""}
     <div class="ctas"><button type="button" data-do="keep" class="plain">${r.reason === "name" ? "Name is fine" : "No problem here"}</button><button type="button" data-do="remove">${r.reason === "name" ? "Remove the name" : "Agree with report"}</button>${r.is_suspended ? "" : `<button type="button" data-do="suspend" class="stop">${r.reason === "name" ? "Remove it and block" : "Agree and block"} from public leagues</button>`}</div></section>`).join("")}`;
-  $("app").querySelectorAll("[data-do]").forEach((b) => b.onclick = async () => {
+  $("app").append(talk.box);
+  $("app").querySelectorAll(":scope > .case [data-do]").forEach((b) => b.onclick = async () => {
     const all = b.closest(".ctas").querySelectorAll("button");
     all.forEach((x) => (x.disabled = true));
     try { await q(sb.rpc("settle_report", { p_id: Number(b.closest(".case").dataset.id), p_action: b.dataset.do })); forgetShell(); render(); }
@@ -62,10 +63,11 @@ const pageOf = (title, lead, parts) => { $("app").innerHTML = `<h1 class="small"
 function fairPlayView() {
   pageOf("Fair play", "The short list of rules for playing on Heave.", [
     ["Keep names clean", "<p>No slurs, hate, threats, sexual names, or names that single out a real person to hurt them. This covers your username, team, logo and league.</p>"],
+    ["Keep chat kind", "<p>Trash talk is fine. Hate, threats, harassment and sexual messages aren't. Tap a message to report it or hide that person.</p>"],
     ["Play it straight", "<ul><li>One team per person in each league.</li><li>Don't team up with someone to help one of you win.</li><li>Don't use bots or scripts to play for you.</li></ul>"],
     ["Be who you are", "<p>Don't pretend to be Heave, a school or another person.</p>"],
     ["See something?", "<p>Tap <b>Report</b> next to a team before the draft, or open the team in the League tab after it. They won't be told who reported them.</p>"],
-    ["What happens next", "<p>We can remove a name, and keep someone out of public leagues. A name that three people report is hidden until we look at it.</p>"],
+    ["What happens next", "<p>We can remove a name, delete a message, limit someone to ready-made lines, and keep someone out of public leagues. A name or message that three people report is hidden until we look at it.</p>"],
     ["No prizes, no betting", "<p>Heave is free and just for fun. There's no entry fee and no prize money.</p>"],
     ["Age", "<p>You need to be at least 13 to have an account.</p>"],
     ["Questions", CONTACT() && `<p>${CONTACT()}</p>`],
@@ -75,8 +77,8 @@ function fairPlayView() {
 function privacyView() {
   pageOf("Privacy", "What Heave keeps about you, in plain words. Last updated December 28, 2026.", [
     ["The short version", "<p>We keep what we need to run your leagues. We don't sell your information, show ads, or track you on other sites.</p>"],
-    ["What we keep", "<ul><li><b>Your account:</b> your email, username and password. Your password is scrambled, so we can't read it.</li><li><b>If you use Google:</b> the name, email and picture link Google sends us. We don't show your Google name or picture to anyone.</li><li><b>If you use Apple:</b> the email Apple sends us. You can choose to hide your real one.</li><li><b>What you do in the game:</b> teams, leagues, picks, lineups, trades and reactions.</li><li><b>The last day you visited,</b> so a robot can take over a team nobody is using.</li><li><b>If you turn on reminders:</b> the address your browser gives us to reach that phone or computer. Turning them off deletes it.</li><li><b>Reports</b> you send, and reports about you.</li></ul>"],
-    ["What other people can see", "<p>Treat your username, team name, league names, picks, trades and past lineups as public. Leagues with friends stay off our lists, but anyone with the link can look at them. Your email is never shown.</p>"],
+    ["What we keep", "<ul><li><b>Your account:</b> your email, username and password. Your password is scrambled, so we can't read it.</li><li><b>If you use Google:</b> the name, email and picture link Google sends us. We don't show your Google name or picture to anyone.</li><li><b>If you use Apple:</b> the email Apple sends us. You can choose to hide your real one.</li><li><b>What you do in the game:</b> teams, leagues, picks, lineups, trades and reactions.</li><li><b>The last day you visited,</b> so a robot can take over a team nobody is using.</li><li><b>If you turn on reminders:</b> the address your browser gives us to reach that phone or computer. Turning them off deletes it.</li><li><b>Chat messages</b> you send, until you delete them or your account.</li><li><b>Reports</b> you send, and reports about you.</li></ul>"],
+    ["What other people can see", "<p>Treat your username, team name, league names, picks, trades and past lineups as public. Leagues with friends stay off our lists, but anyone with the link can look at them. Your email is never shown.</p><p>Only the people in a league can see its chat. Someone from Heave reads a message only when a person reports it.</p>"],
     ["Companies that help us", "<ul><li><b>Supabase</b> stores accounts and leagues.</li><li><b>Cloudflare</b> delivers the site.</li><li><b>Google</b> handles Continue with Google, sends our emails and provides our lettering.</li><li><b>Apple</b> handles Continue with Apple, if you use it.</li><li><b>Your browser's maker</b> (Google, Apple, Mozilla or Microsoft) passes along reminders, if you turn them on. They're locked so only your device can read them.</li><li><b>jsDelivr</b> delivers a piece of code the site needs.</li></ul><p>Like any website, they can see your internet address when your browser connects to them.</p>"],
     ["On your device", "<p>Your browser remembers that you're signed in, which tips you've closed and your practice team. We don't use advertising cookies.</p>"],
     ["Your choices", `<p>You can change your username, email and password, or delete your account, on the <a href="#account">Account</a> page. Deleting removes your email, username and sign in right away. Our nightly backups keep a copy for up to 30 days, then that's gone too. A robot takes over your teams in leagues that already started, and their past results stay.</p>`],

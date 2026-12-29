@@ -130,6 +130,7 @@ async function matchView(league, teams, w, teamId, me) {
   $("app").innerHTML = `${front && plan.champion ? `<section class="champ"><h2>${esc(plan.champion.name)} won the title</h2><p>Season complete.</p></section>` : front && plan.over ? `<section class="champ"><h2>Season complete</h2></section>` : ""}
   ${offers ? `<a class="alert" href="#trades/${id}">${offers === 1 ? "You have a trade offer" : `You have ${offers} trade offers`} &rarr;</a>` : ""}
   <div class="week-head"><h1>${weekName(plan, w)}</h1><p>${pair[2] ? `${pair[2]}<br>` : ""}${shortDate(start)} to ${shortDate(stop)}</p><div class="arrows">${nav(w - 1, "&larr;", "Week before")}${nav(w + 1, "&rarr;", "Week after")}</div></div>
+  ${plan.w > 0 && front && !plan.over && new Date(day(current)).getUTCDay() % 6 < 3 && new Date(day(current)).getUTCDay() ? `<a class="alert calm" href="#recap/${id}/${plan.w - 1}">${weekName(plan, plan.w - 1)} recap is in &rarr;</a>` : w < plan.w ? `<p><a href="#recap/${id}/${w}">Read the recap</a></p>` : ""}
   ${myTeam && front ? firstTip("match", "This is your game for the week. The team with more points on Sunday night wins.") : ""}${gameStrip(strip)}
   ${faceOff(cols[0], cols[1] || null, colors, dayTabs)}
   <div id="moments"${night.all ? ` class="all"` : ""}>${night.feed}</div>
@@ -252,6 +253,7 @@ function helpView() {
   ${card("Older leagues", "<p>Leagues that started before lineups keep their rules: 8 players, and your best 5 of the week count.</p>")}
   ${card("Trades", "<p>During the season, offer another team 1, 2 or 3 players for the same number of theirs. If they accept, the trade is final and counts from the next day. If a player in an offer leaves their team first, the offer is called off.</p><p>Robots answer right away, based on projections.</p>")}
   ${card("Takeover", "<p>The March game, for 8 teams. After the bracket comes out on March 14, everyone drafts 8 tournament players. Robots fill empty spots.</p><p>There are three weekends. Each one, you play one other team. Start 5 players, and every fantasy point they score that weekend counts. Players lock at noon Eastern on the day of their first game.</p><p>If you win, you take all of their players who are still in the tournament. If you lose, you join the winner's side and suggest who they should start. If a robot beats you, you run its side.</p><p>Players move the morning after each weekend. The last side standing on April 5 wins.</p>")}
+  ${card("Chat", "<p>Every league has a chat that only its people can see. Leagues that anyone can join use ready-made lines. Tap a message to report it or hide that person.</p><p>Each Monday, a recap says who won and who starred.</p>")}
   ${card("Reminders", `<p>Heave can remind you before a draft, when you have an open spot, and when you get a trade offer. ${user ? `Turn them on in <a href="#account">Account</a>.` : "Turn them on in Account once you've signed in."}</p>`)}
   ${card("Add Heave to your phone", "<p><b>iPhone:</b> open this site in Safari, tap Share, then Add to Home Screen.</p><p><b>Android:</b> open it in Chrome, tap the three dots, then Add to Home screen.</p>")}${SAFE_LINKS}`;
 }

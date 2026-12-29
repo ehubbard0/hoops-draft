@@ -7,19 +7,21 @@ const ICONS = {
   cup: '<path d="M7 4h10v6a5 5 0 01-10 0zM12 15v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4"/>',
   swap: '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
   help: '<path d="M8 9a4 4 0 118 0c0 3-4 3-4 6M12 19v.5"/>',
+  chat: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-7 8-7s8 2 8 7"/>',
   down: '<path d="M6 9.5l6 6 6-6"/>',
   check: '<path d="M5 12.5l5 5 9-11"/>',
+  next: '<path d="M9 5l7 7-7 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
 
 // What the menus know: my teams with their leagues, offers waiting for me, and leagues I'm only visiting.
-const shell = { mine: null, offers: [], at: 0, guests: new Map(), last: {}, key: "" };
+const shell = { mine: null, offers: [], unread: new Map(), at: 0, guests: new Map(), last: {}, key: "" };
 const forgetShell = () => { shell.at = 0; };
 
 // Which league and tab an address belongs to.
-const TAB_OF = { match: "matchup", clash: "matchup", squad: "team", lineup: "team", five: "team", players: "players", moves: "players", table: "table", trades: "trades" };
+const TAB_OF = { match: "matchup", clash: "matchup", squad: "team", lineup: "team", five: "team", players: "players", moves: "players", table: "table", trades: "trades", chat: "chat", recap: "recap" };
 function place(hash) {
   const [head, id] = hash.split("/");
   if (hash.startsWith("league-")) return { league: hash.slice(7), tab: "matchup" };
@@ -47,11 +49,12 @@ function paintShell(hash) {
   const dot = offers ? `<i class="dot">${offers}<span class="sr"> trade offer${offers === 1 ? "" : "s"}</span></i>` : "";
   const pages = link("home", at.page === "home", "home", "Home") + link("season", at.page === "season", "cup", user ? "Find a league" : "Leagues")
     + link("help", at.page === "help", "help", "How to play") + (user ? link("account", at.page === "account", "person", "Account") : link("signin", at.page in AUTH, "person", "Sign in"));
-  const id = at.league, trading = at.tab === "trades";
+  const id = at.league, trading = at.tab === "trades", talk = at.tab === "chat" ? 0 : shell.unread.get(id) || 0;
+  const chatDot = talk ? `<i class="dot">${talk > 9 ? "9+" : talk}<span class="sr"> unread</span></i>` : "";
   const tabs = live ? link(`league-${id}`, at.tab === "matchup", "versus", "Matchup") + (team ? link(`squad/${id}`, at.tab === "team", "team", "My team") : "")
     + link(`players/${id}`, at.tab === "players", "find", "Players")
     + `<a href="#table/${id}" class="${at.tab === "table" ? "on" : trading ? "under" : ""}"${at.tab === "table" ? ' aria-current="page"' : ""}>${icon("cup")}<span>League</span>${dot}</a>`
-    + (team && league.mode === "season" ? `<a href="#trades/${id}" class="wide-only${trading ? " on" : ""}"${trading ? ' aria-current="page"' : ""}>${icon("swap")}<span>Trades</span>${dot}</a>` : "") : "";
+    + (team && league.mode === "season" ? `<a href="#trades/${id}" class="wide-only${trading ? " on" : ""}"${trading ? ' aria-current="page"' : ""}>${icon("swap")}<span>Trades</span>${dot}</a>` : "") + (team ? link(`chat/${id}`, at.tab === "chat", "chat", "Chat", chatDot) : "") : "";
 
   // The league's name opens the list of leagues. Away from a league, computers still offer the list.
   const pickOne = (text) => `<button type="button" class="switch" data-switch aria-haspopup="dialog"><b>${esc(text)}</b>${icon("down")}</button>`;
@@ -73,8 +76,8 @@ async function refreshShell(hash) {
   if (who && (!shell.mine || Date.now() - shell.at > 60000)) {
     shell.at = Date.now();
     jobs.push(q(sb.from("teams").select("*, leagues(*)").eq("user_id", who)).then(async (mine) => {
-      const offers = await waitingFor(mine.map((t) => t.id));
-      if (who === user?.id) Object.assign(shell, { mine: sortTeams(mine), offers });
+      const [offers, unread] = await Promise.all([waitingFor(mine.map((t) => t.id)), q(sb.rpc("chat_unread")).catch(() => [])]);
+      if (who === user?.id) Object.assign(shell, { mine: sortTeams(mine), offers, unread: new Map(unread.map((x) => [x.league_id, x.n])) });
     }));
   }
   if (id && !shell.guests.has(id) && !shell.mine?.some((t) => t.league_id === id)) {

@@ -148,7 +148,7 @@ function season(league, teams, scores) {
     return [[...ranked(won), "Championship"], [...ranked(lost), "Third place"], ...rest(4)];
   };
   const over = w >= total;
-  return { first, end, w, rec, pts, seeds, rounds, regular, total, pairs, over, champion: over && rounds ? winner(pairs(total - 1)[0], total - 1) : null };
+  return { first, end, w, rec, pts, all, seeds, rounds, regular, total, pairs, over, champion: over && rounds ? winner(pairs(total - 1)[0], total - 1) : null };
 }
 const weekName = (s, k) => (k < s.regular ? `Week ${k + 1}` : k < s.total - 1 ? "Semifinals" : "Championship week");
 
@@ -176,31 +176,6 @@ async function leagueNews(league, teams, limit) {
     .sort((a, b) => Date.parse(b[0]) - Date.parse(a[0])).slice(0, limit).map((x) => x[1]);
 }
 
-// The League tab: standings, trades, rosters and news.
-async function tableView(id, me) {
-  const [league, teams, spots] = await Promise.all([
-    q(sb.from("leagues").select("*").eq("id", id).single()),
-    q(sb.from("teams").select("*").eq("league_id", id).order("slot")),
-    currentRoster(id),
-  ]);
-  if (league.status !== "active") { location.hash = "league-" + id; return; }
-  if (league.mode === "takeover") return bracketView(league, teams, spots, me);
-  const [scores, news, colors] = await Promise.all([
-    q(sb.from("team_week_scores").select("*").eq("league_id", id)), leagueNews(league, teams, 12), teamColors(spots.map((s) => s.players)),
-  ]);
-  if (me !== run) return;
-  const myTeam = teams.find((t) => t.user_id === user?.id), s = season(league, teams, scores), offers = shell.offers.filter((o) => o.league_id === id).length;
-  const playoffs = s.rounds && !s.over ? `<p class="dim">The top ${s.rounds === 2 ? 4 : 2} make the playoffs, starting ${shortDate(s.first + s.regular * WEEK)}.</p>` : "";
-  $("app").innerHTML = `<h1 class="small">${esc(league.name)}</h1>
-  ${offers ? `<a class="alert" href="#trades/${id}">${offers === 1 ? "You have a trade offer" : `You have ${offers} trade offers`} &rarr;</a>` : ""}
-  ${s.champion ? `<section class="champ"><h2>${esc(s.champion.name)} won the title</h2></section>` : ""}
-  <section><h2>Standings</h2>${standingsTable(league, teams, scores, s)}${playoffs}</section>
-  ${myTeam ? `<div class="ctas"><a class="cta" href="#trades/${id}">Trades</a><a class="cta alt" href="#players/${id}">Free agents</a></div>` : ""}
-  <section><h2>Teams</h2>${teams.map((t) => rosterFold(t, myTeam, spots.filter((p) => p.team_id === t.id).map((p) => `<li>${playerLink(p.players, p.player_id, colors, true)}<span class="num">${esc(spotName(p.players.position))}</span></li>`).join(""),
-    t !== myTeam && myTeam ? `<p><a href="#trades/${id}/${t.id}">Trade with ${esc(t.name)}</a></p>` : "")).join("")}</section>
-  ${news.length ? `<section><h2>Just happened</h2>${news.join("")}</section>` : ""}
-  <section><h2>Rules</h2><p>${rules(league)[1]}</p><p><a href="#help">How to play</a></p>${reportLeague(league)}</section>`;
-}
 // A team that opens to show its players.
 const rosterFold = (t, myTeam, players, extra = "", note = "") => `<details class="fold"><summary>${teamTag(t)}${t === myTeam ? ' <span class="tag">You</span>' : t.is_bot ? ' <span class="tag">Robot</span>' : ""}${note}</summary>${extra}<ul class="lineup">${players}</ul>${reportTeam(t)}</details>`;
 
@@ -221,7 +196,7 @@ async function leagueView(id, me, w = null, teamId = "") {
   if (league.status === "active") return league.mode === "takeover" ? clashView(league, teams, w, teamId, me) : matchView(league, teams, w, teamId, me);
   if (league.is_public) { publicRoom(league, teams, myTeam); render.later(); return; }
   $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>
-  <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p><button id="invite">Copy invite link</button>${myTeam && !boss ? `<div id="nudge"></div>` : ""}
+  <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p><button id="invite">Copy invite link</button>${myTeam ? ` <a class="btn alt" href="#chat/${id}">League chat${shell.unread.get(id) ? ` (${shell.unread.get(id)})` : ""}</a>` : ""}${myTeam && !boss ? `<div id="nudge"></div>` : ""}
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
     ${!user ? `<a href="#signup">Create an account</a> or <a href="#signin">sign in</a> to join. New to fantasy? <a href="#practice">Try it in one minute</a>.` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
@@ -279,8 +254,10 @@ async function render() {
     else if (hash.startsWith("league-")) await leagueView(hash.slice(7), me);
     else if (tab === "team") await mine(() => squadView(id, me));
     else if (tab === "players") await playersView(id, me);
-    else if (tab === "table") await tableView(id, me);
+    else if (tab === "table") await tableView(id, me, a, b);
     else if (tab === "trades") await tradesView(id, a, me);
+    else if (tab === "chat") await mine(() => chatView(id, me));
+    else if (tab === "recap") await recapView(id, a === undefined ? NaN : Number(a), me);
     else if (hash.startsWith("player-")) await playerView(Number(hash.slice(7)), me);
     else if (hash in MODES) await lobby(hash, me);
     else await homeView(me);
@@ -305,7 +282,7 @@ if (sb) sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") setTimeout(() => (location.hash = "newpassword"), 0);
   const next = session?.user || null, changed = next?.id !== user?.id;
   user = next;
-  if (changed) Object.assign(shell, { mine: null, offers: [], at: 0 });
+  if (changed) Object.assign(shell, { mine: null, offers: [], unread: new Map(), at: 0 });
   if (user) setTimeout(() => { afterSignIn(); stillHere(); }, 0);
   if (changed) setTimeout(render, 0);
 });

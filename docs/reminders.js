@@ -3,6 +3,7 @@ const REMINDERS = {
   draft: ["Drafts", "15 minutes before a public draft, when a friends' draft starts, and when it's your pick in a slow one"],
   lineup: ["Open spots", "When you have room to start someone who plays today"],
   trades: ["Trade offers", "When another team sends you one"],
+  chat: ["League chat", "When there's something new, once until you read it, and the Monday recap"],
 };
 const canPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 // iPhones only allow reminders for a site that's been added to the Home Screen.

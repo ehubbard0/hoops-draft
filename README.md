@@ -109,6 +109,10 @@ Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sq
 
 `supabase/reminders.sql` (run after `safety.sql`) decides who to remind each minute, and `supabase/functions/remind` sends it. Deploy the function with JWT checks off; it only answers the database's own password. It makes its signing keys the first time it runs, and they stay in the database. Browsers show reminders through `docs/sw.js`. iPhones need Heave on the Home Screen first.
 
+## Chat and recap
+
+`supabase/chat.sql` (run after `reminders.sql`) holds league chat. Only people in a league can read it, and nothing reads the table directly. Leagues that strangers can join only get ready-made lines. Reported messages show up at `#reports`. A recap link is posted each Monday at 10 AM Eastern; the recap page (`docs/chat.js`) works itself out from the scores.
+
 ## Safety
 
 `supabase/safety.sql` (run after `public.sql`) refuses rude names, takes reports and lets admins settle them. The words themselves live only in the database table `blocked_words`, because this repository is public. Without them, only links and names like "Heave Support" are refused.
