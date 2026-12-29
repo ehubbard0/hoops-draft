@@ -27,10 +27,15 @@ function onSubmit(id, fn) {
 // A drawn jersey in the team's colors, with the player's number. Colors come from outside, so only plain hex is used.
 const hex = (c) => (/^#?[0-9a-f]{6}$/i.test(c || "") ? "#" + c.replace("#", "") : null);
 const JERSEY = "M12 3Q14 11 20 11Q26 11 28 3H33Q32 13 37 17V38H3V17Q8 13 7 3Z";
+const rgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+const brightness = (x) => { const [r, g, b] = rgb(x); return r * 0.299 + g * 0.587 + b * 0.114; };
+// A school's jersey: its color, a trim that stands out from it, and a number that's easy to read.
+function kit(team, colors) {
+  const c = colors.get(team), bg = hex(c?.color) || "#3a424d", ink = brightness(bg) > 150 ? "#0b0d10" : "#ffffff", second = hex(c?.secondary) || ink;
+  return { bg, ink, edge: rgb(bg).reduce((n, x, i) => n + Math.abs(x - rgb(second)[i]), 0) < 110 ? ink : second };
+}
 function badge(p, colors, big) {
-  const c = colors.get(p.team), bg = hex(c?.color) || "#3a424d", edge = hex(c?.secondary) || "#ffffff";
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16));
-  const ink = r * 0.299 + g * 0.587 + b * 0.114 > 150 ? "#0b0d10" : "#ffffff";
+  const { bg, edge, ink } = kit(p.team, colors);
   const mark = esc(p.jersey || (p.name || "?").split(" ").map((w) => w[0]).join("").slice(0, 2));
   return `<span class="badge${big ? " big" : ""}" aria-hidden="true"><svg viewBox="0 0 40 41"><path d="${JERSEY}" stroke="#1b1b1d" stroke-width="5"/><path d="${JERSEY}" fill="${bg}" stroke="${edge}" stroke-width="2.4"/><text x="20" y="31.5" fill="${ink}">${mark}</text></svg></span>`;
 }
@@ -51,21 +56,22 @@ async function playerView(id, me) {
     q(sb.from("game_stats").select("*").eq("player_id", id).order("game_date", { ascending: false })),
     q(sb.from("player_projections").select("proj").eq("player_id", id).single()),
   ]);
-  const colors = await teamColors([p]);
+  const [colors, looks, ahead] = await Promise.all([teamColors([p]), playerLooks([id]), sb.from("player_projections").select("player_id", { count: "exact", head: true }).gt("proj", projection.proj)]);
   if (me !== run) return;
   const avg = (rows, key) => (rows.length ? (rows.reduce((n, g) => n + Number(g[key]), 0) / rows.length).toFixed(1) : "-");
   const tile = (label, value) => `<div><b>${value}</b>${label}</div>`;
   const date = (s) => new Date(day(s)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const shots = (m, a) => (a == null ? "-" : `${Number(m)}-${Number(a)}`);
-  const facts = [p.team, p.position, p.height ? `${Math.floor(p.height / 12)}'${p.height % 12}"` : "", p.hometown].filter(Boolean);
+  const facts = [p.team, spotName(p.position), p.height ? `${Math.floor(p.height / 12)}'${p.height % 12}"` : "", p.hometown].filter(Boolean);
   $("app").innerHTML = `<button class="plain" id="back">Back</button>
-  <div class="hero">${badge(p, colors, true)}<div><h1>${esc(p.name)}</h1><p class="dim">${facts.map(esc).join(" &middot; ")}</p></div></div>
-  <div class="tiles">${tile("Projected", Number(projection.proj).toFixed(1))}${tile("Fantasy avg", avg(games, "fp"))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}${tile("Steals + blocks", games.length ? (games.reduce((n, g) => n + g.stl + g.blk, 0) / games.length).toFixed(1) : "-")}${tile("Games", games.length)}</div>
+  <div class="profile"><div id="card"><div class="card-wait"></div></div><div><div class="hero"><div><h1>${esc(p.name)}</h1><p class="dim">${facts.map(esc).join(" &middot; ")}</p></div></div>
+  <div class="tiles">${tile("Projected", Number(projection.proj).toFixed(1))}${tile("Fantasy avg", avg(games, "fp"))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}${tile("Steals + blocks", games.length ? (games.reduce((n, g) => n + g.stl + g.blk, 0) / games.length).toFixed(1) : "-")}${tile("Games", games.length)}</div></div></div>
   <section><h2>Game log</h2>${games.length ? `<div class="log">${table(["Date", "Opponent", "FPTS", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TO", "FG", "3PT", "FT"],
     games.map((g) => [date(g.game_date), g.opponent ? `${g.site === "away" ? "@" : "vs"} ${esc(g.opponent)}` : "-",
       `<b>${Number(g.fp).toFixed(1)}</b>`, g.minutes ?? "-", g.pts, g.reb, g.ast, g.stl, g.blk, g.tov,
       shots(g.fgm, g.fga), shots(g.tpm, g.tpa), shots(g.ftm, g.fta)]))}</div>` : `<p class="dim">No games recorded yet.</p>`}</section>`;
   $("back").onclick = () => (history.length > 1 ? history.back() : (location.hash = "season"));
+  showCard($("card"), { p, games, look: looks.get(id), rank: ahead.count === null ? 0 : ahead.count + 1, colors }, me).catch(() => { if (me === run) $("card").remove(); });
 }
 
 async function lobby(mode, me) {

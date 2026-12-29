@@ -339,3 +339,6 @@ h2.part{margin:28px 0 10px}
 .row-buttons{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 12px 58px}.row-buttons button{min-height:40px;padding:4px 14px}
 @media(min-width:900px){.spot-row{padding-right:18px}}
 .spots .ready .cap{background:var(--card)}
+/* Trading cards */
+.profile{display:grid;gap:8px 28px;align-items:start}#card canvas,.card-wait{display:block;width:min(100%,400px);aspect-ratio:4/5;height:auto;margin:14px auto 0}.card-wait{border:2px dashed var(--tape)}#card canvas{box-shadow:0 6px 18px #1b1b1d33}
+#card .actions{display:flex;gap:8px;justify-content:center}@media(min-width:900px){.profile{grid-template-columns:380px minmax(0,1fr)}.profile .tiles{grid-template-columns:repeat(2,1fr)}}

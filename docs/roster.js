@@ -10,7 +10,7 @@ function memberSheet(p, { colors, tiles = [], notes = "", games = [], buttons = 
   const box = openSheet(p.name, `<div class="hero">${badge(p, colors, true)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position)), look?.style].filter(Boolean).join(" &middot; ")}${formTag(look)}</p></div></div>
   <div class="tiles">${tiles.map(([label, value]) => `<div><b>${value}</b>${label}</div>`).join("")}</div>${notes}
   ${games.length ? `<ul class="lines">${games.map((g) => `<li>${gameDay(g)}</li>`).join("")}</ul>` : ""}
-  <div class="sheet-buttons">${buttons}</div><p class="plain-links"><a href="#player-${Number(p.id)}">Full profile</a></p>`);
+  <div class="sheet-buttons">${buttons}</div><p class="plain-links"><a href="#player-${Number(p.id)}">Trading card and game log</a></p>`);
   box.addEventListener("click", (e) => {
     const go = e.target.closest("[data-carry]");
     if (go) carry[go.dataset.carry] = Number(p.id);

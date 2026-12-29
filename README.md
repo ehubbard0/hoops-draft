@@ -86,3 +86,6 @@ Run `supabase/moments.sql` after `supabase/live-timer.sql`. Each live update sav
 
 ## Daily lineups
 Run `supabase/daily.sql` after `supabase/moments.sql`. In lineup leagues, a row in `lineups` starts on any day and stays in place until the next one. Players lock at tip-off (`tipped`), and a team's first 10 starts of the week count (`day_scores`). The captain is weekly and lives in `captains`. The daily sync's `lineups` step plans the robots' weeks and replaces players who left. Takeover fives still use `lineups` by weekend.
+
+## Trading cards
+`docs/card.js` draws each player's card on a canvas, so the player page and the shared picture are the same. It uses the jersey from `kit` in `docs/app.js`, the style and form from `player_looks`, and the best game from the game log. No database changes.
