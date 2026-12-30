@@ -36,7 +36,8 @@ const bestGame = (games) => games.reduce((a, g) => (!a || Number(g.fp) > Number(
 // The three things that earned the most fantasy points: "28 points, 12 rebounds, 5 blocks".
 const gameWords = (g) => [["point", g.pts, 1], ["rebound", g.reb, 1.2], ["assist", g.ast, 1.5], ["steal", g.stl, 3], ["block", g.blk, 3]]
   .filter((x) => x[1]).sort((a, b) => b[1] * b[2] - a[1] * a[2]).slice(0, 3).map(([word, n]) => count(n, word)).join(", ");
-const gameWhen = (g) => [g.opponent ? `${g.site === "away" ? "at" : "vs"} ${g.opponent}` : "", shortDate(day(g.game_date))].filter(Boolean).join(", ");
+const gameFoe = (g) => (g.opponent ? `${g.site === "away" ? "at" : "vs"} ${g.opponent}` : "");
+const gameWhen = (g) => [gameFoe(g), shortDate(day(g.game_date))].filter(Boolean).join(", ");
 const weekOf = (g) => `Week of ${shortDate(day(mondayOf(g.game_date)))}`;
 // Each week's best game that was good enough for a level, newest first.
 function bigWeeks(games) {
@@ -71,9 +72,12 @@ async function drawCard(canvas, { p, games = [], look, colors, home, game, by })
     beam(-40, glow(main), 760); beam(w + 40, glow(other), -760);
   }
 
+  // The player is the backdrop and the stats are the point, so the player stays in the top third.
+  c.save(); c.translate(108, 14); c.scale(0.8, 0.8);
   drawBlock(c, { p, colors, style: look?.style, home: game ? game.site === "home" : home, hot: !game && look?.form === "Hot", look: faces.get(Number(p.id)) });
-  const base = level ? BASE[level] : dark, fade = c.createLinearGradient(0, 530, 0, 960);
-  [[0, "00"], [0.22, "fa"], [0.86, "fa"], [1, "00"]].forEach(([at, a]) => fade.addColorStop(at, base + a)); c.fillStyle = fade; c.fillRect(0, 470, w, 490);
+  c.restore();
+  const base = level ? BASE[level] : dark, fade = c.createLinearGradient(0, 440, 0, 860);
+  [[0, "00"], [0.2, "fa"], [0.86, "fa"], [1, "00"]].forEach(([at, a]) => fade.addColorStop(at, base + a)); c.fillStyle = fade; c.fillRect(0, 440, w, 420);
 
   let y = 64;
   const chip = (words, fill, color) => { c.font = face(700, 34); if ("fontStretch" in c) c.fontStretch = "normal"; const wide = c.measureText(words).width + 48; pane(64, y, wide, 62, 31, fill); text(words, 88, y + 43, 700, 34, { color }); y += 78; };
@@ -84,32 +88,32 @@ async function drawCard(canvas, { p, games = [], look, colors, home, game, by })
     if (games.length) { pane(816, 64, 200, 150, 28, "#0b0c0fc0"); text(perGame(games, "fp").toFixed(1), 916, 142, 800, 78, { color: light, align: "center", max: 176, width: "condensed" }); text("fantasy avg", 916, 186, 600, 27, { align: "center" }); }
   }
 
-  text(p.name, 64, 692, 800, 96, { max: 952, color: level && level !== "Silver" ? foil(c, level, 64, 620, 860, 700) : ink });
-  text([p.team, spotName(p.position)].filter(Boolean).join("  \u2022  "), 66, 748, 600, 34, { color: dim, max: 948 });
+  text(p.name, 64, 572, 800, 68, { max: 952, color: level && level !== "Silver" ? foil(c, level, 64, 500, 720, 560) : ink });
+  text([p.team, spotName(p.position)].filter(Boolean).join("  \u2022  "), 66, 616, 600, 30, { color: dim, max: 948 });
 
   // The number to remember: that week's best game, or what they do best.
   const s = signs.get(Number(p.id)), sign = game ? [Number(game.fp).toFixed(1), "fantasy points", "Best game that week"]
     : s ? [Number(s.value).toFixed(1), `${signWord(s)} a game`, signPlace(s, p.team)] : games.length ? [perGame(games, "pts").toFixed(1), "points a game", ""] : null;
   if (sign) {
-    const n = 92 + text(sign[0], 62, 894, 800, 166, { color: level ? foil(c, level, 64, 780, 380, 890) : ink, width: "condensed" });
-    text(sign[1], n, sign[2] ? 832 : 856, 700, 46, { max: 1016 - n }); if (sign[2]) text(sign[2], n, 884, 600, 36, { color: dim, max: 1016 - n });
+    const n = 92 + text(sign[0], 60, 798, 800, 212, { color: level ? foil(c, level, 64, 640, 460, 790) : ink, width: "condensed" });
+    text(sign[1], n, sign[2] ? 722 : 750, 700, 54, { max: 1016 - n }); if (sign[2]) text(sign[2], n, 780, 600, 40, { color: dim, max: 1016 - n });
   }
 
   const glass = { Silver: "#dfe6f02e", Gold: "#ffd86a2b", Emerald: "#5df0a82b", Diamond: "#9be4ff2b", Holo: "#ffffff2e" }[level] || "#ffffff1c";
-  pane(64, 924, 952, 150, 32, glass);
+  pane(64, 830, 952, 234, 32, glass);
   const mark = game ? -1 : s ? SIGNS[s.stat][1] : 0, wide = 952 / 5;
   [["Points", "pts"], ["Rebounds", "reb"], ["Assists", "ast"], ["Steals", "stl"], ["Blocks", "blk"]].forEach(([label, key], i) => {
     const x = 64 + wide * (i + 0.5), on = i === mark;
-    text(game ? String(game[key]) : games.length ? perGame(games, key).toFixed(1) : "-", x, 1002, 800, 62, { align: "center", width: "condensed", color: on || mark < 0 ? ink : dim });
-    text(label, x, 1046, on ? 700 : 500, 27, { color: on ? ink : dim, align: "center" });
+    text(game ? String(game[key]) : games.length ? perGame(games, key).toFixed(1) : "-", x, 966, 800, game ? 118 : 100, { align: "center", max: wide - 24, width: "condensed" });
+    text(label, x, 1028, on ? 700 : 600, 35, { color: on ? ink : dim, align: "center" });
   });
 
   pane(64, 1094, 952, 128, 32, glass);
   const best = game || bestGame(games);
   if (game && by) {
     text("Started by", 96, 1142, 600, 27, { color: dim }); text(by, 96, 1192, 800, 44, { max: 380 });
-    text(gameWords(game), 984, 1150, 700, 31, { align: "right", max: 480 }); text(gameWhen(game), 984, 1194, 400, 28, { color: dim, align: "right", max: 480 });
-  } else if (game) { text(gameWords(game), 540, 1152, 700, 36, { align: "center", max: 880 }); text(gameWhen(game), 540, 1198, 400, 30, { color: dim, align: "center", max: 880 }); }
+    text(shortDate(day(game.game_date)), 984, 1142, 600, 27, { color: dim, align: "right" }); text(gameFoe(game), 984, 1192, 800, 44, { align: "right", max: 480 });
+  } else if (game) { text(shortDate(day(game.game_date)), 540, 1142, 600, 27, { color: dim, align: "center" }); text(gameFoe(game), 540, 1192, 800, 44, { align: "center", max: 880 }); }
   else if (best) {
     text("Best game", 96, 1142, 600, 27, { color: dim });
     const right = Math.max(290, 136 + text(Number(best.fp).toFixed(1), 96, 1202, 800, 64, { color: light, width: "condensed" }));

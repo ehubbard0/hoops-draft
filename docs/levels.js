@@ -61,8 +61,8 @@ function levelRoom(c, level) {
     },
   })[level]();
   // Dark below the player so the words are easy to read. A little of the holo still shows through.
-  const solid = base + (level === "Holo" ? "d6" : "f2"), g = c.createLinearGradient(0, 470, 0, 690);
-  g.addColorStop(0, base + "00"); g.addColorStop(1, solid); c.fillStyle = g; c.fillRect(0, 470, w, 220); c.fillStyle = solid; c.fillRect(0, 690, w, h);
+  const solid = base + (level === "Holo" ? "d6" : "f2"), g = c.createLinearGradient(0, 430, 0, 570);
+  g.addColorStop(0, base + "00"); g.addColorStop(1, solid); c.fillStyle = g; c.fillRect(0, 430, w, 140); c.fillStyle = solid; c.fillRect(0, 570, w, h);
 }
 
 // And its own frame, thicker and fancier the higher the level.
