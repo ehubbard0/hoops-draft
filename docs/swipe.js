@@ -37,14 +37,15 @@ function swipeTo(link, way) {
   }, 150);
 }
 
-// Swipe a player left to right to lock in their score. It starts anywhere on their row, and only counts once the track is full.
+// Swipe a player left to right to lock in their score. It starts anywhere on their row, and once the track is full, a sheet asks if they're sure.
 const slide = { on: null };
 const slideBy = (s, x) => { s.bar.style.setProperty("--at", Math.max(0, Math.min(1, x / s.need))); return x >= s.need; };
 function slideEnd(done) {
   const s = slide.on; slide.on = null;
   if (!s) return;
   s.bar.classList.remove("sliding");
-  if (!done || !s.bar.isConnected) { s.bar.style.removeProperty("--at"); return; }
+  s.bar.style.removeProperty("--at");
+  if (!done || !s.bar.isConnected) return;
   navigator.vibrate?.(30);
   s.bar.dispatchEvent(new Event("slid", { bubbles: true }));
 }

@@ -166,7 +166,11 @@ async function practiceView(me) {
     ${over ? `<section><h2>What a real league adds</h2><ul class="adds"><li>You draft 11 players and start 7, and you can swap in someone from your bench.</li><li>You play a new team every week, and the best teams make the playoffs.</li><li>You can trade, and swap out players who aren't helping.</li></ul><p class="dim">Busy? If you never lock a score in, the last game each starter played counts.</p></section>` : ""}`);
     paintOdds([a, b]);
     if ($("play")) $("play").onclick = () => { practice.day = 0; render(); };
-    $("app").querySelectorAll("[data-keep]").forEach((b) => { b.onclick = () => { saved[ask.x.id] = b.dataset.keep; render(); }; b.addEventListener("slid", b.onclick); });
+    $("app").querySelectorAll("[data-keep]").forEach((b) => {
+      const keep = () => { saved[ask.x.id] = b.dataset.keep; render(); };
+      b.onclick = b.dataset.keep === "wait" ? keep : () => askSure(`Lock in ${lastName(ask.x.p.name)}'s ${pts(ask.done[0], ask)}?`, "<p>This can't be undone, and their next game won't count.</p>", "Lock it in", keep, "Not yet", true);
+      b.addEventListener("slid", b.onclick);
+    });
     if ($("end")) $("end").onclick = () => { practice.day = TRY_DAYS.length - 1; scrollTo(0, 0); render(); };
     if ($("again")) $("again").onclick = () => { Object.assign(practice, { rounds: null, guess: "", note: "" }); go("color"); };
     if (today >= 0 && !over && !ask) practice.timer = setTimeout(() => { if (me === run) { practice.day++; if (practice.day === TRY_DAYS.length - 1) scrollTo(0, 0); render(); } }, news ? 4000 : 2200);
