@@ -4,14 +4,14 @@ const fits = (list) => list.length <= 5 && ["G", "B"].every((k) => list.filter((
 const SPOTS = [["Guard", "G"], ["Guard", "G"], ["Forward or center", "B"], ["Forward or center", "B"], ["Any position", ""]];
 
 // Put five players into the five named spots. A player with no listed position fits anywhere.
-function seat(five) {
-  const left = five.slice(), seats = SPOTS.map(([, kind]) => {
+function seat(five, spots = SPOTS) {
+  const last = spots.length - 1, left = five.slice(), seats = spots.map(([, kind]) => {
     const i = kind ? left.findIndex((p) => spotKind(p.position) === kind) : -1;
     return i < 0 ? null : left.splice(i, 1)[0];
   });
   for (const p of left) {
     const kind = spotKind(p.position);
-    const i = kind && !seats[4] ? 4 : seats.findIndex((x) => !x);
+    const i = kind && !seats[last] ? last : seats.findIndex((x) => !x);
     seats[i] = p;
   }
   return seats;
@@ -55,6 +55,7 @@ async function squadView(id, me) {
   if (!team || league.status !== "active") { location.hash = "league-" + id; return; }
   if (league.mode === "takeover") return fiveView(league, teams, spots, me);
   const today = easternDay();
+  if (league.lock_in && today <= lastDay) return lockView(league, teams, team, today, me);
   if (league.lineup && today <= lastDay) return dailyView(league, teams, team, today, me);
 
   // Older leagues have no lineup to set, and neither does a finished season.

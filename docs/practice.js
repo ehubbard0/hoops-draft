@@ -152,7 +152,7 @@ async function practiceView(me) {
       <a class="cta" href="#start">Play in a real league</a><p class="center"><button type="button" class="plain" id="again">Practice again</button></p>`
       : `<h1 class="small">${today < 0 ? "Now play the week" : TRY_DAYS[today]}</h1><p class="day-line" role="status">${line}</p>${today < 0 ? `<button type="button" class="cta wide-btn" id="play">Play the week</button>` : `<p><button type="button" class="plain" id="end">Skip to the end</button></p>`}`}
     ${stillGame(faceOff(a, b, practice.colors))}
-    ${over ? `<section><h2>What a real league adds</h2><ul class="adds"><li>You draft 10 players, and choose which five start each day.</li><li>You play a new team every week, and the best teams make the playoffs.</li><li>You can trade, and swap out players who aren't helping.</li></ul><p class="dim">Forget a day? Your last five carries over, and <b>Fill my week</b> can choose for you.</p></section>` : ""}`);
+    ${over ? `<section><h2>What a real league adds</h2><ul class="adds"><li>You draft 11 players and start 7. Only one game from each starter counts, so when someone has a big night, you decide: lock it in, or wait for a better one.</li><li>You play a new team every week, and the best teams make the playoffs.</li><li>You can trade, and swap out players who aren't helping.</li></ul><p class="dim">Busy? If you never lock a score in, the last game each starter played counts.</p></section>` : ""}`);
     paintOdds([a, b]);
     if ($("play")) $("play").onclick = () => { practice.day = 0; render(); };
     if ($("end")) $("end").onclick = () => { practice.day = TRY_DAYS.length - 1; scrollTo(0, 0); render(); };

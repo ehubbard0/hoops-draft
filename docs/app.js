@@ -1,11 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const MODES = {
-  season: ["Starting Five", "Draft 10 players. Set your five each day, pick a captain each week, and face another team. Playoffs end March 14, during conference tournament week."],
+  season: ["Lock-In", "Draft 11 players and start 7. One game from each starter counts, and you choose when to lock it in. Face a new team every week. Playoffs end March 14, during conference tournament week."],
   takeover: ["Takeover", "The March game. 8 teams draft 8 tournament players each. Beat a friend over a weekend and you take their players, and they join your side."],
 };
 // Leagues made before lineups keep the rules they started with.
-const rules = (l) => (l.mode === "season" && !l.lineup ? ["Season Draft", "Draft 8 players. Each Monday to Sunday, your best 5 count. Weekly matchups through March 14."] : MODES[l.mode]);
+const rules = (l) => (l.mode === "season" && !l.lineup ? ["Season Draft", "Draft 8 players. Each Monday to Sunday, your best 5 count. Weekly matchups through March 14."] : l.mode === "season" && !l.lock_in ? ["Starting Five", "Draft 10 players. Set your five each day, and your first 10 starts of the week count."] : MODES[l.mode]);
 const cfg = window.CONFIG || {};
 const sb = cfg.url && cfg.key ? supabase.createClient(cfg.url, cfg.key) : null;
 let user = null, search = "", timer = null, run = 0, lastPage = "home";
@@ -88,7 +88,7 @@ async function lobby(mode, me) {
   <section><h2>Start a league</h2>${user ? `<form id="new">
     <input name="name" placeholder="League name" minlength="3" maxlength="40" required>
     <input name="team" placeholder="Your team name" minlength="2" maxlength="30" required>
-    ${mode === "takeover" ? "" : `<select name="max" aria-label="Teams">${[4, 6, 8, 10, 12, 2].map((n) => `<option value="${n}">${n} teams</option>`).join("")}</select>`}
+    ${mode === "takeover" ? "" : `<select name="max" aria-label="Teams">${[4, 6, 8, 10, 12].map((n) => `<option value="${n}">${n} teams</option>`).join("")}</select>`}
     <select name="opp" aria-label="Opponents"><option value="people">Play friends</option><option value="bots">Play robots</option></select>
     ${paceSelect(90)}
     <button>Create</button></form>${mode === "takeover" ? `<p class="dim">Invite friends now. The draft opens after the bracket comes out on March 14, and has to start by March 17.</p>` : ""}` : `<a href="#signin">Sign in</a> to create or join a league.`}</section>

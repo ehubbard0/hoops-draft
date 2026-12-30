@@ -1,7 +1,7 @@
 // Reminders on this phone or computer. The database decides what to send; see supabase/reminders.sql.
 const REMINDERS = {
   draft: ["Drafts", "15 minutes before a public draft, when a friends' draft starts, and when it's your pick in a slow one"],
-  lineup: ["Open spots", "When you have room to start someone who plays today"],
+  lineup: ["Your starters", "When a score is worth locking in, when you have a spot to fill, and when a claim goes through"],
   trades: ["Trade offers", "When another team sends you one"],
   chat: ["League chat", "When there's something new, once until you read it, and the Monday recap"],
 };

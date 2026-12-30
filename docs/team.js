@@ -37,7 +37,7 @@ function refreshSoon(today) {
 // "Kentucky · C": the school first, since a jersey's colors don't always give it away.
 const schoolSpot = (p) => [esc(p.team), esc(spotName(p.position))].filter(Boolean).join(" &middot; ");
 function faceOff(a, b, colors, days = "") {
-  const head = (x, o) => (x ? `<div>${teamLogo(x.team)}<b>${esc(x.team.name)}</b><strong class="${o && x.total > o.total ? "up" : ""}">${x.total.toFixed(1)}</strong>${x.used === undefined ? "" : `<small>${x.used} of ${STARTS} starts used</small>`}</div>` : `<div class="dim"><b>Bye week</b></div>`);
+  const head = (x, o) => (x ? `<div>${teamLogo(x.team)}<b>${esc(x.team.name)}</b><strong class="${o && x.total > o.total ? "up" : ""}">${x.total.toFixed(1)}</strong>${x.used === undefined ? "" : `<small>${x.usedText || `${x.used} of ${STARTS} starts used`}</small>`}</div>` : `<div class="dim"><b>Bye week</b></div>`);
   const half = (r, x) => (r ? `<a class="half" href="#player-${Number(r.id)}">${badge(r.p, colors)}<span><b>${esc(lastName(r.p.name))}</b><small>${schoolSpot(r.p)}</small><small>${r.note || count(r.games, "game")}${r.captain ? ` <i class="cap">Captain</i>` : ""}</small></span></a><strong>${r.played === false ? "-" : r.points.toFixed(1)}</strong>`
     : `<span class="half dim">${x ? (x.hidden ? "Hidden" : x.blank ? "" : "Open spot") : ""}</span><strong class="dim">${x && !x.blank ? "-" : ""}</strong>`);
   const rows = (key, n) => Array.from({ length: n }, (_, i) => `<div class="duel">${half(a[key][i], a)}${half(b?.[key][i], b)}</div>`).join("");
@@ -71,7 +71,7 @@ async function matchView(league, teams, w, teamId, me) {
   const team = teams.find((t) => t.id === teamId) || myTeam || teams[0];
   const pairs = plan.pairs(w), pair = pairs?.find((m) => m.includes(team)) || [team];
   const sides = pair.slice(0, 2).filter(Boolean).sort((a, b) => (b === myTeam) - (a === myTeam));
-  const days = weekDays(isoDay(start)), current = easternDay(), daily = league.lineup, pairIds = sides.map((t) => t.id);
+  const days = weekDays(isoDay(start)), current = easternDay(), lock = !!league.lock_in, daily = league.lineup && !lock, pairIds = sides.map((t) => t.id);
   const names = [...new Set(spots.filter((s) => pairIds.includes(s.team_id)).map((s) => s.players.team))];
   const [lineups, captains, lines, games] = daily ? await Promise.all([
     q(sb.from("lineups").select("*").in("team_id", pairIds).lte("week", days.at(-1)).order("week", { ascending: false }).limit(200)),
@@ -82,6 +82,12 @@ async function matchView(league, teams, w, teamId, me) {
   // One day of a daily league, or "" for the whole week.
   const key = `${id}-${w}`;
   if (daily && night.look !== key) Object.assign(night, { look: key, day: days.includes(current) ? current : "" });
+  const nowWeek = w === now && !plan.over;
+  const [standing, counted, leads] = lock ? await Promise.all([
+    nowWeek ? q(sb.rpc("spots_now", { p_league: id })) : [],
+    q(sb.from("day_scores").select("*").eq("league_id", id).in("team_id", pairIds).eq("week", days[0])),
+    q(sb.from("captains").select("*").in("team_id", pairIds).lte("week", days[0])),
+  ]) : [[], [], []];
   const colors = await teamColors(spots.map((s) => s.players));
   if (me !== run) return;
   const live = Date.now() > start - DAY / 2 && w === now && !plan.over;
@@ -96,6 +102,7 @@ async function matchView(league, teams, w, teamId, me) {
       rows.set(s.player_id, { id: s.player_id, from: s.from_date, to: s.to_date, p: s.players, position: s.players.position, points: Number(score?.points || 0), games: score?.games || 0, note: live ? todayNote(today.get(s.players.team)) : "" });
     }
     const list = [...rows.values()].sort((a, b) => b.points - a.points);
+    if (lock) return lockColumn(t, list, standing.filter((s) => s.team_id === t.id), counted.filter((s) => s.team_id === t.id), captainOn(leads.filter((x) => x.team_id === t.id), days[0]), plan.pts(t, w), nowWeek);
     if (!league.lineup) {
       const five = list.filter((x) => x.games > 0).slice(0, 5);
       return { team: t, five, bench: list.filter((x) => !five.includes(x)), total: plan.pts(t, w), crew: list };
@@ -136,7 +143,7 @@ async function matchView(league, teams, w, teamId, me) {
   <div id="moments"${night.all ? ` class="all"` : ""}>${night.feed}</div>
   ${pairs ? "" : `<p class="dim">Playoff matchups are set when the week before ends.</p>`}
   ${myTeam && league.lineup && !plan.over ? `<a class="cta" href="#squad/${id}">Set your lineup</a>` : ""}
-  <p class="dim">${league.lineup ? "Each team's first 10 starts of the week count, and the captain earns 1.5 times." : "Each team's best 5 count."} Scores update during games.</p>
+  <p class="dim">${lock ? "One game from each starter counts: the one their manager locks in, or their last one. The captain earns 1.5 times." : league.lineup ? "Each team's first 10 starts of the week count, and the captain earns 1.5 times." : "Each team's best 5 count."} Scores update during games.</p>
   ${live ? liveStamp(today) : ""}`;
   if (extras) {
     $("aside").innerHTML = `<h2>Standings</h2>${standingsTable(league, teams, totals, plan, true)}<p><a href="#table/${id}">See the league</a></p>${extras.length ? `<h2>Just happened</h2>${extras.join("")}` : ""}`;
@@ -152,7 +159,7 @@ async function matchView(league, teams, w, teamId, me) {
     // The page is already loaded, so changing the day redraws it without a spinner.
     box.onclick = (e) => { const b = e.target.closest("[data-day]"); if (b) { night.day = b.dataset.day; render(); } };
   }
-  if (days[0] <= current && (daily || !cols.some((c) => c.hidden))) gameNight(league, daily ? "daily" : "best5", cols, isoDay(start), isoDay(stop), !!myTeam, me).catch((err) => say(err.message));
+  if (days[0] <= current && (daily || !cols.some((c) => c.hidden))) gameNight(league, lock ? "lock" : daily ? "daily" : "best5", cols, isoDay(start), isoDay(stop), !!myTeam, me).catch((err) => say(err.message));
 }
 
 function helpView() {
@@ -161,15 +168,20 @@ function helpView() {
   <section><h2>Learn by playing</h2><p>Draft five players and play a week against a robot. It takes about a minute.</p><a class="btn" href="#practice">Try it</a></section>
   ${card("Start", "<p>Create an account, then start a league or open a friend's invite link. You can fill empty spots with robots. The commissioner (whoever made the league) starts the draft.</p>")}
   ${card("Public leagues", "<p>No friends to play with? Join a public league. Eight teams draft together at 9 PM Eastern every night, and robots take any empty spots. You get 60 seconds a pick. If you miss one, Heave makes it for you. Miss two in a row, and it keeps picking until you're back.</p><p>Nobody runs a public league. Trades have to be close in projected points, and a robot takes over for anyone who hasn't opened Heave in two weeks.</p>")}
-  ${card("Finding your way", "<p>Pick a league, and its tabs show up. <b>My team</b> is your five for each day. <b>Matchup</b> is this week's game, player by player. <b>Players</b> is everyone you can look up or add. <b>League</b> has the standings, rosters and trades. On a phone, swipe sideways to move between them.</p>")}
-  ${card("Draft", "<p>Teams take turns picking 10 players, or 8 in Takeover. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p><p><a href=\"#mock\">Try a mock draft</a> against robots first. It doesn't count, and you don't need an account.</p>")}
+  ${card("Finding your way", "<p>Pick a league, and its tabs show up. <b>My team</b> is your starters and bench. <b>Matchup</b> is this week's game, player by player. <b>Players</b> is everyone you can look up or add. <b>League</b> has the standings, rosters and trades. On a phone, swipe sideways to move between them.</p>")}
+  ${card("Draft", "<p>Teams take turns picking 11 players, or 8 in Takeover. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p><p><a href=\"#mock\">Try a mock draft</a> against robots first. It doesn't count, and you don't need an account.</p>")}
   ${card("Scoring", table(["Stat", "Fantasy points"], [["Point", "1"], ["Rebound", "1.2"], ["Assist", "1.5"], ["Steal", "3"], ["Block", "3"], ["Turnover", "-1"]]))}
-  ${card("Starting Five", "<p>Each Monday to Sunday you play one other team. Set a five for each day: 2 guards, 2 forwards or centers, and 1 player of any position. A player locks when their game tips off.</p><p>Each team's first 10 starts of the week count, so nobody wins just by playing more games. A start is one game played by one of your five. Pick one captain a week, who earns 1.5 times.</p><p>If you forget a day, your last five carries over. <b>Fill my week</b> picks your best games for you. Nobody else can see your five for a day until that day comes. Scores update during games, and get a second check the next morning.</p><p>You get 2 add/drops a week. A new player can start the next day. On <b>Players</b>, tap anyone for a scouting report: how they're playing, who they face next, and how they compare with your team.</p>")}
+  ${card("Your week", `<p>Each Monday to Sunday you play one other team. You start 7 players: 3 guards, 3 forwards or centers, and 1 of any position. <b>One game from each starter counts.</b></p>
+  <p>After a starter's game ends, you choose. <b>Lock it in</b>, and that score is safe for the week. Or wait for their next game and hope for better. Once their next game tips off, it's too late to go back.</p>
+  <p>A lock can't be undone or moved, and that player stays in your starters until Monday. If you never lock anyone in, the last game they played for you counts. A game they sit out doesn't.</p>
+  <p>A player has to be starting before their game tips off for it to count. You can swap starters and bench players any time, unless one is locked in. If you bench someone who already played, you lose that score.</p>
+  <p>Pick one captain a week, before their first game. Their score is worth 1.5 times.</p>`)}
+  ${card("Adding players", "<p>You get 4 adds a week. Free agents join right away, and can start any game that hasn't tipped off. A player someone just dropped waits one day. Put in a claim, and they go to the team that has waited longest since its last claim.</p><p>You have one IR spot, for a player who missed their team's last two games. It opens up room for one more.</p><p>On <b>Players</b>, tap anyone for a scouting report: how they're playing, who they face next, and how they compare with your team.</p>")}
   ${card("Playoffs", "<p>The top 4 teams play off in the last two weeks, and the final ends March 14, during conference tournament week. Leagues with 2 or 3 teams go straight to a final. The better record wins a tie.</p>")}
-  ${card("Older leagues", "<p>Leagues that started before lineups keep their rules: 8 players, and your best 5 of the week count.</p>")}
-  ${card("Trades", "<p>During the season, offer another team 1, 2 or 3 players for the same number of theirs. If they accept, the trade is final and counts from the next day. If a player in an offer leaves their team first, the offer is called off.</p><p>Robots answer right away, based on projections.</p>")}
+  ${card("Older leagues", "<p>Leagues keep the rules they started with. In Starting Five leagues, you set 5 starters for each day and your first 10 starts of the week count. In the oldest leagues, your best 5 players of the week count.</p>")}
+  ${card("Trades", "<p>During the season, offer another team 1, 2 or 3 players for the same number of theirs. If they accept, the trade is final and counts right away. Players who are locked in can't be traded until Monday. If a player in an offer leaves their team first, the offer is called off.</p><p>Robots answer right away, based on projections.</p>")}
   ${card("Takeover", "<p>The March game, for 8 teams. After the bracket comes out on March 14, everyone drafts 8 tournament players. Robots fill empty spots.</p><p>There are three weekends. Each one, you play one other team. Start 5 players, and every fantasy point they score that weekend counts. Players lock at noon Eastern on the day of their first game.</p><p>If you win, you take all of their players who are still in the tournament. If you lose, you join the winner's side and suggest who they should start. If a robot beats you, you run its side.</p><p>Players move the morning after each weekend. The last side standing on April 5 wins.</p><p><a class=\"btn\" href=\"#practice-takeover\">Practice Takeover</a></p>")}
   ${card("Chat", "<p>Every league has a chat that only its people can see. Leagues that anyone can join use ready-made lines. Tap a message to report it or hide that person.</p><p>Each Monday, a recap says who won and who starred.</p>")}
-  ${card("Reminders", `<p>Heave can remind you before a draft, when you have an open spot, and when you get a trade offer. ${user ? `Turn them on in <a href="#account">Account</a>.` : "Turn them on in Account once you've signed in."}</p>`)}
+  ${card("Reminders", `<p>Heave can remind you before a draft, when you have a score worth locking in or an open spot, and when you get a trade offer. ${user ? `Turn them on in <a href="#account">Account</a>.` : "Turn them on in Account once you've signed in."}</p>`)}
   ${card("Add Heave to your phone", "<p><b>iPhone:</b> open this site in Safari, tap Share, then Add to Home Screen.</p><p><b>Android:</b> open it in Chrome, tap the three dots, then Add to Home screen.</p>")}${SAFE_LINKS}`;
 }

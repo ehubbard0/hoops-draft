@@ -25,7 +25,7 @@ The morning sync loads the bracket after it comes out on March 14, then tracks w
 `docs/shell.js` draws the league switcher and menus. Inside a league there are four main tabs: My team (`#squad/ID`, the list is in `docs/roster.js`), Matchup (`#league-ID`), Players (`#players/ID`) and League (`#table/ID`). Phones get bottom tabs and can swipe between them (`docs/swipe.js`), computers get a side menu. The menu lists your leagues with scores, from the same `myLeagues()` answer Home uses. An orange dot means something needs you. Practice games are together at `#practice-games`.
 
 ## Limits to know
-- No waivers. Free agents go to whoever adds them first.
+- Waivers are only in Lock-In leagues, where dropped players wait a day. In older leagues, free agents go to whoever adds them first.
 - Supabase pauses free projects that sit unused for a week; restore it from the dashboard.
 - Keep it free. Entry fees or prizes bring in contest and gambling laws.
 
@@ -66,7 +66,7 @@ Run `supabase/account.sql` after `supabase/trades.sql`.
 Run `supabase/queue.sql` after `supabase/account.sql`. It saves the players each team wants next. Autopick and the clock use that list first.
 
 ## Starting Five
-Run `supabase/lineups.sql` after `supabase/queue.sql`, then the **schedule** and **positions** jobs in the Sync stats action. New season leagues draft 10 players and set a weekly lineup with a captain. Leagues made before this keep their old rules. The morning sync loads the next three weeks of games and locks lineups, and a week with no lineup set reuses the last one. Missing positions come from ESPN's team rosters; a player with none fits any spot.
+Run `supabase/lineups.sql` after `supabase/queue.sql`, then the **schedule** and **positions** jobs in the Sync stats action. These leagues draft 10 players and set a lineup with a captain. New leagues use Lock-In instead (see below). Leagues made before this keep their old rules. The morning sync loads the next three weeks of games and locks lineups, and a week with no lineup set reuses the last one. Missing positions come from ESPN's team rosters; a player with none fits any spot.
 
 ## Takeover
 Run `supabase/takeover.sql` after `supabase/lineups.sql`. The daily sync's `march` step moves players the morning after each weekend: March 18 to 21, March 25 to 28 and April 3 to 5. It waits if a loser or a box score is still missing.
@@ -92,6 +92,9 @@ Run `supabase/moments.sql` after `supabase/live-timer.sql`. Each live update sav
 
 ## Daily lineups
 Run `supabase/daily.sql` after `supabase/moments.sql`. In lineup leagues, a row in `lineups` starts on any day and stays in place until the next one. Players lock at tip-off (`tipped`), and a team's first 10 starts of the week count (`day_scores`). The captain is weekly and lives in `captains`. The daily sync's `lineups` step plans the robots' weeks and replaces players who left. Takeover fives still use `lineups` by weekend.
+
+## Lock-In leagues
+Run `supabase/lock-in.sql` after `supabase/job-timer.sql`. Every new season league then uses it (`leagues.lock_in`), and leagues already playing keep the rules they started with. Teams draft 11 players, start 7 (3 guards, 3 forwards or centers, 1 of any position) and have one extra IR spot. One game from each starter counts a week: the one the manager locks in, or the last one they played. `stints` holds when each player was a starter, `locks` the locked games, and `spots_now` where every spot stands. Teams get 4 adds a week, and a dropped player waits a day for claims, which go to the team that has waited longest since its last one. Robots lock their scores each morning, and reminders go out before a good score runs out. The screens are in `docs/lockin.js`, and `rideValue` there must match `ride_value` in the database.
 
 ## Trading cards
 `docs/card.js` draws each player's card on a canvas, so the player page and the shared picture are the same. It uses the jersey from `kit` in `docs/app.js`, the style and form from `player_looks`, and the best game from the game log. No database changes.

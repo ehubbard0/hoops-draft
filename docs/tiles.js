@@ -7,11 +7,12 @@ const tiles = { board: false }; // someone on Tonight asked for the tiles instea
 async function myDay(cards, main) {
   const today = easternDay(), active = cards.filter((c) => c.team.leagues.status === "active").map((c) => c.team), ids = active.map((t) => t.id);
   const monday = mondayOf(today), weekly = main.team.leagues.mode === "season";
-  const [spots, lineups, captains, week] = await Promise.all([
+  const [spots, lineups, captains, week, sevens] = await Promise.all([
     q(sb.from("roster_spots").select("team_id, player_id, from_date, to_date, players!roster_spots_player_id_fkey(name, team, position, jersey)").in("team_id", ids).is("to_date", null).order("id")),
     q(sb.from("lineups").select("team_id, week, starters").in("team_id", ids).lte("week", today).order("week", { ascending: false }).limit(200)),
     q(sb.from("captains").select("team_id, week, player_id").in("team_id", ids).lte("week", today).order("week", { ascending: false }).limit(100)),
     weekly ? q(sb.from("player_week_scores").select("player_id, points").eq("league_id", main.team.league_id).eq("team_id", main.team.id).eq("week", monday)) : [],
+    active.some((t) => t.leagues.lock_in) ? q(sb.from("stints").select("team_id, player_id").in("team_id", ids).is("left_at", null)) : [],
   ]);
   const schools = [...new Set(spots.map((s) => s.players.team))], players = [...new Set(spots.map((s) => s.player_id))];
   if (!players.length) return { list: [], best: null, colors: new Map(), next: null };
@@ -24,7 +25,7 @@ async function myDay(cards, main) {
   const captain = (team) => captainOn(captains.filter((c) => c.team_id === team), monday);
   const list = [], seen = new Set();
   for (const team of active) {
-    const own = spots.filter((s) => s.team_id === team.id), five = fiveOn(lineups.filter((x) => x.team_id === team.id), own, today);
+    const own = spots.filter((s) => s.team_id === team.id), five = team.leagues.lock_in ? sevens.filter((x) => x.team_id === team.id).map((x) => x.player_id) : fiveOn(lineups.filter((x) => x.team_id === team.id), own, today);
     for (const s of own) {
       const g = games.find((x) => x.team === s.players.team);
       if (!g || seen.has(s.player_id) || s.from_date > today || /postpone|cancel|abandon/i.test(g.state || "")) continue;
@@ -84,7 +85,7 @@ function tonightHtml(main, day, next) {
   const hours = Math.round((to - from) / HOUR), step = hours > 7 ? 2 : 1;
   const ticks = Array.from({ length: Math.ceil(hours / step) }, (_, i) => from + i * step * HOUR).filter((t) => Math.abs(at(t) - at(Date.now())) > 5).map((t) => `<i class="tick" style="left:${at(t).toFixed(2)}%">${new Date(t).toLocaleTimeString([], { hour: "numeric" })}</i>`).join("");
   const rows = timed.map((x) => `<li><a class="${x.over ? "over" : x.on ? "live" : ""}" href="#player-${Number(x.id)}" style="--at:${at(x.at).toFixed(2)}%;--long:${(LONG / (to - from) * 100).toFixed(2)}%">${badge(x.p, colors)}<span><b>${esc(lastName(x.p.name))}</b><small>${tileState(x)}${x.bench ? ", on your bench" : ""}</small></span></a></li>`).join("");
-  const head = tip ? `<p><b>${esc(tip.p.name)}</b> tips off in</p><strong id="count" role="timer">${countdown(tip.at - Date.now())}</strong><p>${tip.g.site === "away" ? "at" : "vs"} ${esc(tip.g.opponent)}, ${clockTime(tip.at)}${tip.bench ? `. On your bench. <a href="#squad/${tip.league}">Set your five</a>` : ""}</p>`
+  const head = tip ? `<p><b>${esc(tip.p.name)}</b> tips off in</p><strong id="count" role="timer">${countdown(tip.at - Date.now())}</strong><p>${tip.g.site === "away" ? "at" : "vs"} ${esc(tip.g.opponent)}, ${clockTime(tip.at)}${tip.bench ? `. On your bench. <a href="#squad/${tip.league}">Set your starters</a>` : ""}</p>`
     : `<p>Playing now</p><strong>${live.length === 1 ? esc(lastName(live[0].p.name)) : `${live.length} players`}</strong><p>Scores update during games.</p>`;
   return `<div class="tonight"><div class="tip-off">${head}</div>${scoreTile(main)}
   <section class="t-games"><h2>Your players today</h2><div class="time-track">${ticks}<i class="now" style="left:${at(Date.now()).toFixed(2)}%"><b>Now</b></i><ol>${rows}</ol></div></section>

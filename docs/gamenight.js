@@ -20,17 +20,26 @@ function playOut(rule, sides, times = 3000) {
   const bell = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
   // From this season's box scores: a player's games swing by about twice the square root of their average.
   const game = (proj, left) => proj * left + 2.05 * Math.sqrt(Math.max(proj, 1) * left) * bell();
-  const open = sides.some((s) => s.some((c) => c.live.length || c.ahead));
+  const open = sides.some((s) => s.some((c) => !c.sealed && (c.live.length || c.ahead)));
   const sum = [0, 0]; let wins = 0;
   if (!open) times = 1;
   for (let i = 0; i < times; i++) {
-    const [a, b] = sides.map((crew) => tally(rule, crew.map((c) => ({ captain: c.captain, games: [...c.done,
+    const [a, b] = sides.map((crew) => rule === "lock" ? crew.reduce((n, c) => n + lockedScore(c, game, random) * (c.captain ? 1.5 : 1), 0) : tally(rule, crew.map((c) => ({ captain: c.captain, games: [...c.done,
       ...c.live.map((g) => (g.on || random() < 0.5 ? g.fp + game(c.proj, g.left) : 0)),
       ...Array.from({ length: c.ahead }, () => (random() < 0.96 ? Math.max(0, game(c.proj, 1)) : 0))] }))));
     sum[0] += a; sum[1] += b; wins += a > b ? 1 : a === b ? 0.5 : 0;
   }
   const win = open ? Math.min(0.99, Math.max(0.01, wins / times)) : wins;
   return { open, proj: sum.map((x) => x / times), win: [win, 1 - win] };
+}
+
+// One starter's week in a Lock-In league, if they're locked at the right time. `now` is the score they have, and `sealed` means it's locked.
+function lockedScore(c, game, random) {
+  let score = c.now;
+  if (c.sealed) return score || 0;
+  for (const g of c.live) score = Math.max(0, g.fp + game(c.proj, g.left));
+  for (let k = c.ahead; k > 0 && !(score !== null && score >= rideValue(c.proj, k)); k--) if (random() < 0.96) score = Math.max(0, game(c.proj, 1));
+  return score || 0;
 }
 
 // How much of a game is left, from 1 to 0. College games are two 20 minute halves.
@@ -71,6 +80,11 @@ async function gameNight(league, rule, sides, start, stop, mine, me) {
       else if (g.game_date >= today && !over.has(g.game_id) && !/^finished|postpone|cancel|abandon/i.test(status.get(g.game_id)?.state || "")) out.ahead++;
     }
     for (const s of lines) if (!seen.has(s.game_id)) out.done.push(Number(s.fp));
+    if (rule === "lock") {
+      const g = c.spot, going = games.map((x) => x.team === c.p.team && running(x.game_id, x.starts_at)).find(Boolean);
+      const sofar = going && stats.find((s) => s.player_id === c.id && s.game_id === going.game_id);
+      return { ...out, now: g.fp, sealed: g.locked, done: [], live: g.playing ? [{ fp: Number(sofar?.fp || 0), left: going ? gameLeft(going) : 1 }] : [], ahead: g.togo };
+    }
     return out;
   }));
   // Future fives are private, so both teams are assumed to spend the starts they have left on their best players.
