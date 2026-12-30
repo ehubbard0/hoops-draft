@@ -70,8 +70,8 @@ function sampleGame() {
   const colors = new Map([["North State", { color: "e0202b" }], ["Bay Union", { color: "2f5bff" }]]);
   const side = (name, color, emblem, total, five) => ({ team: { name, color, accent: "#ffffff", emblem }, total, bench: [],
     five: five.map(([who, jersey, position, note, points, captain]) => ({ id: 0, p: { name: who, jersey, position, team: name === "Rim City" ? "North State" : "Bay Union" }, note, points, captain })) });
-  const a = side("Rim City", HEAVE_LIGHTS[0], "RC", 214.6, [["Jay Moss", "11", "G", "Final", 41.2, true], ["Theo Park", "4", "G", "2nd half 6:12", 27.5], ["Omar Reed", "32", "F", "Final", 22.8]]);
-  const b = side("Net Gains", HEAVE_LIGHTS[1], "NG", 207.9, [["Cal West", "2", "G", "Final", 33.4], ["Luca Hart", "15", "F", "2nd half 6:12", 30.1, true], ["Nico Shaw", "50", "C", "8:00 PM", 0]]);
+  const a = side("Rim City", "#e0202b", "RC", 214.6, [["Jay Moss", "11", "G", "Final", 41.2, true], ["Theo Park", "4", "G", "2nd half 6:12", 27.5], ["Omar Reed", "32", "F", "Final", 22.8]]);
+  const b = side("Net Gains", "#2f5bff", "NG", 207.9, [["Cal West", "2", "G", "Final", 33.4], ["Luca Hart", "15", "F", "2nd half 6:12", 30.1, true], ["Nico Shaw", "50", "C", "8:00 PM", 0]]);
   return `<figure>${stillGame(faceOff(a, b, colors))}<figcaption>A sample matchup</figcaption></figure>`;
 }
 
@@ -81,18 +81,18 @@ function gameTime({ from, to }) {
   return today < from ? `Starts ${day(from) - day(today) < WEEK ? weekday(from, "long") : shortDate(day(from))}` : !to ? "" : today < to ? `Ends ${weekday(to, "long")}` : "Ends tonight";
 }
 
-// One of my leagues on Home. A game shows as a scoreboard lit by both teams, and a league still filling up shows who's in.
+// One of my leagues on Home. A game shows as a scoreboard, and a league still filling up shows who's in.
 function leagueCard({ team, own, all, line, game }) {
   const l = team.leagues, top = (note) => `<span class="lc-top"><b>${esc(l.name)}</b><small>${note}</small></span>`;
-  const card = (style, body, foot) => `<a class="league-card" href="#league-${l.id}" style="${style}">${body}<span class="lc-foot"><span>${foot}</span>${icon("next")}</span></a>`;
+  const card = (body, foot) => `<a class="league-card" href="#league-${l.id}">${body}<span class="lc-foot"><span>${foot}</span>${icon("next")}</span></a>`;
   if (game) {
     const { a, b, x, y, when, under } = game;
     const side = (t, pts, note) => `<span class="lc-side">${teamLogo(t, true)}<b>${esc(t.name)}</b>${note ? `<small>${note}</small>` : ""}</span><strong>${pts.toFixed(1)}</strong>`;
-    return card(cardLights(a, b), `${top(when)}<span class="lc-face">${side(a, x, under[0])}<i>vs</i>${side(b, y, under[1])}</span>`, [`<b>${upDown({ game, own })}</b>`, gameTime(game)].filter(Boolean).join(" &middot; "));
+    return card(`${top(when)}<span class="lc-face">${side(a, x, under[0])}<i>vs</i>${side(b, y, under[1])}</span>`, [`<b>${upDown({ game, own })}</b>`, gameTime(game)].filter(Boolean).join(" &middot; "));
   }
-  if (l.status === "active") return card(cardLights(own), `${top(rules(l)[0])}<span class="lc-mine">${teamLogo(own, true)}<b>${esc(own.name)}</b></span>`, line);
+  if (l.status === "active") return card(`${top(rules(l)[0])}<span class="lc-mine">${teamLogo(own, true)}<b>${esc(own.name)}</b></span>`, line);
   const spots = Array.from({ length: Math.max(0, l.max_teams - all.length) }, () => `<i class="empty"></i>`).join("");
-  return card(cardLights(own), `${top(rules(l)[0])}<span class="lc-mine">${teamLogo(own, true)}<b>${esc(own.name)}</b></span><span class="lc-spots" aria-hidden="true">${all.map((t) => teamLogo(t)).join("")}${spots}</span>`, line);
+  return card(`${top(rules(l)[0])}<span class="lc-mine">${teamLogo(own, true)}<b>${esc(own.name)}</b></span><span class="lc-spots" aria-hidden="true">${all.map((t) => teamLogo(t)).join("")}${spots}</span>`, line);
 }
 
 // Two ways into another league, side by side.

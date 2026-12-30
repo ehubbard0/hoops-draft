@@ -207,7 +207,7 @@ async function leagueView(id, me, w = null, teamId = "") {
   ${league.mode === "takeover" ? marchCard("Practice while you wait") : ""}
   <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}${reportTeam(t)}</h3>`).join("")}${reportLeague(league)}</section>`;
   if ($("nudge")) remindMe($("nudge"), "We'll tell you when the draft starts.");
-  if ($("invite")) $("invite").onclick = () => inviteSheet(league, myTeam);
+  if ($("invite")) $("invite").onclick = () => inviteSheet(league);
   const act = (fn, args) => async () => { await q(sb.rpc(fn, args)); search = ""; render(); };
   if ($("listed")) $("listed").onchange = async (e) => {
     try { await q(sb.rpc("set_listed", { p_league: id, p_on: e.target.checked })); } catch (err) { e.target.checked = !e.target.checked; say(err.message); }

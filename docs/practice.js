@@ -73,7 +73,7 @@ async function practiceView(me) {
 
   if (practice.step === "color") {
     page(`<h1>Learn it in <em>one minute</em></h1><p>Draft five college players, see how they earn points, and play a week against a robot. No account needed.</p>
-    <section><h2>Pick your team color</h2><div class="swatches">${TRY_COLORS.map((c) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="${c}" aria-pressed="${c === practice.color}"></button>`).join("")}</div><p class="dim">In Heave, the whole screen lights up in your color.</p></section>
+    <section><h2>Pick your team color</h2><div class="swatches">${TRY_COLORS.map((c) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="${c}" aria-pressed="${c === practice.color}"></button>`).join("")}</div><p class="dim">In Heave, your matchups light up in your color.</p></section>
     <button type="button" class="cta wide-btn" id="next">Start the draft</button>`);
     $("app").querySelector(".swatches").onclick = (e) => {
       const c = e.target.dataset.color; if (!c) return;

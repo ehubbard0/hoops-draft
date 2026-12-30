@@ -51,14 +51,14 @@ const upDown = ({ game: { a, x, y }, own }) => (!x && !y ? "No scores yet" : x =
 // The two halves of the score, used by both screens.
 function scoreTile(c) {
   const { a, b, x, y, when } = c.game, side = (t, n) => `<span><i>${teamLogo(t)}<b>${esc(t.name)}</b></i><strong>${n.toFixed(1)}</strong></span>`;
-  return `<a class="tile t-score" href="#league-${c.team.league_id}" style="${cardLights(a, b)}"><span class="tile-top"><b>${esc(c.team.leagues.name)}</b><small>${when}</small></span><span class="sides">${side(a, x)}${side(b, y)}</span><span class="tile-top"><b>${upDown(c)}</b><small>${gameTime(c.game)}</small></span></a>`;
+  return `<a class="tile t-score" href="#league-${c.team.league_id}"><span class="tile-top"><b>${esc(c.team.leagues.name)}</b><small>${when}</small></span><span class="sides">${side(a, x)}${side(b, y)}</span><span class="tile-top"><b>${upDown(c)}</b><small>${gameTime(c.game)}</small></span></a>`;
 }
 
 function boardHtml(main, day, next) {
   const l = main.team.leagues, id = l.id, { best, list, colors } = day, unread = shell.unread.get(id) || 0, spot = main.place;
   const tile = (href, kind, title, big, note, more = "") => `<a class="tile ${kind}" href="#${href}"${more}><b>${title}</b>${big ? `<strong>${big}</strong>` : ""}<span>${note}</span></a>`;
   const shown = list.slice(0, 3);
-  const star = best ? `<a class="tile t-star" href="#player-${Number(best.id)}" style="--school:${glow(kit(best.p.team, colors).bg)}"><b>Your best this week</b>${badge(best.p, colors)}<span><b>${esc(best.p.name)}</b>${best.points.toFixed(1)} points</span></a>`
+  const star = best ? `<a class="tile t-star" href="#player-${Number(best.id)}"><b>Your best this week</b>${badge(best.p, colors)}<span><b>${esc(best.p.name)}</b>${best.points.toFixed(1)} points</span></a>`
     : tile(`squad/${id}`, "t-star", "Your best this week", "", "Shows up after your first game.");
   const playing = `<a class="tile t-playing" href="#squad/${id}"><b>Playing today</b>${shown.length ? `<ul>${shown.map((x) => `<li><span>${esc(lastName(x.p.name))}</span><small>${tileState(x)}</small></li>`).join("")}</ul>${list.length > 3 ? `<span>and ${list.length - 3} more</span>` : ""}`
     : `<span>None of your players${day.next ? `. Next games are ${day.next.game_date === isoDay(Date.parse(easternDay() + "T12:00:00Z") + DAY) ? "tomorrow" : weekday(day.next.game_date, "long")}.` : "."}</span>`}</a>`;
