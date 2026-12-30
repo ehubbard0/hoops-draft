@@ -20,6 +20,9 @@ function memberSheet(p, { colors, tiles = [], notes = "", games = [], buttons = 
 }
 const rosterButtons = (id) => `<a class="btn alt" href="#trades/${id}" data-carry="trade">Trade</a><a class="btn alt" href="#players/${id}" data-carry="drop">Drop</a>`;
 
+// Their position in a small box, then their school. Some players have no position listed.
+const fromLine = (p, style) => `<small class="from">${spotName(p.position) ? `<em class="at">${esc(spotName(p.position))}</em>` : ""}<b>${esc(p.team)}</b>${style ? `<span>${style}</span>` : ""}</small>`;
+
 // The six basic stats under each player. A game shows whole numbers, and a season shows averages.
 const STAT_ROW = [["minutes", "mins", "Min", "minutes"], ["pts", "pts", "Pts", "points"], ["reb", "reb", "Reb", "rebounds"], ["ast", "ast", "Ast", "assists"], ["stl", "stl", "Stl", "steals"], ["blk", "blk", "Blk", "blocks"]];
 const statHead = `<li class="stat-row stat-head" aria-hidden="true"><i></i>${STAT_ROW.map(([, , short]) => `<b>${short}</b>`).join("")}</li>`;
@@ -61,7 +64,7 @@ function rosterList(box, o) {
     const list = starts ? spare.filter((x) => plays(x, i) && allowed(x, p)) : now.filter((x, k) => x && plays(p, k) && allowed(p, x));
     const free = !starts && o.five().length < spots.length && allowed(p, null);
     const title = starts ? (spots[i][1] ? `Pick a ${spots[i][0].toLowerCase()}` : "Pick anyone") : `Start ${lastName(p.name)}`;
-    const line = (x) => { const [n, label] = o.value(x); return `<li class="${o.idle?.(x) ? "idle" : ""}"><button type="button" class="spot-row" data-take="${Number(x.id)}">${badge(x, o.colors)}<span><b>${esc(x.name)}</b>${o.captain?.() === x ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(x))}<small>${schoolSpot(x)}</small><small class="when">${o.status(x)}</small></span><strong>${n}<small>${label}</small></strong></button>${o.stats(x)}</li>`; };
+    const line = (x) => { const [n, label] = o.value(x); return `<li class="${o.idle?.(x) ? "idle" : ""}"><button type="button" class="spot-row" data-take="${Number(x.id)}">${badge(x, o.colors)}<span><b>${esc(x.name)}</b>${o.captain?.() === x ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(x))}${fromLine(x)}<small class="when">${o.status(x)}</small></span><strong>${n}<small>${label}</small></strong></button>${o.stats(x)}</li>`; };
     const box = openSheet(title, `<h2>${esc(title)}</h2><p>${starts ? (list.length ? `Who should ${p ? `start instead of <b>${esc(p.name)}</b>` : "start here"}?` : "Nobody on your bench can start here right now.") : list.length ? "Who should they replace?" : free ? "You have an open spot for them." : "Nobody can trade places with them right now."}</p>
       ${list.length ? `<ul class="spots choose">${statHead}${list.map(line).join("")}</ul>` : ""}<div class="sheet-buttons">${free ? `<button type="button" data-into>Use the open spot</button>` : ""}${p && starts && o.sit ? `<button type="button" class="plain" data-out>Just bench ${esc(lastName(p.name))}</button>` : ""}</div>`);
     box.addEventListener("click", (e) => {
@@ -76,7 +79,7 @@ function rosterList(box, o) {
   const row = (p, spot) => {
     const [n, label] = o.value(p), picked = p === pick, ready = pairs(p);
     return `<li class="${o.stats ? "with-pos " : ""}${picked ? "picked" : ready ? "ready" : pick ? "off" : ""}${o.idle?.(p) ? " idle" : ""}">${o.stats ? position(p, spot) : ""}<button type="button" class="spot-row" data-p="${Number(p.id)}" aria-pressed="${picked}">
-      ${o.stats ? "" : `<i class="spot">${spot}</i>`}${badge(p, o.colors)}<span><b>${esc(p.name)}</b>${o.captain?.() === p ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(p))}<small>${[esc(p.team), esc(spotName(p.position)), !o.stats && o.look?.(p)?.style].filter(Boolean).join(" &middot; ")}</small><small class="when">${o.status(p)}</small></span>
+      ${o.stats ? "" : `<i class="spot">${spot}</i>`}${badge(p, o.colors)}<span><b>${esc(p.name)}</b>${o.captain?.() === p ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(p))}${fromLine(p, !o.stats && o.look?.(p)?.style)}<small class="when">${o.status(p)}</small></span>
       ${ready ? `<strong class="go">Swap</strong>` : `<strong>${n}<small>${locked(p) ? o.lockedLabel || "Locked" : label}</small></strong>`}</button>${o.stats?.(p) || ""}${o.under?.(p) || ""}${picked ? `<div class="row-buttons">
       ${!on(p) && o.five().length < spots.length && allowed(p, null) ? `<button type="button" data-do="start">Start</button>` : ""}${on(p) && o.sit ? `<button type="button" class="plain" data-do="sit">Bench</button>` : ""}
       ${o.canCaptain?.(p) ? `<button type="button" class="plain" data-do="captain">Make captain</button>` : ""}<button type="button" class="plain" data-do="more">Details</button></div>` : ""}</li>`;

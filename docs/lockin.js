@@ -147,7 +147,7 @@ async function lockView(league, teams, team, today, me) {
   let paint = () => {}, queue = Promise.resolve(), waiting = 0;
   const reserves = () => {
     const p = reserve();
-    $("ir").innerHTML = `<h2 class="part">Injured reserve</h2>${p ? `<ul class="spots"><li class="with-pos"><span class="pos shut">IR</span><button type="button" class="spot-row" data-who="${Number(p.id)}">${badge(p, colors)}<span><b>${esc(p.name)}</b><small>${schoolSpot(p)}</small><small>${missed(p) ? `Missed the last ${count(missed(p), "game")}` : "Playing again. Bring them back before you add anyone"}</small></span><strong>${one(p.proj)}<small>proj</small></strong></button>${stats(p)}<p class="lock-line"><button type="button" class="plain" data-back="${Number(p.id)}">Bring back</button><button type="button" class="plain" data-cut="${Number(p.id)}">Drop</button></p></li></ul>`
+    $("ir").innerHTML = `<h2 class="part">Injured reserve</h2>${p ? `<ul class="spots"><li class="with-pos"><span class="pos shut">IR</span><button type="button" class="spot-row" data-who="${Number(p.id)}">${badge(p, colors)}<span><b>${esc(p.name)}</b>${fromLine(p)}<small>${missed(p) ? `Missed the last ${count(missed(p), "game")}` : "Playing again. Bring them back before you add anyone"}</small></span><strong>${one(p.proj)}<small>proj</small></strong></button>${stats(p)}<p class="lock-line"><button type="button" class="plain" data-back="${Number(p.id)}">Bring back</button><button type="button" class="plain" data-cut="${Number(p.id)}">Drop</button></p></li></ul>`
       : `<p class="dim">Empty. Someone who missed their team's last two games can go here, and you can add another player in their place.</p>`}`;
   };
   const draw = (note) => { if (me !== run) return; top(); reserves(); paint(note); };
