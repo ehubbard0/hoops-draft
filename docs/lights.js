@@ -23,10 +23,15 @@ function lights(a, b) {
   document.querySelector('meta[name="theme-color"]').content = b ? "#08090e" : glow(a);
 }
 // If both teams picked nearly the same color, the second one wears its trim color, or white.
-function teamLights(a, b) {
-  litFor = location.hash;
+function twoColors(a, b) {
   const one = teamStyle(a), two = b && teamStyle(b);
-  lights(one.bg, two && (farApart(one.bg, two.bg) ? two.bg : farApart(one.bg, two.edge) ? two.edge : "#dfe3ee"));
+  return [one.bg, two && (farApart(one.bg, two.bg) ? two.bg : farApart(one.bg, two.edge) ? two.edge : "#dfe3ee")];
+}
+function teamLights(a, b) { litFor = location.hash; lights(...twoColors(a, b)); }
+// The same two lights for one card, such as a matchup on Home. Black, white and gray teams get white scores, since gray looks switched off.
+function cardLights(a, b) {
+  const [one, two] = twoColors(a, b), score = (c) => (Math.max(...rgb(c)) - Math.min(...rgb(c)) < 30 ? "#ffffff" : lit(c));
+  return `--glow:${glow(one)};--lit:${score(one)};--glow2:${glow(two || one)};--lit2:${score(two || one)}`;
 }
 // What a page gets until it asks for something else: your team here, or your first team, or Heave's own two lights.
 function pageLights(at) {

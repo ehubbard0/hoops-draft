@@ -19,7 +19,7 @@ function teamLogo(t, big) {
 const teamTag = (t) => `<span class="teamtag">${teamLogo(t)}<span>${esc(t.name)}</span></span>`;
 
 // Where I stand in each league, and what's waiting on me. Home and the league switcher both use it.
-// Returns { teams: [{ team, own, line, act, needs }], needs }.
+// Returns { teams: [{ team, own, all, line, game, needs }], needs }. `game` is this week's matchup, for the scoreboard on Home.
 async function myLeagues() {
   const mine = sortTeams(await q(sb.from("teams").select("*, leagues(*)").eq("user_id", user.id)));
   const ids = mine.map((t) => t.league_id), today = easternDay();
@@ -36,7 +36,7 @@ async function myLeagues() {
     const l = t.leagues, all = teams.filter((x) => x.league_id === l.id), own = all.find((x) => x.id === t.id) || t, needs = [];
     const need = (text, href, button) => needs.push({ league: l, text, href, button });
     const versus = (a, b, x, y) => (!x && !y ? `vs ${esc(b.name)}, no scores yet` : `${x === y ? "tied" : x > y ? "winning" : "losing"} ${x.toFixed(1)} to ${y.toFixed(1)} vs ${esc(b.name)}`);
-    let line = "";
+    let line = "", game = null;
     if (l.status === "drafting") { line = "Drafting now"; need("The draft is on now", `league-${l.id}`, "Go"); }
     else if (l.status === "open") {
       line = `${all.length} of ${l.max_teams} teams in`;
@@ -47,16 +47,18 @@ async function myLeagues() {
       const foe = s.champion ? null : s.pairs(s.k).find((m) => m.includes(side))?.find((x) => x !== side);
       line = s.champion ? (side === own ? "You took over everything" : `${esc(side.name)}'s side won, with you on it`)
         : `${side === own ? "" : `On ${esc(side.name)}'s side. `}${WEEKENDS[s.k].name}${foe ? `: ${versus(side, foe, s.pts(side, s.k), s.pts(foe, s.k))}` : ""}`;
+      if (foe) game = { a: side, b: foe, x: s.pts(side, s.k), y: s.pts(foe, s.k), when: WEEKENDS[s.k].name, under: side === own ? ["", ""] : ["Your side", ""], from: WEEKENDS[s.k].start };
       if (!s.champion && today <= WEEKENDS[s.k].start) s.captain(side).id === own.id ? need(`Check your five for the ${WEEKENDS[s.k].name.toLowerCase()}`, `squad/${l.id}`, "Check") : need(`Suggest a five to ${esc(s.captain(side).name)}`, `squad/${l.id}`, "Help");
     } else {
       const s = season(l, all, scores.filter((x) => x.league_id === l.id)), r = recordText(s.rec.get(t.id));
       const opp = s.over ? null : s.pairs(s.w).find((m) => m.some((x) => x?.id === t.id))?.slice(0, 2).find((x) => x && x.id !== t.id);
       line = s.champion?.id === t.id ? "You won the title" : s.over ? `Season complete, ${r}` : `${r}. ${weekName(s, s.w)}: ${opp ? versus(own, opp, s.pts(own, s.w), s.pts(opp, s.w)) : "bye week"}`;
+      if (opp) game = { a: own, b: opp, x: s.pts(own, s.w), y: s.pts(opp, s.w), when: weekName(s, s.w), under: [own, opp].map((x) => recordText(s.rec.get(x.id))), from: isoDay(s.first + s.w * WEEK), to: isoDay(s.first + s.w * WEEK + 6 * DAY) };
       if (idle.includes(t.id)) need("A starter is off today, and your bench plays", `squad/${l.id}`, "Set it");
     }
     const waiting = offers.filter((o) => o.to_team === t.id).length;
     if (waiting) needs.unshift({ league: l, text: waiting === 1 ? "You have a trade offer" : `You have ${waiting} trade offers`, href: `trades/${l.id}`, button: "Look" });
-    return { team: t, own, line, needs };
+    return { team: t, own, all, line, game, needs };
   });
   return { teams: cards, needs: cards.flatMap((c) => c.needs) };
 }
@@ -69,6 +71,30 @@ function sampleGame() {
   const a = side("Rim City", HEAVE_LIGHTS[0], "RC", 214.6, [["Jay Moss", "11", "G", "Final", 41.2, true], ["Theo Park", "4", "G", "2nd half 6:12", 27.5], ["Omar Reed", "32", "F", "Final", 22.8]]);
   const b = side("Net Gains", HEAVE_LIGHTS[1], "NG", 207.9, [["Cal West", "2", "G", "Final", 33.4], ["Luca Hart", "15", "F", "2nd half 6:12", 30.1, true], ["Nico Shaw", "50", "C", "8:00 PM", 0]]);
   return `<figure>${stillGame(faceOff(a, b, colors))}<figcaption>A sample matchup</figcaption></figure>`;
+}
+
+// One of my leagues on Home. A game shows as a scoreboard lit by both teams, and a league still filling up shows who's in.
+function leagueCard({ team, own, all, line, game }) {
+  const l = team.leagues, top = (note) => `<span class="lc-top"><b>${esc(l.name)}</b><small>${note}</small></span>`;
+  const card = (style, body, foot) => `<a class="league-card" href="#league-${l.id}" style="${style}">${body}<span class="lc-foot"><span>${foot}</span>${icon("next")}</span></a>`;
+  if (game) {
+    const { a, b, x, y, when, under, from, to } = game, today = easternDay(), gap = Math.abs(x - y).toFixed(1);
+    const side = (t, pts, note) => `<span class="lc-side">${teamLogo(t, true)}<b>${esc(t.name)}</b>${note ? `<small>${note}</small>` : ""}</span><strong>${pts.toFixed(1)}</strong>`;
+    const weekday = (d) => new Date(day(d)).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+    const time = today < from ? `Starts ${day(from) - day(today) < WEEK ? weekday(from) : shortDate(day(from))}` : !to ? "" : today < to ? `Ends ${weekday(to)}` : "Ends tonight";
+    const score = !x && !y ? "No scores yet" : x === y ? "All tied up" : `${a === own ? "You're" : "Your side is"} ${x > y ? "up" : "down"} ${gap}`;
+    return card(cardLights(a, b), `${top(when)}<span class="lc-face">${side(a, x, under[0])}<i>vs</i>${side(b, y, under[1])}</span>`, [`<b>${score}</b>`, time].filter(Boolean).join(" &middot; "));
+  }
+  if (l.status === "active") return card(cardLights(own), `${top(rules(l)[0])}<span class="lc-mine">${teamLogo(own, true)}<b>${esc(own.name)}</b></span>`, line);
+  const spots = Array.from({ length: Math.max(0, l.max_teams - all.length) }, () => `<i class="empty"></i>`).join("");
+  return card(cardLights(own), `${top(rules(l)[0])}<span class="lc-mine">${teamLogo(own, true)}<b>${esc(own.name)}</b></span><span class="lc-spots" aria-hidden="true">${all.map((t) => teamLogo(t)).join("")}${spots}</span>`, line);
+}
+
+// Two ways into another league, side by side.
+function moreLeagues(next) {
+  const crew = [[2, 0], [1, 1], [4, 4], [5, 9], [6, 6]].map(([c, m]) => teamLogo({ name: "", color: SWATCHES[c], emblem: LOGOS[m] })).join("");
+  const fresh = next.at && !next.mine ? `<section><h2>Play new people</h2><p class="big-time"><strong>${clockTime(next.at)}</strong><span>Drafts ${draftDay(next.at)}</span></p><p>A public league of 8 teams. Robots take any empty spots. ${peopleIn(next.people)}</p><a class="btn" href="#start">Join a public league</a></section>` : "";
+  return `<h2 class="part">Play more</h2><div class="modes more-leagues">${fresh}<section><h2>Play friends or robots</h2><p class="crew" aria-hidden="true">${crew}</p><p>Send friends a link to your own league, or take on robots right now.</p><a class="btn${fresh ? " alt" : ""}" href="#start">Start or join a league</a></section></div>`;
 }
 
 // Someone with no team yet. New people can learn first, and everyone else goes straight to a team.
@@ -91,7 +117,7 @@ async function homeView(me) {
   const joinable = open.filter((l) => l.teams.length < l.max_teams && !l.teams.some((t) => t.user_id === user?.id)).slice(0, 5);
   const modes = `<div class="modes">${Object.entries(MODES).map(([k, v]) => `<section><h3>${v[0]}</h3><p class="dim">${v[1]}</p><a class="btn" href="#${k}">Start or join</a></section>`).join("")}</div>`;
   const strangers = next.mine ? "" : publicCard(next);
-  const joins = strangers + (joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : "");
+  const openTable = joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : "", joins = strangers + openTable;
   if (!mine) {
     $("app").innerHTML = `<div class="front"><div><h1>Take the<br>long shot. <em>Win the week.</em></h1><p>College hoops fantasy with your friends. Free to play.</p><div class="front-ctas"><a class="cta" href="#signup">Start playing</a><a class="cta alt" href="#practice">Try it first</a></div><p>New to fantasy? Try it in one minute, no account needed.</p></div>
     ${sampleGame()}</div>${modes}${joins}${SAFE_LINKS}`;
@@ -100,8 +126,8 @@ async function homeView(me) {
   if (!mine.teams.length) { $("app").innerHTML = alert + welcome(joins); return; }
   $("app").innerHTML = `${alert}${mine.needs.length ? `<section class="needs"><h1 class="small">Needs you</h1>${mine.needs.map((x) => `<a href="#${x.href}">${leagueLogo(x.league)}<span><b>${x.text}</b><small>${esc(x.league.name)}</small></span><i class="btn">${x.button}</i></a>`).join("")}</section>` : ""}
   <h2 class="part">Your leagues</h2>
-  <div class="league-cards">${mine.teams.map(({ team: t, own, line }) => `<a class="league-card" href="#league-${t.league_id}">${leagueLogo(t.leagues)}<span><b>${esc(t.leagues.name)}</b><small>${line}</small><small>${rules(t.leagues)[0]} as ${esc(own.name)}</small></span></a>`).join("")}</div>
-  <a class="cta" href="#start">Start or join a league</a>${joins}`;
+  <div class="league-cards${mine.teams.length > 1 ? " many" : ""}">${mine.teams.map(leagueCard).join("")}</div>
+  ${moreLeagues(next)}${openTable}`;
 }
 
 async function teamView(id, me) {
