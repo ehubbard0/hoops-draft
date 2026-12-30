@@ -69,7 +69,7 @@ async function squadView(id, me) {
   if (me !== run) return;
   const playing = (p) => games.filter((g) => g.team === p.team);
   $("app").innerHTML = `${squadHead(team, league.lineup ? "The season is over, so lineups are locked." : "There's no lineup to set in this league. Your best 5 of the week count.", id)}
-  <ul class="spots" id="squad">${statHead}${players.map((p) => `<li><button type="button" class="spot-row" data-p="${Number(p.id)}"><i class="spot">${esc(spotName(p.position))}</i>${badge(p, colors)}<span><b>${esc(p.name)}</b><small>${esc(p.team)}</small><small>${!games.length ? "" : playing(p).length ? `${count(playing(p).length, "game")} this week` : "No games this week"}</small></span><strong>${Number(p.proj).toFixed(1)}<small>proj</small></strong></button>${statRow({ avg: form.find((x) => Number(x.id) === p.id) })}</li>`).join("")}</ul>`;
+  <ul class="spots" id="squad">${statHead}${players.map((p) => `<li><button type="button" class="spot-row" data-p="${Number(p.id)}"><i class="spot">${esc(spotName(p.position))}</i>${badge(p, colors)}<span><b>${esc(p.name)}</b>${hurtTag(p.id)}<small>${esc(p.team)}</small><small>${!games.length ? "" : playing(p).length ? `${count(playing(p).length, "game")} this week` : "No games this week"}</small></span><strong>${Number(p.proj).toFixed(1)}<small>proj</small></strong></button>${statRow({ avg: form.find((x) => Number(x.id) === p.id) })}</li>`).join("")}</ul>`;
   $("squad").onclick = (e) => {
     const p = players.find((x) => x.id === Number(e.target.closest("button")?.dataset.p));
     if (p) memberSheet(p, { colors, tiles: playerTiles(p), games: playing(p), buttons: rosterButtons(id) });
@@ -171,7 +171,7 @@ async function dailyView(league, teams, team, today, me) {
         : `<td><button type="button" class="${kind}" data-cell="${Number(p.id)}" data-on="${d}" aria-pressed="${starts}" aria-label="${label}, ${starts ? "starting" : "on the bench"}${wasted ? ", past your 10 starts" : ""}"><b>${mark}</b><small>${who}</small></button></td>`;
     };
     return `<div class="week-grid"><table><thead><tr><th>Player</th>${days().map((d) => `<th${d === today ? ` class="today"` : ""}><button type="button" data-day="${d}" data-open="1" aria-label="Open ${weekday(d, "long")}"><small>${weekday(d)}</small><b>${Number(d.slice(8))}</b></button></th>`).join("")}</tr></thead>
-    <tbody>${list.map((p) => `<tr><th scope="row"><button type="button" data-who="${Number(p.id)}"><b>${esc(lastName(p.name))}</b><small>${esc(spotName(p.position))}${p === captain() ? ` <i class="cap">Captain</i>` : ` ${Number(p.proj).toFixed(1)}`}</small></button></th>${days().map((d) => cell(p, d)).join("")}</tr>`).join("")}</tbody></table></div>
+    <tbody>${list.map((p) => `<tr><th scope="row"><button type="button" data-who="${Number(p.id)}"><b>${esc(lastName(p.name))}</b>${hurtTag(p.id)}<small>${esc(spotName(p.position))}${p === captain() ? ` <i class="cap">Captain</i>` : ` ${Number(p.proj).toFixed(1)}`}</small></button></th>${days().map((d) => cell(p, d)).join("")}</tr>`).join("")}</tbody></table></div>
     <p class="grid-key"><span><i class="on">&#10003;</i>Starting</span><span><i>+</i>On the bench</span>${current.some((x) => !x.counts) ? `<span><i class="late">!</i>Past your 10</span>` : ""}</p>`;
   };
   const top = (note = "") => {

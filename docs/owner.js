@@ -86,8 +86,10 @@ async function ownerView(days, me) {
   ${part("Most opened pages", named("view").length ? meters(named("view").slice(0, 10)) : waiting)}
   ${part("Leagues", `<ul class="sums"><li><span>Playing now</span><b>${bigNumber(s.leagues.running)}</b></li><li><span>Waiting to draft</span><b>${bigNumber(s.leagues.waiting)}</b></li><li><span>Teams run by people</span><b>${bigNumber(s.leagues.teams)}</b></li><li><span>Teams run by robots</span><b>${bigNumber(s.leagues.robots)}</b></li><li><span>Leagues people made, ${range} days</span><b>${bigNumber(s.leagues.made)}</b></li><li><span>Chat messages, ${range} days</span><b>${bigNumber(s.leagues.chats)}</b></li><li><span>Trades made, ${range} days</span><b>${bigNumber(s.leagues.trades)}</b></li></ul>`)}
   </div>
+  <section id="injuries"></section>
   ${part("Newest accounts", `<ul class="sums newest">${s.newest.map((p) => `<li><span><b>${esc(p.username)}</b><small>Joined ${shortDate(day(p.made))} ${esc(how(p))}${p.confirmed ? "" : ", email not confirmed"}</small></span><small>${seen(p)}<br>${p.leagues ? count(p.leagues, "league") : "No leagues yet"}</small></li>`).join("")}</ul>`)}
   <details class="fold help"><summary>What these numbers mean</summary><ul><li><b>Visitors</b> counts each phone or computer once a day. Someone who comes three days in a row adds three.</li><li><b>Page views</b> counts every page opened.</li><li>One person with a phone and a laptop counts as two visitors.</li><li>Deleted accounts drop out of the account numbers.</li></ul></details>
   <p class="plain-links"><a href="#reports">Open reports</a><a href="#account">Account</a></p>`;
+  injuryDesk($("injuries"));
   $("charts").append(dayChart("Visitors each day", s.daily, "visitors", ["visitor", "visitors"], "No visitors counted yet. This fills in as people visit."), dayChart("New accounts each day", s.daily, "signups", ["new account", "new accounts"], `No new accounts in the last ${range} days.`));
 }

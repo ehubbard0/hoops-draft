@@ -38,7 +38,7 @@ function refreshSoon(today) {
 const schoolSpot = (p) => [esc(p.team), esc(spotName(p.position))].filter(Boolean).join(" &middot; ");
 function faceOff(a, b, colors, days = "") {
   const head = (x, o) => (x ? `<div>${teamLogo(x.team)}<b>${esc(x.team.name)}</b><strong class="${o && x.total > o.total ? "up" : ""}">${x.total.toFixed(1)}</strong>${x.used === undefined ? "" : `<small>${x.usedText || `${x.used} of ${STARTS} starts used`}</small>`}</div>` : `<div class="dim"><b>Bye week</b></div>`);
-  const half = (r, x) => (r ? `<a class="half" href="#player-${Number(r.id)}">${badge(r.p, colors)}<span><b>${esc(lastName(r.p.name))}</b><small>${schoolSpot(r.p)}</small><small>${r.note || count(r.games, "game")}${r.captain ? ` <i class="cap">Captain</i>` : ""}</small></span></a><strong>${r.played === false ? "-" : r.points.toFixed(1)}</strong>`
+  const half = (r, x) => (r ? `<a class="half" href="#player-${Number(r.id)}">${badge(r.p, colors)}<span><b>${esc(lastName(r.p.name))}${hurtTag(r.id)}</b><small>${schoolSpot(r.p)}</small><small>${r.note || count(r.games, "game")}${r.captain ? ` <i class="cap">Captain</i>` : ""}</small></span></a><strong>${r.played === false ? "-" : r.points.toFixed(1)}</strong>`
     : `<span class="half dim">${x ? (x.hidden ? "Hidden" : x.blank ? "" : "Open spot") : ""}</span><strong class="dim">${x && !x.blank ? "-" : ""}</strong>`);
   const rows = (key, n) => Array.from({ length: n }, (_, i) => `<div class="duel">${half(a[key][i], a)}${half(b?.[key][i], b)}</div>`).join("");
   const size = (key) => Math.max(a[key].length, b?.[key].length || 0), sat = size("bench");
