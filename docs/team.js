@@ -157,7 +157,7 @@ async function matchView(league, teams, w, teamId, me) {
   $("app").innerHTML = `${front && plan.champion ? `<section class="champ"><h2>${esc(plan.champion.name)} won the title</h2><p>Season complete.</p></section>` : front && plan.over ? `<section class="champ"><h2>Season complete</h2></section>` : ""}
   ${offers ? `<a class="alert" href="#trades/${id}">${offers === 1 ? "You have a trade offer" : `You have ${offers} trade offers`} &rarr;</a>` : ""}
   <div class="week-head"><h1>${weekName(plan, w)}</h1><p>${pair[2] ? `${pair[2]}<br>` : ""}${shortDate(start)} to ${shortDate(stop)}</p><div class="arrows">${nav(w - 1, "&larr;", "Week before")}${nav(w + 1, "&rarr;", "Week after")}</div></div>
-  ${plan.w > 0 && front && !plan.over && new Date(day(current)).getUTCDay() % 6 < 3 && new Date(day(current)).getUTCDay() ? `<a class="alert calm" href="#recap/${id}/${plan.w - 1}">${weekName(plan, plan.w - 1)} recap is in &rarr;</a>` : w < plan.w ? `<p><a href="#recap/${id}/${w}">Read the recap</a></p>` : ""}
+  ${plan.w > 0 && front && !plan.over && new Date(day(current)).getUTCDay() % 6 < 3 && new Date(day(current)).getUTCDay() ? `<a class="alert calm" href="#recap/${id}/${plan.w - 1}">${weekName(plan, plan.w - 1)} recap is in &rarr;</a>` : w < plan.w ? `<p><a class="pill" href="#recap/${id}/${w}">Read the recap</a></p>` : ""}
   ${myTeam && front ? firstTip("match", "This is your game for the week. The team with more points on Sunday night wins.") : ""}${gameStrip(strip)}
   ${faceOff(cols[0], cols[1] || null, colors, dayTabs)}
   <div id="moments"${night.all ? ` class="all"` : ""}>${night.feed}</div>
@@ -166,7 +166,7 @@ async function matchView(league, teams, w, teamId, me) {
   <p class="dim">${lock ? "One game from each starter counts: the one their manager locks in, or their last one. The captain earns 1.5 times." : league.lineup ? "Each team's first 10 starts of the week count, and the captain earns 1.5 times." : "Each team's best 5 count."} Scores update during games.</p>
   ${live ? liveStamp(today) : ""}`;
   if (extras) {
-    $("aside").innerHTML = `<h2>Standings</h2>${standingsTable(league, teams, totals, plan, true)}<p><a href="#table/${id}">See the league</a></p>${extras.length ? `<h2>Just happened</h2>${extras.join("")}` : ""}`;
+    $("aside").innerHTML = `<h2>Standings</h2>${standingsTable(league, teams, totals, plan, true)}<p><a class="pill" href="#table/${id}">See the league</a></p>${extras.length ? `<h2>Just happened</h2>${extras.join("")}` : ""}`;
     $("aside").hidden = false;
   }
   if (live) refreshSoon(today);

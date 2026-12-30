@@ -134,8 +134,9 @@ async function myWeek(main) {
     days: !l.lineup ? null : weekDays(from).map((d) => ({ d, mine: earned(own, d), theirs: earned(foe, d), games: games.filter((g) => g.game_date === d && on.some((s) => s.team_id === own.id && s.players.team === g.team)).length ? on.filter((s) => s.team_id === own.id && games.some((g) => g.game_date === d && g.team === s.players.team)).length : 0 })),
     captain: !l.lineup ? undefined : who(lead) ? { p: who(lead), bonus: lines.filter((s) => s.team_id === own.id && s.captain && s.counts).reduce((n, s) => n + Number(s.fp) / 2, 0) } : null,
     heat: hot && last.length > 1 ? { p: who(hot.id), up: hot.heat > 0 && hot.games >= 5, last: last.reverse() } : null,
-    // Before anyone has scored, the best player on each side by projection.
-    stars: [own, foe].map((t) => on.filter((s) => s.team_id === t.id && hurtNow(s.player_id)?.status !== "out").map((s) => ({ id: s.player_id, p: s.players, points: expect(s.player_id) })).sort((x, y) => y.points - x.points)[0]),
+    // The top three on each side: points this week, and projections for before anyone has scored.
+    scorers: [own, foe].map((t) => points.filter((s) => s.team_id === t.id && Number(s.points) > 0).map((s) => ({ id: s.player_id, p: spots.find((x) => x.player_id === s.player_id)?.players, points: Number(s.points) })).filter((s) => s.p).sort((x, y) => y.points - x.points).slice(0, 3)),
+    stars: [own, foe].map((t) => on.filter((s) => s.team_id === t.id && hurtNow(s.player_id)?.status !== "out").map((s) => ({ id: s.player_id, p: s.players, points: expect(s.player_id) })).sort((x, y) => y.points - x.points).slice(0, 3)),
   };
 }
 
@@ -177,14 +178,14 @@ function boardHtml(main, day, next, around, week) {
   const shine = (p) => `--glow:${glow(hex(colors.get(p.team)?.color) || "#3a424d")}`;
   const before = easternDay() < main.game.from, starts = before ? `Starts ${weekday(main.game.from, "long")}` : "";
 
-  // My best player against theirs.
-  const scored = !!(day.best || day.rival), [star, foe] = scored ? [day.best, day.rival] : week?.stars || [], [glowA, litA, glowB, litB] = matchLights(main.game.a, main.game.b);
-  const fighter = (s, t) => (s ? `<span>${badge(s.p, colors)}<b>${esc(lastName(s.p.name))}</b><small>${esc(t.name)}</small><strong>${s.points.toFixed(1)}</strong></span>` : `<span>${teamLogo(t, true)}<b>${esc(t.name)}</b><small>Nobody has scored yet</small></span>`);
-  const soon = (s) => {
-    const now = list.find((x) => x.p.id === s.p.id && !x.over && x.g), g = now?.g || s.next;
-    return g ? `${esc(lastName(s.p.name))} plays ${now ? "today" : nextDay(g.game_date).replace("Tomorrow", "tomorrow")} ${versusText(g)}` : "";
-  };
-  const duel = star || foe ? tile(`league-${id}`, "t-duel", `${top("Your best against theirs", small(scored ? "Points this week" : "Projected"))}<span class="duel2">${fighter(star, main.game.a)}<i>vs</i>${fighter(foe, main.game.b)}</span><span>${scored && star ? soon(star) : ""}</span>`, `--glow:${glowA};--lit:${litA};--glow2:${glowB};--lit2:${litB}`) : null;
+  // My top three against theirs, with bars that meet in the middle.
+  const [glowA, litA, glowB, litB] = matchLights(main.game.a, main.game.b), one = [day.best, day.rival].map((s) => (s ? [s] : []));
+  const scored = !!(week?.scorers.some((x) => x.length) || day.best || day.rival), [ours, theirs] = !scored ? week?.stars || [[], []] : week?.scorers.some((x) => x.length) ? week.scorers : one;
+  const high3 = Math.max(1, ...[...ours, ...theirs].map((s) => s.points)), rowsUp = Math.max(ours.length, theirs.length);
+  const side3 = (s) => (s ? `<span>${badge(s.p, colors)}<span><b>${esc(lastName(s.p.name))}</b><strong>${s.points.toFixed(1)}</strong></span><i style="width:${Math.max(3, 100 * s.points / high3).toFixed(0)}%"></i></span>` : "<span></span>");
+  const total = (x) => x.reduce((n, s) => n + s.points, 0), edge = total(ours) - total(theirs), many = `top ${scored ? "scorer" : "player"}${rowsUp > 1 ? "s" : ""}`;
+  const verdict = Math.abs(edge) < 0.05 ? "Dead even." : `${edge > 0 ? "Your" : "Their"} ${many} ${rowsUp > 1 ? "are" : "is"} ${scored ? "" : "projected "}${Math.abs(edge).toFixed(1)} ahead.`;
+  const duel = rowsUp ? tile(`league-${id}`, "t-duel", `${top(scored ? "Top scorers" : "Players to watch", small(scored ? "Points this week" : "Projected a game"))}<span class="names3"><b>${esc(main.game.a.name)}</b><b>${esc(main.game.b.name)}</b></span><span class="duel3">${Array.from({ length: rowsUp }, (_, i) => side3(ours[i]) + side3(theirs[i])).join("")}</span><span>${verdict}</span>`, `--glow:${glowA};--lit:${litA};--glow2:${glowB};--lit2:${litB}`) : null;
 
   // Each day's points for both teams, and how many of my players have a game on the days to come.
   const today = easternDay(), most = Math.max(1, ...(week?.days || []).flatMap((x) => [x.mine, x.theirs])), tall = (n) => `<i style="height:${Math.max(4, 100 * n / most).toFixed(0)}%"></i>`;
@@ -216,7 +217,7 @@ function boardHtml(main, day, next, around, week) {
 
   const seats = Array.from({ length: 8 }, (_, i) => `<i${i < next.people ? ' class="in"' : ""}></i>`).join("");
   const draft = next.at ? tile(next.mine ? `league-${next.mine}` : "start", "draft", `<span class="tile-top"><b>${next.mine ? "Your public draft" : "Public draft"}</b><small id="until">${untilText(next.at)}</small></span><strong>${clockTime(next.at)}</strong>
-    <span class="seats"><span aria-hidden="true">${seats}</span><small>${Math.min(8, next.people || 0)} of 8 in</small></span><span>${next.mine ? `Drafts ${draftDay(next.at)}` : `<u>Join for ${draftDay(next.at)}</u>`}</span>`) : null;
+    <span class="seats"><span aria-hidden="true">${seats}</span><small>${Math.min(8, next.people || 0)} of 8 in</small></span><span>${next.mine ? `Drafts ${draftDay(next.at)}` : `<i class="btn">Join for ${draftDay(next.at)}</i>`}</span>`) : null;
 
   const news = around.news.map((x) => x.replace(/<\/?a\b[^>]*>/g, "")).join(""); // the whole tile is one link already
   const chat = tile(`${unread || !news ? "chat" : "table"}/${id}`, "t-news", `${top("League news", unread ? `<em>${unread > 99 ? "99+" : unread} in chat</em>` : "")}${news ? `<div>${news}</div>` : `<span>${unread ? "Your league is talking." : "No trades or pickups yet. Say hello in the chat."}</span>`}`);

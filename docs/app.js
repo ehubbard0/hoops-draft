@@ -226,7 +226,7 @@ async function leagueView(id, me, w = null, teamId = "") {
     ${boss && n < league.max_teams ? `<label class="check"><input type="checkbox" id="listed"${league.listed ? " checked" : ""}>Let anyone on Heave find and join this league</label>` : ""}
     ${boss ? `<form id="start"><button>Start the draft</button></form>` : ""}</section>
   ${league.mode === "takeover" ? marchCard("Practice while you wait") : ""}
-  <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}${reportTeam(t)}</h3>`).join("")}${reportLeague(league)}</section>`;
+  <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a class="pill small" href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}${reportTeam(t)}</h3>`).join("")}${reportLeague(league)}</section>`;
   if ($("nudge")) remindMe($("nudge"), "We'll tell you when the draft starts.");
   if ($("invite")) $("invite").onclick = () => inviteSheet(league);
   const act = (fn, args) => async () => { await q(sb.rpc(fn, args)); search = ""; render(); };

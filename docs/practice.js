@@ -191,7 +191,7 @@ async function startView(me) {
   <section><h2>Play robots</h2><p>Good for a first season. You and five robots, ready right now.</p><div class="ctas"><button name="how" value="quick">Pick my players for me</button><button name="how" value="draft" class="plain">Draft my own</button></div></section>
   ${publicCard(next, `<button name="how" value="public" class="plain">Join a public league</button>`)}
   <section><h2>Play friends</h2><p>We'll make a league and give you a link to send them.</p><div class="ctas"><select name="max" aria-label="How many teams">${[4, 6, 8, 10, 12].map((n) => `<option value="${n}"${n === 8 ? " selected" : ""}>${n} teams</option>`).join("")}</select><button name="how" value="friends" class="plain">Make a league</button></div><p class="dim">Did a friend send you a link? Open it to join their league.</p></section></form>
-  ${open.length ? `<section><h2>Open to join</h2>${table(["League", "Teams", ""], open.map((l) => [esc(l.name), `${l.teams.length}/${l.max_teams}`, `<a href="#league-${l.id}">View</a>`]))}</section>` : ""}
+  ${open.length ? `<section><h2>Open to join</h2>${table(["League", "Teams", ""], open.map((l) => [esc(l.name), `${l.teams.length}/${l.max_teams}`, `<a class="pill small" href="#league-${l.id}">View</a>`]))}</section>` : ""}
   <p class="plain-links"><a href="#season">All league options</a><a href="#takeover">Takeover, the March game</a>${recall("practiced") ? "" : `<a href="#practice">Practice first</a>`}</p>`;
   const form = $("first"), field = form.elements.team;
   $("other").onclick = () => { name = TEAM_NAMES[(TEAM_NAMES.indexOf(name) + 1) % TEAM_NAMES.length]; field.value = name; };
