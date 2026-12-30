@@ -1,11 +1,13 @@
 // Who is hurt: the tags beside names, and the box where Heave's admins mark players by hand. Uses the helpers in app.js, shell.js and auth.js.
-// The list is short, so every page shares one copy. It comes from supabase/injuries.sql.
+// Players who missed their team's last two games are tagged Inactive without anyone marking them.
+// The lists are short, so every page shares one copy. They come from supabase/injuries.sql.
 const HURT = { out: ["Out", "Not expected to play"], questionable: ["Questionable", "Might not play"] };
-const hurt = { list: new Map(), at: 0, asking: null };
+const hurt = { list: new Map(), inactive: new Set(), at: 0, asking: null };
 function loadHurt() {
-  hurt.asking ||= q(sb.from("injuries_now").select("*"))
-    .then((rows) => { hurt.list = new Map(rows.map((x) => [Number(x.player_id), x])); })
-    .catch(() => {}) // no tags is better than no page
+  hurt.asking ||= Promise.allSettled([ // no tags is better than no page
+    q(sb.from("injuries_now").select("*")).then((rows) => { hurt.list = new Map(rows.map((x) => [Number(x.player_id), x])); }),
+    q(sb.rpc("inactive_players")).then((ids) => { hurt.inactive = new Set(ids); }),
+  ])
     .then(() => { hurt.at = Date.now(); hurt.asking = null; });
   return hurt.asking;
 }
@@ -16,9 +18,10 @@ async function hurtReady() {
   if (first) await Promise.race([asked, new Promise((done) => setTimeout(done, 1500))]);
 }
 const hurtNow = (id) => hurt.list.get(Number(id));
-const hurtTag = (id) => { const x = hurtNow(id), [name, means] = HURT[x?.status] || []; return name ? ` <em class="hurt is-${x.status}" title="${means}">${name}</em>` : ""; };
+const isInactive = (id) => hurt.inactive.has(Number(id)); // the same rule IR uses
+const hurtTag = (id) => { const kind = hurtNow(id)?.status || (isInactive(id) ? "inactive" : ""), [name, means] = HURT[kind] || ["Inactive", "Missed their team's last two games"]; return kind ? ` <em class="hurt is-${kind}" title="${means}">${name}</em>` : ""; };
 // The tag with what's wrong and when we heard, for a player's own page or sheet.
-const hurtLine = (id) => { const x = hurtNow(id); return x ? `<p class="hurt-line">${hurtTag(id)} ${x.note ? `${esc(x.note)}. ` : ""}<span>Updated ${new Date(x.marked_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></p>` : ""; };
+const hurtLine = (id) => { const x = hurtNow(id); return x ? `<p class="hurt-line">${hurtTag(id)} ${x.note ? `${esc(x.note)}. ` : ""}<span>Updated ${new Date(x.marked_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></p>` : isInactive(id) ? `<p class="hurt-line">${hurtTag(id)} <span>Missed their team's last two games</span></p>` : ""; };
 
 // Marking players by hand. Fills `box` with a search and everyone marked now. The database only lets admins save.
 async function injuryDesk(box) {

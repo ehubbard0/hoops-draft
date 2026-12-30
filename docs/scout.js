@@ -229,7 +229,7 @@ async function playersView(id, me) {
     <li><b>Good matchup</b> means players at that position score more than usual against the next opponent.</li>
     <li><b>Hot</b> and <b>Cold</b> compare the last 3 games with the season.</li>
     <li><b>Missed games</b> can mean an injury, so check the news first.</li>
-    <li><b>Out</b> and <b>Questionable</b> are injuries we know about. We add them by hand, so some will be missing.</li></ul></details>`;
+    <li><b>Out</b> and <b>Questionable</b> are injuries we know about. We add them by hand, so some will be missing. <b>Inactive</b> means they missed their team's last two games.</li></ul></details>`;
   const paint = () => {
     $("people").innerHTML = browse.table ? grid() : cards();
     $("more").hidden = rows.length < browse.limit;

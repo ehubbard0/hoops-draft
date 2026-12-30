@@ -22,7 +22,7 @@ function lockColumn(team, list, standing, lines, leader, total, nowWeek) {
   if (!nowWeek) {
     const crew = lines.filter((s) => s.counts && at(s.player_id)).map((s) => ({ ...at(s.player_id), captain: s.captain, points: Number(s.fp) * (s.captain ? 1.5 : 1), played: true,
       on: new Set([s.game_date]), spot: { fp: Number(s.fp), locked: true, playing: false, togo: 0 }, note: `${weekday(s.game_date)}${s.locked ? ", locked in" : ""}` }));
-    return { team, total, crew, five: seat(crew, SEVEN), bench: [] };
+    return { team, total, crew, labels: SEVEN_LABELS, five: seat(crew, SEVEN), bench: [] };
   }
   const show = standing.filter((s) => at(s.player_id)).map((s) => {
     const x = at(s.player_id), fp = s.fp === null ? null : Number(s.fp);
@@ -31,8 +31,11 @@ function lockColumn(team, list, standing, lines, leader, total, nowWeek) {
       on: new Set(lines.filter((l) => l.player_id === x.id && l.counts).map((l) => l.game_date)), spot: { fp, locked: s.locked, playing: s.playing, togo: s.togo } };
   });
   const crew = show.filter((x) => x.starting), locked = crew.filter((x) => x.spot.locked).length;
-  return { team, total, crew, five: seat(crew, SEVEN), bench: show.filter((x) => !x.starting && !x.ir), used: locked, usedText: `${locked} of 7 locked in` };
+  return { team, total, crew, labels: SEVEN_LABELS, five: seat(crew, SEVEN), bench: show.filter((x) => !x.starting && !x.ir), used: locked, usedText: `${locked} of 7 locked in` };
 }
+
+// The lock button. On a touch screen it's a track to swipe across, left to right (see swipe.js). A tap still works everywhere.
+const slideLock = (points, data, cls = "") => `<button type="button" class="slide ${cls}" ${data} aria-label="Lock in ${points}"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 6 6-6 6M13 6l6 6-6 6"/></svg></i><span class="by-mouse">Lock in ${points}</span><span class="by-touch">Swipe to lock in ${points}</span></button>`;
 
 // A sheet that asks before something that can't be taken back.
 function askSure(title, text, yes, act, no = "Not yet", go = false) {
@@ -102,7 +105,7 @@ async function lockView(league, teams, team, today, me) {
   const nextStep = () => {
     const step = (title, text, button) => `<div class="next-step"><p><b>${title}</b><span>${text}</span></p><span class="actions">${button}</span></div>`;
     const keep = starters().filter((p) => canLock(p) && fp(p) >= wait(p)).sort((a, b) => (spot(a).next_at < spot(b).next_at ? -1 : 1))[0];
-    if (keep) return step(`Lock in ${name(keep)}'s ${one(fp(keep) * boost(keep))}?`, `That beats what we'd expect if you wait. They play again ${whenNext(spot(keep).next_at)}.`, `<button type="button" class="cta" data-lock="${Number(keep.id)}">Lock it in</button>`);
+    if (keep) return step(`Lock in ${name(keep)}'s ${one(fp(keep) * boost(keep))}?`, `That beats what we'd expect if you wait. They play again ${whenNext(spot(keep).next_at)}.`, slideLock(one(fp(keep) * boost(keep)), `data-lock="${Number(keep.id)}"`, "cta"));
     const best = bestSeven(), gain = worth(best) - worth(starters()), comes = best.filter((p) => !spot(p).starting);
     if (gain >= 1 && comes.length) return step(`+${gain.toFixed(1)} projected points`, `Start ${comes.slice(0, 2).map(name).join(comes.length > 2 ? ", " : " and ")}${comes.length > 2 ? ` and ${comes.length - 2} more` : ""}.`, `<button type="button" class="cta" id="fill">Fill my starters</button>`);
     const extra = (p) => (p && spot(p).starting ? Number(spot(p).est) / 2 : 0), lead = starters().filter(canLead).sort((a, b) => extra(b) - extra(a))[0], more = extra(lead) - extra(leader());
@@ -121,9 +124,9 @@ async function lockView(league, teams, team, today, me) {
   };
   // Under a starter with a finished game: lock it, and whether we would.
   const under = (p) => {
-    if (!canLock(p)) return missed(p) >= 2 && !spot(p).locked ? `<p class="lock-line"><span class="hot">Missed the last ${missed(p)} games</span>${reserve() ? "" : `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>`}</p>` : "";
+    if (!canLock(p)) return isInactive(p.id) && !spot(p).locked ? `<p class="lock-line"><span class="hot">Missed the last ${Math.max(2, missed(p))} games</span>${reserve() ? "" : `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>`}</p>` : "";
     const gap = (wait(p) - fp(p)) * boost(p);
-    return `<p class="lock-line"><button type="button" class="${gap > 0 ? "plain" : ""}" data-lock="${Number(p.id)}">Lock in ${one(fp(p) * boost(p))}</button><span>${gap > 0 ? `Waiting could add about ${gap.toFixed(1)}` : "A good one to keep"}</span></p>`;
+    return `<p class="lock-line can-lock">${slideLock(one(fp(p) * boost(p)), `data-lock="${Number(p.id)}"`, gap > 0 ? "plain" : "")}<span>${gap > 0 ? `Waiting could add about ${gap.toFixed(1)}` : "A good one to keep"}</span></p>`;
   };
 
   // The game behind a player's score, or their latest one this week. Before they play, their season.
@@ -184,7 +187,7 @@ async function lockView(league, teams, team, today, me) {
   const redo = async (change) => { try { await q(change); await render(); } catch (err) { say(err.message); } };
   const details = (p) => {
     const s = spot(p), box = memberSheet(p, { colors, tiles: playerTiles(p), look: looks.get(p.id), games: plays(p), notes: s.locked ? `<p class="dim">Locked in until Monday, so they can't be benched, dropped or traded.</p>` : "",
-      buttons: s.locked || s.ir ? "" : `${rosterButtons(id)}${missed(p) >= 2 && !reserve() ? `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>` : ""}` });
+      buttons: s.locked || s.ir ? "" : `${rosterButtons(id)}${isInactive(p.id) && !reserve() ? `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>` : ""}` });
     box.addEventListener("click", tap);
   };
   function tap(e) {
@@ -212,7 +215,10 @@ async function lockView(league, teams, team, today, me) {
     value: (p) => (fp(p) !== null ? [one(fp(p) * boost(p)), spot(p).togo || spot(p).playing ? "so far" : "final"] : spot(p).togo || spot(p).playing ? [one(p.proj * boost(p)), "proj"] : ["-", ""]),
     swap, sit: (p) => swap(null, p), canCaptain: canLead, setCaptain: lead,
   });
-  for (const x of ["plan", "five", "ir"]) $(x).addEventListener("click", tap);
+  for (const x of ["plan", "five", "ir"]) {
+    $(x).addEventListener("click", tap);
+    $(x).addEventListener("slid", (e) => { const p = find(Number(e.target.dataset.lock)); if (p && canLock(p)) lock(p); });
+  }
   draw();
   refreshSoon(now);
 }

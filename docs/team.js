@@ -32,20 +32,40 @@ function refreshSoon(today) {
   if (today.size) timer = setTimeout(() => (document.hidden || $("sheet") || document.querySelector(".spots .picked") ? refreshSoon(today) : render()), [...today.values()].some((g) => g.starts_at && new Date(g.starts_at) < Date.now()) ? 60000 : 300000);
 }
 
+// When there are no set spots, line up guards with guards and big men with big men, best first. Whoever is left over faces each other.
+function pairUp(left, right = []) {
+  const out = [], rest = [[], []], kind = (r) => spotKind(r.p.position);
+  for (const k of ["G", "B"]) {
+    const [x, y] = [left, right].map((list) => list.filter((r) => r && kind(r) === k)), n = Math.min(x.length, y.length);
+    for (let i = 0; i < n; i++) out.push([x[i], y[i], KIND_NAME[k]]);
+    rest[0].push(...x.slice(n)); rest[1].push(...y.slice(n));
+  }
+  [left, right].forEach((list, i) => rest[i].push(...list.filter((r) => r && !kind(r))));
+  for (let i = 0; i < Math.max(rest[0].length, rest[1].length); i++) {
+    const x = rest[0][i], y = rest[1][i];
+    out.push([x, y, (x && y ? "" : KIND_NAME[kind(x || y)]) || "Any"]);
+  }
+  return out;
+}
+const KIND_NAME = { G: "G", B: "F/C" };
+
 // Two teams face to face: the score on top, then their players in pairs.
-// Each side is { team, total, five, bench, hidden }, with players as { id, p, points, games, captain, note }.
+// Each side is { team, total, five, bench, hidden, labels }, with `labels` naming the spots when `five` is in spot order, and players as { id, p, points, games, captain, note }.
 // "Kentucky · C": the school first, since a jersey's colors don't always give it away.
 const schoolSpot = (p) => [esc(p.team), esc(spotName(p.position))].filter(Boolean).join(" &middot; ");
 function faceOff(a, b, colors, days = "") {
   const head = (x, o) => (x ? `<div>${teamLogo(x.team)}<b>${esc(x.team.name)}</b><strong class="${o && x.total > o.total ? "up" : ""}">${x.total.toFixed(1)}</strong>${x.used === undefined ? "" : `<small>${x.usedText || `${x.used} of ${STARTS} starts used`}</small>`}</div>` : `<div class="dim"><b>Bye week</b></div>`);
-  const half = (r, x) => (r ? `<a class="half" href="#player-${Number(r.id)}">${badge(r.p, colors)}<span><b>${esc(lastName(r.p.name))}${hurtTag(r.id)}</b><small>${schoolSpot(r.p)}</small><small>${r.note || count(r.games, "game")}${r.captain ? ` <i class="cap">Captain</i>` : ""}</small></span></a><strong>${r.played === false ? "-" : r.points.toFixed(1)}</strong>`
-    : `<span class="half dim">${x ? (x.hidden ? "Hidden" : x.blank ? "" : "Open spot") : ""}</span><strong class="dim">${x && !x.blank ? "-" : ""}</strong>`);
-  const rows = (key, n) => Array.from({ length: n }, (_, i) => `<div class="duel">${half(a[key][i], a)}${half(b?.[key][i], b)}</div>`).join("");
+  const half = (r, x) => (r ? `<a class="half" href="#player-${Number(r.id)}">${badge(r.p, colors)}<span><b>${esc(lastName(r.p.name))}${hurtTag(r.id)}</b><small>${esc(r.p.team)}${spotName(r.p.position) ? `<span class="own"> &middot; ${esc(spotName(r.p.position))}</span>` : ""}</small><small>${r.note || count(r.games, "game")}${r.captain ? ` <i class="cap">Captain</i>` : ""}</small></span></a>`
+    : `<span class="half dim">${x ? (x.hidden ? "Hidden" : x.blank ? "" : "Open spot") : ""}</span>`);
+  const score = (r, x) => (r ? `<strong>${r.played === false ? "-" : r.points.toFixed(1)}</strong>` : `<strong class="dim">${x && !x.blank ? "-" : ""}</strong>`);
+  // The position goes in the middle, between the two scores.
+  const duel = ([r, o, spot], x, y) => `<div class="duel${spot === "Any" ? " any" : ""}">${half(r, x)}${score(r, x)}<i class="at">${spot}</i>${score(o, y)}${half(o, y)}</div>`;
+  const rows = (n) => (a.labels ? Array.from({ length: n }, (_, i) => [a.five[i], b?.five[i], a.labels[i]]) : pairUp(a.five, b?.five)).map((r) => duel(r, a, b)).join("");
   const size = (key) => Math.max(a[key].length, b?.[key].length || 0), sat = size("bench");
   const starters = a.hidden && (!b || b.hidden) ? 0 : size("five");
-  return `<section class="face"><div class="face-top">${head(a, b)}<i>vs</i>${head(b, a)}</div>${b && (days || (!a.hidden && !b.hidden)) ? `<div id="odds"></div>` : ""}${days}${rows("five", starters)}</section>
+  return `<section class="face"><div class="face-top">${head(a, b)}<i>vs</i>${head(b, a)}</div>${b && (days || (!a.hidden && !b.hidden)) ? `<div id="odds"></div>` : ""}${days}${starters ? rows(starters) : ""}</section>
   ${[a, b].filter((x) => x?.hidden).map((x) => `<p class="dim">${esc(x.team.name)}: ${x.hidden}</p>`).slice(0, a.hidden && a.hidden === b?.hidden ? 0 : 2).join("")}${a.hidden && a.hidden === b?.hidden ? `<p class="dim">Both teams: ${a.hidden}</p>` : ""}
-  ${sat ? `<details class="sat"${document.querySelector(".sat")?.open ? " open" : ""}><summary>Bench</summary>${Array.from({ length: sat }, (_, i) => `<div class="duel">${half(a.bench[i], null)}${half(b?.bench[i], null)}</div>`).join("")}</details>` : ""}`;
+  ${sat ? `<details class="sat"${document.querySelector(".sat")?.open ? " open" : ""}><summary>Bench</summary>${pairUp(a.bench, b?.bench).map((r) => duel(r, null, null)).join("")}</details>` : ""}`;
 }
 // The rest of the league's games, smaller.
 const miniMatch = (href, a, b, pts, label) => {
@@ -120,12 +140,12 @@ async function matchView(league, teams, w, teamId, me) {
     waiting.sort((a, b) => ((plays(a, current).starts_at || "") < (plays(b, current).starts_at || "") ? -1 : 1)).slice(0, Math.max(0, STARTS - used)).forEach((x) => x.on.add(current));
     const base = { team: t, total: plan.pts(t, w), crew: list, used };
     if (!d) { const seen = list.map((x) => ({ ...x, note: "" })); return { ...base, blank: true, five: seen.filter((x) => x.games), bench: seen.filter((x) => !x.games) }; }
-    if (d > current && t !== myTeam) return { ...base, five: [], bench: [], hidden: `this five shows up on ${weekday(d, "long")}.` };
+    if (d > current && t !== myTeam) return { ...base, labels: FIVE_LABELS, five: [], bench: [], hidden: `this five shows up on ${weekday(d, "long")}.` };
     const five = fiveOn(sets, all, d), show = list.filter((x) => d >= x.from && (!x.to || d < x.to)).map((x) => {
       const s = own.find((y) => y.player_id === x.id && y.game_date === d), g = plays(x, d);
       return { ...x, played: !!s, points: Number(s?.fp || 0) * (x.captain ? 1.5 : 1), note: `${gameLine(g, current, today.get(x.p.team))}${s?.started && !s.counts ? `, past the 10` : ""}` };
     });
-    return { ...base, five: seat(five.map((x) => show.find((y) => y.id === x)).filter(Boolean)), bench: show.filter((x) => !five.includes(x.id) && (x.played || plays(x, d))) };
+    return { ...base, labels: FIVE_LABELS, five: seat(five.map((x) => show.find((y) => y.id === x)).filter(Boolean)), bench: show.filter((x) => !five.includes(x.id) && (x.played || plays(x, d))) };
   };
 
   const nav = (k, label, text) => (k >= 0 && k <= last ? `<a href="#match/${id}/${k}/${team.id}" aria-label="${text}">${label}</a>` : `<span aria-hidden="true">${label}</span>`);
@@ -172,7 +192,7 @@ function helpView() {
   ${card("Draft", "<p>Teams take turns picking 11 players, or 8 in Takeover. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p><p><a href=\"#mock\">Try a mock draft</a> against robots first. It doesn't count, and you don't need an account.</p>")}
   ${card("Scoring", table(["Stat", "Fantasy points"], [["Point", "1"], ["Rebound", "1.2"], ["Assist", "1.5"], ["Steal", "3"], ["Block", "3"], ["Turnover", "-1"]]))}
   ${card("Your week", `<p>Each Monday to Sunday you play one other team. You start 7 players: 3 guards, 3 forwards or centers, and 1 of any position. <b>One game from each starter counts.</b></p>
-  <p>After a starter's game ends, you choose. <b>Lock it in</b>, and that score is safe for the week. Or wait for their next game and hope for better. Once their next game tips off, it's too late to go back.</p>
+  <p>After a starter's game ends, you choose. <b>Lock it in</b>, and that score is safe for the week. On a phone, swipe left to right across the player. Or wait for their next game and hope for better. Once their next game tips off, it's too late to go back.</p>
   <p>A lock can't be undone or moved, and that player stays in your starters until Monday. If you never lock anyone in, the last game they played for you counts. A game they sit out doesn't.</p>
   <p>A player has to be starting before their game tips off for it to count. You can swap starters and bench players any time, unless one is locked in. If you bench someone who already played, you lose that score.</p>
   <p>Pick one captain a week, before their first game. Their score is worth 1.5 times.</p>`)}

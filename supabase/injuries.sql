@@ -34,3 +34,23 @@ begin
 end $$;
 revoke execute on function public.set_injury from public, anon, authenticated;
 grant execute on function public.set_injury to authenticated;
+
+-- Players who missed their team's last two games, by the same rule as missed_games, which decides who can go on IR.
+-- Worked out for everyone every 10 minutes, so pages only have to look it up.
+create materialized view public.inactive as
+with last_on as (select player_id, max(game_date) d from game_stats group by 1),
+games as (
+  select distinct p.team, g.game_id, g.game_date from game_stats g join players p on p.id = g.player_id
+  where g.game_date < et_now()::date or exists (select from final_games f where f.game_id = g.game_id)
+)
+select p.id player_id from players p left join last_on l on l.player_id = p.id join games g on g.team = p.team and g.game_date > coalesce(l.d, '-infinity')
+group by p.id having count(distinct g.game_id) >= 2;
+create unique index on public.inactive (player_id);
+revoke all on public.inactive from public, anon, authenticated;
+
+-- One list, because there can be more of them than the 1,000 rows a page can ask for.
+create function public.inactive_players() returns json language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(player_id), '[]') from inactive $$;
+revoke execute on function public.inactive_players from public, anon, authenticated;
+grant execute on function public.inactive_players to anon, authenticated;
+select cron.schedule('inactive', '*/10 * * * *', 'refresh materialized view concurrently public.inactive');

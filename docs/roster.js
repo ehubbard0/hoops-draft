@@ -51,7 +51,7 @@ const seasonStats = (ids) => (ids.length ? q(sb.from("scouting").select("id, mis
 //   setCaptain(p), canCaptain(p), captain()   only in games with a captain
 function rosterList(box, o) {
   let pick = null; // the player waiting for a partner
-  const spots = o.spots || SPOTS, labels = o.labels || ["G", "G", "F/C", "F/C", "Any"];
+  const spots = o.spots || SPOTS, labels = o.labels || FIVE_LABELS;
   const locked = (p) => !!o.locked?.(p), on = (p) => o.five().includes(p);
   const allowed = (comes, sits) => !locked(comes) && !(sits && locked(sits)) && o.ok([...o.five().filter((p) => p !== sits), comes]);
   const pairs = (p) => pick && p !== pick && on(p) !== on(pick) && (on(p) ? allowed(pick, p) : allowed(p, pick));

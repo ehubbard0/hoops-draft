@@ -252,11 +252,12 @@ header .mine{margin-left:auto}
   .menu-head{display:grid;justify-items:start;gap:6px;padding:0 18px 12px}.menu-head .switch b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere}
   #menu a:not(.logo){display:flex;align-items:center;gap:12px;min-height:46px;padding:0 16px;color:var(--dim);font:600 16px var(--head);text-decoration:none}
   #menu a:not(.logo):hover{color:var(--ink)}#menu a:not(.logo){margin:0 8px;padding:0 10px;border-radius:12px}#menu a.on:not(.logo){background:#ffffff24;color:var(--ink)}#menu :is(.dot,.pip){margin-left:auto}
-  #menu .menu-part{display:block;margin:20px 18px 4px;color:var(--dim);font:600 13px/1.4 var(--head);letter-spacing:0}
-  .menu-leagues{display:block}#menu .menu-league span{flex:1;min-width:0}.menu-league b,.menu-league small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#menu .menu-league{padding-block:7px;line-height:1.35}.menu-league span>b{color:var(--ink);font-weight:700}.menu-league small{font-size:14px;font-weight:500;color:var(--dim)}.menu-league small b{display:inline;color:var(--ink);font-weight:700}
+  #menu .menu-part{display:block;margin:0 18px 8px;color:var(--dim);font:600 13px/1.4 var(--head);letter-spacing:0}
+  /* Thin lines set your leagues apart from the rest, and each league gets some air. */
+  .menu-leagues{display:block;margin:12px 0;padding:18px 0 14px;border:solid var(--line);border-width:1px 0}.menu-tabs+.menu-league,.menu-league+.menu-league{margin-top:8px!important}#menu .menu-league span{flex:1;min-width:0}.menu-league b,.menu-league small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#menu .menu-league{padding-block:7px;line-height:1.35}.menu-league span>b{color:var(--ink);font-weight:700}.menu-league small{font-size:14px;font-weight:500;color:var(--dim)}.menu-league small b{display:inline;color:var(--ink);font-weight:700}
   .menu-all{display:flex;align-items:center;gap:12px;width:calc(100% - 16px);margin:0 8px;padding:0 10px;border:0;border-radius:12px;background:none;color:var(--dim);font:600 14px var(--head)}.menu-all:hover{color:var(--ink)}
-  .menu-tabs{margin:0 0 8px 18px;border-left:1px solid var(--line)}#menu .menu-tabs a{min-height:42px;font-size:15px}
-  .menu-foot{display:block;margin-top:auto;padding-top:20px}.menu-foot a:not(.logo){font-size:15px!important}
+  .menu-tabs{margin:4px 0 10px 18px;border-left:1px solid var(--line)}#menu .menu-tabs a{min-height:42px;font-size:15px}
+  .menu-foot{display:block;margin-top:auto;padding-top:12px}.menu-foot::before{content:"";display:block;margin-bottom:12px;border-top:1px solid var(--line)}.menu-foot a:not(.logo){font-size:15px!important}
   body.side #sheet{margin:auto}
 }
 @media(min-width:1180px){
@@ -316,14 +317,14 @@ h2.part{margin:28px 0 10px}
 .face{padding:0;margin:0 0 12px;overflow:hidden}.face-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:14px}
 .face-top i{font:700 15px var(--head);color:var(--dim)}.face-top>div{display:grid;justify-items:start;gap:2px;overflow-wrap:anywhere}.face-top>div:last-child{justify-items:end;text-align:right}
 .face-top b{line-height:1.2;margin-top:4px}.face-top strong{white-space:nowrap;font:800 clamp(52px,16vw,72px)/1 var(--head);font-stretch:75%;letter-spacing:-.02em;color:var(--lit)}.face-top>div:last-child strong{color:var(--lit2)}
-.duel{display:grid;grid-template-columns:minmax(0,1fr) 46px 46px minmax(0,1fr);align-items:center;border-top:1px solid var(--line);padding:0 12px}
-.duel>*:nth-child(3){order:4}.duel>*:nth-child(4){order:3;text-align:left;padding-left:6px;border-left:1px solid var(--line)}
-.duel strong{font:800 17px var(--head);text-align:right;padding-right:6px}
+.duel{display:grid;grid-template-columns:minmax(0,1fr) 48px 44px 48px minmax(0,1fr);align-items:center;border-top:1px solid var(--line);padding:0 12px}
+.duel .at{justify-self:center;min-width:38px;padding:2px 5px;background:#ffffff2e;border-radius:6px;font:800 13px/1.5 var(--head);text-align:center}
+.duel strong{font:800 17px var(--head);text-align:right;padding-right:6px}.duel>.at+strong{text-align:left;padding:0 0 0 6px}
 .half{display:flex;align-items:center;gap:8px;min-width:0;min-height:58px;color:var(--ink);text-decoration:none}.half>span:last-child{min-width:0}
-.half b{display:block;font-weight:600;font-size:15px;line-height:1.2;overflow-wrap:anywhere}.half small{display:block;color:var(--dim);font-size:13px;line-height:1.3}.half.dim{color:var(--dim)}
-.duel>.half:nth-child(3){flex-direction:row-reverse;text-align:right}
+.own{white-space:nowrap}.half b{display:block;font-weight:600;font-size:15px;line-height:1.2;overflow-wrap:anywhere}.half small{display:block;color:var(--dim);font-size:13px;line-height:1.3}.half.dim{color:var(--dim)}
+.duel>.half:last-child{flex-direction:row-reverse;text-align:right}
 .cap{background:var(--ink);color:var(--on);border-radius:5px;font-style:normal;font-weight:600;padding:0 6px;white-space:nowrap}
-@media(max-width:480px){.duel .badge{width:32px;height:33px}.half{gap:6px}.half b{font-size:14px}.half small{font-size:12px}.duel{grid-template-columns:minmax(0,1fr) 40px 40px minmax(0,1fr);padding:0 8px}.duel strong{font-size:16px;padding-right:4px}.duel>*:nth-child(4){padding-left:4px}}
+.face,.sat{container-type:inline-size}@container (max-width:450px){.duel .badge{width:28px;height:29px}.half{gap:6px}.half b{font-size:14px}.half small{font-size:12px}.duel{grid-template-columns:minmax(0,1fr) 33px 30px 33px minmax(0,1fr);column-gap:4px;padding-inline:6px}.duel strong{font-size:15px;padding-right:4px}.duel>.at+strong{padding-left:4px}.duel .at{min-width:28px;padding:2px 0;font-size:12px}.duel:not(.any) .own{display:none}}
 .sat{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--card);margin-bottom:12px}.sat summary,.fold summary{cursor:pointer;font-weight:700;padding:11px 14px}.sat .duel{opacity:.75}
 .minis{display:grid;gap:10px}@media(min-width:720px){.minis{grid-template-columns:1fr 1fr}}.minis .match,.rounds .match{margin:0;background:var(--card)}.minis .match b,.rounds .match b{font-size:22px}.minis .match div,.rounds .match div{font-size:17px}
 .match small{border:0!important;background:var(--raise)}
@@ -432,7 +433,7 @@ details.starts{display:block}.starts summary{position:relative;padding-right:30p
 .check{display:flex;align-items:center;gap:10px;margin:14px 0;font-weight:500}.check input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--lit)}
 /* Schools */
 .so-far small{display:block;color:var(--dim);font-size:13px;font-weight:400}
-@media(max-width:360px){.duel{grid-template-columns:minmax(0,1fr) 34px 34px minmax(0,1fr)}.duel strong{font-size:15px}.duel .half{flex-direction:column;align-items:flex-start;gap:2px;padding:6px 0}.duel>.half:nth-child(3){flex-direction:column;align-items:flex-end}}
+@container (max-width:330px){.duel{grid-template-columns:minmax(0,1fr) 32px 30px 32px minmax(0,1fr);column-gap:2px}.duel strong{font-size:15px}.duel .half{flex-direction:column;align-items:flex-start;gap:2px;padding:6px 0}.duel>.half:last-child{flex-direction:column;align-items:flex-end}}
 /* Safety */
 .report{font-size:14px;font-weight:400;color:var(--dim);min-height:44px;padding:0 4px}.teamhead .report{margin-left:auto}.fold .report{margin:4px 0}
 #report fieldset{border:0;padding:0;margin:0 0 16px}#report legend{font-weight:600;padding:0}#report .more{display:grid;gap:6px;font-weight:600}
@@ -524,10 +525,21 @@ i.who{flex:none;width:30px;font-style:normal}.bubble{display:inline-block;max-wi
 .minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 12px;margin:16px 0}.minis button{display:block;min-width:0;padding:0;border:0;border-radius:12px;background:none;color:var(--ink);text-align:center;font:400 14px/1.3 var(--head)}.minis canvas{display:block;width:100%;height:auto;aspect-ratio:4/5;margin-bottom:8px;border-radius:12px;background:var(--card)}.minis b,.minis small{display:block;overflow-wrap:anywhere}.minis b{font-size:15px}.minis small{color:var(--dim);font-size:13px}
 .minis.row{display:flex;overflow-x:auto;gap:10px;margin:0 -4px;padding:4px 4px 10px;scrollbar-width:thin}.minis.row button{flex:0 0 92px}.minis [aria-pressed=true] canvas{outline:3px solid var(--ink);outline-offset:1px}.card-sheet .card-wait,.card-sheet canvas{margin-top:44px}
 .levels button{display:block;min-height:0;margin:-10px -4px;width:calc(100% + 8px);padding:10px 0;border:0;border-radius:8px;background:none;color:inherit;font:inherit}.levels li:has([aria-pressed=true]){background:var(--raise);border-color:var(--ink);border-top-color:var(--lv)}.link-text{overflow-wrap:anywhere;font-weight:700}.actions:has([data-do]){display:flex;flex-wrap:wrap;gap:8px}
+/* Swipe to lock in: a button with a mouse, a track to swipe across on a touch screen */
+.slide i,.by-touch.by-touch.by-touch{display:none}
+@media(hover:none) and (pointer:coarse){.by-mouse{display:none}.by-touch.by-touch.by-touch{display:inline}
+.next-step,.spots li{touch-action:pan-y}.next-step .actions:has(.slide){flex:1 1 100%;flex-wrap:nowrap}.can-lock{flex-wrap:wrap}.can-lock>span{flex:1 1 100%}
+button.slide.slide{--at:0;--knob:var(--ink);position:relative;flex:1 1 auto;width:100%;min-height:52px;padding:4px 12px 4px 56px;overflow:hidden;background:#0e0f12cc;border:1px solid var(--edge);color:var(--ink);font-size:16px;text-align:center;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button.slide.cta{--knob:var(--go)}
+.slide::before{content:"";position:absolute;inset:0 auto 0 0;width:calc(52px + (100% - 52px)*var(--at));border-radius:99px;background:var(--knob);opacity:.35;transition:width .2s ease-out}
+.slide i{display:grid;place-items:center;position:absolute;top:3px;bottom:3px;left:calc(3px + (100% - 50px)*var(--at));width:44px;border-radius:99px;background:var(--knob);transition:left .2s ease-out}
+.slide svg{width:22px;height:22px;fill:none;stroke:var(--on);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.slide>span{position:relative}
+.sliding::before,.sliding i{transition:none}}
 .peek{flex:none;width:96px;min-height:0;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);font:700 13px/1.3 var(--head)}.peek canvas,.peek .badge{display:block;width:96px!important;height:120px!important;border-radius:10px}.peek .badge{padding:22px 14px;box-sizing:border-box;border:1px solid var(--line)}.peek>span:last-child{display:block;margin-top:6px;text-decoration:underline;text-underline-offset:3px}body.drafting .card-sheet .plain-links{display:none}
 
 /* Injury tags, and the box for marking them */
-.hurt{display:inline-block;font:700 13px/1.4 var(--head);padding:0 6px;border-radius:5px;border:1px solid var(--alt);color:var(--alt);vertical-align:middle;white-space:nowrap}.hurt.is-out{background:var(--alt);color:var(--on)}.spots:has(.stat-row) .hurt{font-size:12px}
+.hurt{display:inline-block;font:700 13px/1.4 var(--head);padding:0 6px;border-radius:5px;border:1px solid var(--alt);color:var(--alt);vertical-align:middle;white-space:nowrap}.hurt.is-out{background:var(--alt);color:var(--on)}.hurt.is-inactive{border-color:var(--edge);color:var(--dim)}.spots:has(.stat-row) .hurt{font-size:12px}
 .hurt-line{margin:8px 0 0;font-size:15px}.hurt-line span{color:var(--dim)}
 .hurt-list{list-style:none;margin:8px 0 0;padding:0}.hurt-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin:0;padding:8px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--ink);font:400 16px/1.35 var(--head);text-align:left}.hurt-list button:hover{background:var(--raise)}.hurt-list button>span:not(.badge){flex:1;min-width:0}.hurt-list small{display:block;color:var(--dim)}.hurt-list i{font-style:normal;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 #injuries input{width:100%}#injuries h3{margin-top:18px}.mark-note{display:block;width:100%;margin-top:12px;font-weight:600}.mark-note small{display:block;color:var(--dim);font-weight:400}.mark-note input{width:100%;margin-top:6px}#mark .choice,#mark .sheet-buttons{width:100%}
+@media(max-width:640px){.half .hurt{font-size:12px;font-stretch:75%;padding:0 4px}}

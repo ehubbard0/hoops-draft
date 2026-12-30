@@ -2,6 +2,7 @@
 const spotKind = (pos) => (["G", "PG", "SG"].includes(pos) ? "G" : ["F", "SF", "PF", "C"].includes(pos) ? "B" : "");
 const fits = (list) => list.length <= 5 && ["G", "B"].every((k) => list.filter((p) => spotKind(p.position) === k).length <= 3);
 const SPOTS = [["Guard", "G"], ["Guard", "G"], ["Forward or center", "B"], ["Forward or center", "B"], ["Any position", ""]];
+const FIVE_LABELS = ["G", "G", "F/C", "F/C", "Any"];
 
 // Put five players into the five named spots. A player with no listed position fits anywhere.
 function seat(five, spots = SPOTS) {
