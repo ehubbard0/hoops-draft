@@ -71,8 +71,9 @@ function paintShell(hash) {
   const home = link("home", at.page === "home", "home", user ? "Today" : "Home"), find = link("season", at.page === "season", user ? "plus" : "cup", user ? "New league" : "Leagues");
   const practice = link("practice-games", at.page in DRILLS, "hoop", "Practice"), help = (cls) => link("help", at.page === "help", "help", "How to play", "", cls);
   const account = (cls) => (user ? link("account", at.page === "account", "person", "You", "", cls) : link("signin", at.page in AUTH, "person", "Sign in", "", cls));
-  const matchup = live ? link(`league-${id}`, at.tab === "matchup", "versus", "Matchup") + (team ? link(`squad/${id}`, at.tab === "team", "team", "My team", pip(at.tab !== "team" && needsMe(id, "squad/"))) : "") : "";
-  const rest = live ? link(`players/${id}`, at.tab === "players", "find", "Players")
+  // The same order as Yahoo Fantasy: my team, matchup, players, league.
+  const tabs = live ? (team ? link(`squad/${id}`, at.tab === "team", "team", "My team", pip(at.tab !== "team" && needsMe(id, "squad/"))) : "")
+    + link(`league-${id}`, at.tab === "matchup", "versus", "Matchup") + link(`players/${id}`, at.tab === "players", "find", "Players")
     + `<a href="#table/${id}" class="${at.tab === "table" ? "on" : trading ? "under" : ""}"${at.tab === "table" ? ' aria-current="page"' : ""}>${icon("cup")}<span>League</span>${offerDot("narrow-only")}</a>`
     + (team && league.mode === "season" ? link(`trades/${id}`, trading, "swap", "Trades", offerDot(), "wide-only") : "") + (team ? link(`chat/${id}`, at.tab === "chat", "chat", "Chat", chatDot) : "") : "";
 
@@ -81,7 +82,7 @@ function paintShell(hash) {
   const top3 = mine.slice(0, 3), here = mine.find((t) => t.league_id === id);
   if (here && !top3.includes(here)) top3[2] = here;
   const hidden = mine.filter((t) => !top3.includes(t));
-  const list = (tabs) => {
+  const list = () => {
     const rows = top3.map((t) => row(t.leagues, t === here ? tabs : "")).join("") + (tabs && !here && league ? row(league, tabs) : "")
       + (hidden.length ? `<button type="button" class="menu-all" data-switch aria-haspopup="dialog">See all ${mine.length}${pip(hidden.some((t) => needsMe(t.league_id)))}</button>` : "");
     return rows && `<div class="menu-leagues"><h2 class="menu-part">Your leagues</h2>${rows}</div>`;
@@ -96,8 +97,8 @@ function paintShell(hash) {
     : `<a href="#home" class="logo">Heave</a>${user ? `<nav class="top-extras" aria-label="Help and account">${help("home")}${account("home")}</nav>` : `<nav class="toplinks" aria-label="Main">${home}${find}${practice}${help()}</nav><a href="#signin" class="mine">Sign in</a>`}`;
   const guest = user ? "" : help("narrow-only"); // someone signed out has Sign in at the top, so How to play fits in the bar
   // Computers see the same menu everywhere, and a league's own pages open under its name. Phones swap the bar inside a league.
-  const menu = `<div class="menu-head"><a href="#home" class="logo">Heave</a></div>${away ? home + leagues : `<div class="wide-only">${home}</div>`}${list(matchup + rest)}`
-    + (away ? find + practice + guest : `<div class="wide-only">${find}${practice}</div><div class="narrow-only bar-tabs">${matchup}${rest}</div>`)
+  const menu = `<div class="menu-head"><a href="#home" class="logo">Heave</a></div>${away ? home + leagues : `<div class="wide-only">${home}</div>`}${list()}`
+    + (away ? find + practice + guest : `<div class="wide-only">${find}${practice}</div><div class="narrow-only bar-tabs">${tabs}</div>`)
     + `<div class="menu-foot">${help()}${account()}</div>`;
 
   // Only touch the page when something changed, so a refresh never steals a tap.

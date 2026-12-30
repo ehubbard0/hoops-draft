@@ -238,6 +238,7 @@ header .mine{margin-left:auto}
   #menu{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   #menu :is(a,button){position:relative;flex:1 1 0;min-width:0;padding:0;border-width:3px 0 0;border-radius:0;background:none;display:grid;justify-items:center;align-content:center;gap:2px;min-height:62px;margin-top:-1px;border-top:3px solid transparent;color:var(--dim);font:600 12px var(--head);text-decoration:none}
   #menu a.on,#menu a.under{color:var(--ink);border-color:var(--accent)}#menu .wide-only,#menu .menu-foot{display:none}.bar-tabs{display:contents}
+  body.in-league:not(.drafting){min-height:100dvh;touch-action:pan-y pinch-zoom}
   #menu .dot{position:absolute;top:2px;left:calc(50% + 8px)}#menu .pip{position:absolute;top:7px;left:calc(50% + 11px)}
   body:not(.drafting){padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   body:not(.drafting) #shout{bottom:calc(88px + env(safe-area-inset-bottom))}

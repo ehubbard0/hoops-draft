@@ -143,7 +143,7 @@ async function matchView(league, teams, w, teamId, me) {
     $("aside").hidden = false;
   }
   if (live) refreshSoon(today);
-  swipeGames(strip);
+  showGame();
   paintOdds(cols);
   if (pair[0] && pair[1]) walkIn(`${id}-${w}-${team.id}`);
   const box = $("app").querySelector(".days");
@@ -161,7 +161,7 @@ function helpView() {
   <section><h2>Learn by playing</h2><p>Draft five players and play a week against a robot. It takes about a minute.</p><a class="btn" href="#practice">Try it</a></section>
   ${card("Start", "<p>Create an account, then start a league or open a friend's invite link. You can fill empty spots with robots. The commissioner (whoever made the league) starts the draft.</p>")}
   ${card("Public leagues", "<p>No friends to play with? Join a public league. Eight teams draft together at 9 PM Eastern every night, and robots take any empty spots. You get 60 seconds a pick. If you miss one, Heave makes it for you. Miss two in a row, and it keeps picking until you're back.</p><p>Nobody runs a public league. Trades have to be close in projected points, and a robot takes over for anyone who hasn't opened Heave in two weeks.</p>")}
-  ${card("Finding your way", "<p>Pick a league, and its tabs show up. <b>Matchup</b> is this week's game, player by player. <b>My team</b> is your five for each day. <b>Players</b> is everyone you can look up or add. <b>League</b> has the standings, rosters and trades.</p>")}
+  ${card("Finding your way", "<p>Pick a league, and its tabs show up. <b>My team</b> is your five for each day. <b>Matchup</b> is this week's game, player by player. <b>Players</b> is everyone you can look up or add. <b>League</b> has the standings, rosters and trades. On a phone, swipe sideways to move between them.</p>")}
   ${card("Draft", "<p>Teams take turns picking 10 players, or 8 in Takeover. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p><p><a href=\"#mock\">Try a mock draft</a> against robots first. It doesn't count, and you don't need an account.</p>")}
   ${card("Scoring", table(["Stat", "Fantasy points"], [["Point", "1"], ["Rebound", "1.2"], ["Assist", "1.5"], ["Steal", "3"], ["Block", "3"], ["Turnover", "-1"]]))}
   ${card("Starting Five", "<p>Each Monday to Sunday you play one other team. Set a five for each day: 2 guards, 2 forwards or centers, and 1 player of any position. A player locks when their game tips off.</p><p>Each team's first 10 starts of the week count, so nobody wins just by playing more games. A start is one game played by one of your five. Pick one captain a week, who earns 1.5 times.</p><p>If you forget a day, your last five carries over. <b>Fill my week</b> picks your best games for you. Nobody else can see your five for a day until that day comes. Scores update during games, and get a second check the next morning.</p><p>You get 2 add/drops a week. A new player can start the next day. On <b>Players</b>, tap anyone for a scouting report: how they're playing, who they face next, and how they compare with your team.</p>")}

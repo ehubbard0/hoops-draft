@@ -147,18 +147,9 @@ function feedHtml(league, rule, sides, stats, games, moments, reactions, mine) {
 }
 const momentTime = (at) => { const d = new Date(at), time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); return Date.now() - d < 12 * 36e5 ? time : `${d.toLocaleDateString([], { weekday: "short" })} ${time}`; };
 
-// The league's games in a row on top. Tap one, or swipe the matchup to move along.
+// The league's games in a row on top. Tap one to see it.
 const gameStrip = (games) => (games.length < 2 ? "" : `<nav class="strip" aria-label="Games this week">${games.map((g) => `<a href="${g.href}"${g.on ? ` class="on" aria-current="page"` : ""}>${[g.a, g.b].map((t, i) => (t ? `<span><i>${esc(t.name)}</i><b>${g.pts[i].toFixed(1)}</b></span>` : `<span class="dim">Bye</span>`)).join("")}</a>`).join("")}</nav>`);
-function swipeGames(games) {
-  const face = document.querySelector(".face"), at = games.findIndex((g) => g.on);
+function showGame() {
   const on = document.querySelector(".strip .on");
   if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 12;
-  if (!face || games.length < 2) return;
-  let from = null;
-  face.addEventListener("touchstart", (e) => { from = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
-  face.addEventListener("touchend", (e) => {
-    if (!from) return;
-    const x = e.changedTouches[0].clientX - from[0], y = e.changedTouches[0].clientY - from[1], next = games[at + (x < 0 ? 1 : -1)];
-    if (Math.abs(x) > 60 && Math.abs(x) > 2 * Math.abs(y) && next) location.hash = next.href;
-  }, { passive: true });
 }

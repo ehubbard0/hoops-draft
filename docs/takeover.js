@@ -92,7 +92,7 @@ async function clashView(league, teams, i, teamId, me) {
   ${i === s.k ? liveStamp(playing) : ""}`;
   if ($("grab")) $("grab").onclick = (e) => { localStorage.setItem(e.target.dataset.key, 1); $("took").classList.replace("shut", "open"); e.target.remove(); };
   if (i === s.k) refreshSoon(playing);
-  swipeGames(strip);
+  showGame();
   paintOdds(cols);
   walkIn(`${id}-${i}-${sides[0].id}`);
   if (today >= w.start && !cols.some((c) => c.hidden)) gameNight(league, "all", cols, w.start, w.end, !!myTeam, me).catch((err) => say(err.message));
