@@ -226,7 +226,7 @@ body.drafting :is(#menu,#top){display:none}
 #sheet.drop{position:fixed;margin:0!important;width:min(340px,calc(100vw - 16px));padding:8px;border:1px solid var(--line);border-radius:18px;background:var(--solid);box-shadow:0 18px 50px #000b;animation:none}#sheet.drop::backdrop{background:#0000004d}#sheet.drop #shut{display:none}
 .drop .row{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 14px;border-radius:12px;color:var(--ink);text-decoration:none}.drop .row:hover,.drop .row.on{background:var(--raise)}.drop .row span{flex:1;min-width:0;overflow-wrap:anywhere}.drop .row b{display:block;font:700 16px/1.3 var(--head)}.drop .row small{display:block;color:var(--dim);font-size:14px}.drop .row small.hot{color:var(--warn);font-weight:600}
 .drop .more{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}.drop .more:first-child,.drop #leagues:empty+.more{border:0;margin:0;padding:0}.drop .more b{font-weight:600}
-.logo-badge{overflow:hidden;white-space:nowrap}.league-card .logo-badge,.needs .logo-badge{border:0}
+.logo-badge{overflow:hidden;white-space:nowrap}.needs .logo-badge{border:0}
 body.in-league header{padding:8px 16px 0;border:0}
 header .mine{margin-left:auto}
 #aside{display:none}
@@ -260,15 +260,25 @@ header .mine{margin-left:auto}
 .news{margin:0;padding:9px 0;border-top:1px solid var(--line)}
 .ranks a{display:flex;align-items:center;color:var(--ink);font-weight:600;text-decoration:none}.ranks .teamtag{overflow-wrap:anywhere}.ranks td:nth-child(n+2){white-space:nowrap}
 /* Sheets and league lists */
-.league-card,.needs>a{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none}
-.league-card>span:last-child,.needs>a>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
-.league-card b,.needs b{display:block;font-size:18px;line-height:1.25}.league-card small,.needs small{display:block;color:var(--dim);font-size:14px}
-.league-card{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:12px;margin:10px 0}
-.league-card .logo-badge{width:46px;height:46px;font-size:18px;border-radius:11px}
+.needs>a{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none}
+.needs>a>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.needs b{display:block;font-size:18px;line-height:1.25}.needs small{display:block;color:var(--dim);font-size:14px}
 .needs>a{padding:10px 0;border-top:1px solid var(--line)}.needs h1{margin:0 0 8px}
-.league-cards{display:grid;gap:12px}.league-card{margin:0;align-items:flex-start}
-@media(min-width:1180px){.league-cards{grid-template-columns:1fr 1fr}}
-.league-card:hover{background:var(--raise)}
+/* My leagues on Home: a scoreboard lit from both corners by its two teams. */
+.league-cards{display:grid;gap:14px}@media(min-width:1180px){.league-cards.many{grid-template-columns:1fr 1fr}}
+.league-card{container-type:inline-size;display:flex;flex-direction:column;overflow:hidden;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:20px;background:radial-gradient(75% 130% at 0 0,color-mix(in oklab,var(--glow) 88%,transparent),transparent),radial-gradient(75% 130% at 100% 0,color-mix(in oklab,var(--glow2) 88%,transparent),transparent),var(--solid)}
+.league-card:hover{border-color:var(--edge)}.league-card small{color:var(--dim);font-size:14px}
+.lc-top,.lc-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px}.lc-top b{font:800 18px/1.2 var(--head);min-width:0;overflow-wrap:anywhere}.lc-top small{flex:none;color:var(--ink);font-weight:600}
+.lc-face{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr);align-items:center;gap:16px;padding:10px 18px 24px;margin:auto 0}
+.lc-side{display:grid;justify-items:start;gap:2px;min-width:0;overflow-wrap:anywhere}.lc-side b{font:700 17px/1.2 var(--head);margin-top:8px}.lc-face>.lc-side:nth-of-type(2){order:5;justify-items:end;text-align:right}
+.lc-face strong{font:800 clamp(44px,13vw,84px)/1 var(--head);font-stretch:75%;letter-spacing:-.02em;color:var(--lit)}.lc-face i{font:700 15px var(--head);color:var(--dim)}.lc-face i~strong{color:var(--lit2);order:4}
+.lc-foot{margin-top:auto;min-height:48px;padding:10px 14px 10px 18px;background:#050608a6;border-top:1px solid var(--line)}.lc-foot svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.lc-mine{display:flex;align-items:center;gap:14px;padding:6px 18px 18px}.lc-mine b{font:800 22px/1.2 var(--head);min-width:0;overflow-wrap:anywhere}
+.lc-spots{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 18px}.lc-spots .empty{width:30px;height:30px;border:2px dashed var(--edge);border-radius:8px}
+@container(max-width:560px){.lc-face{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:start;padding-bottom:18px}.lc-face>.lc-side:nth-of-type(2){order:3}.lc-face i{order:2;margin-top:16px}.lc-face strong{order:4;grid-column:1;font-size:clamp(44px,13cqw,52px)}.lc-face i~strong{order:5;grid-column:3;text-align:right}.league-card .logo-badge.big{width:54px;height:54px;border-radius:13px;font-size:25px}}
+.more-leagues{gap:14px}.more-leagues section{margin:0}.more-leagues section:only-child{grid-column:1/-1}.more-leagues h2{margin:0}.more-leagues p{margin:12px 0 16px}
+.more-leagues .big-time,.more-leagues .crew{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;min-height:48px;margin:12px 0 0}.big-time strong{font:800 48px/1 var(--head);font-stretch:75%;letter-spacing:-.02em}.big-time span{font-weight:600}
+.crew .logo-badge{width:44px;height:44px;font-size:21px;border-radius:11px}.more-leagues .crew{gap:6px}.more-leagues .btn{padding:10px 20px}
 h2.part{margin:28px 0 10px}
 .plain-links{display:flex;flex-wrap:wrap;gap:6px 20px;margin:12px 0}
 /* Matchup */

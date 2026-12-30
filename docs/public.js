@@ -2,10 +2,10 @@
 const publicNext = async () => { try { return (await q(sb.rpc("public_next")))[0] || {}; } catch { return {}; } }; // the page still works without it
 const clockTime = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 // "tonight at 9:00 PM", in the reader's own time zone.
-function draftTime(at) {
+const draftTime = (at) => `${draftDay(at)} at ${clockTime(at)}`;
+function draftDay(at) {
   const d = new Date(at), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
-  const when = days === 0 ? (d.getHours() >= 17 ? "tonight" : "today") : days === 1 ? (d.getHours() >= 17 ? "tomorrow night" : "tomorrow") : d.toLocaleDateString([], { weekday: "long" });
-  return `${when} at ${clockTime(at)}`;
+  return days === 0 ? (d.getHours() >= 17 ? "tonight" : "today") : days === 1 ? (d.getHours() >= 17 ? "tomorrow night" : "tomorrow") : d.toLocaleDateString([], { weekday: "long" });
 }
 const peopleIn = (n) => (n ? `${n} ${n === 1 ? "person is" : "people are"} in so far.` : "Be the first one in.");
 
