@@ -22,7 +22,7 @@ function lockColumn(team, list, standing, lines, leader, total, nowWeek) {
   if (!nowWeek) {
     const crew = lines.filter((s) => s.counts && at(s.player_id)).map((s) => ({ ...at(s.player_id), captain: s.captain, points: Number(s.fp) * (s.captain ? 1.5 : 1), played: true,
       on: new Set([s.game_date]), spot: { fp: Number(s.fp), locked: true, playing: false, togo: 0 }, note: `${weekday(s.game_date)}${s.locked ? ", locked in" : ""}` }));
-    return { team, total, crew, five: seat(crew, SEVEN), bench: [] };
+    return { team, total, crew, labels: SEVEN_LABELS, five: seat(crew, SEVEN), bench: [] };
   }
   const show = standing.filter((s) => at(s.player_id)).map((s) => {
     const x = at(s.player_id), fp = s.fp === null ? null : Number(s.fp);
@@ -31,7 +31,7 @@ function lockColumn(team, list, standing, lines, leader, total, nowWeek) {
       on: new Set(lines.filter((l) => l.player_id === x.id && l.counts).map((l) => l.game_date)), spot: { fp, locked: s.locked, playing: s.playing, togo: s.togo } };
   });
   const crew = show.filter((x) => x.starting), locked = crew.filter((x) => x.spot.locked).length;
-  return { team, total, crew, five: seat(crew, SEVEN), bench: show.filter((x) => !x.starting && !x.ir), used: locked, usedText: `${locked} of 7 locked in` };
+  return { team, total, crew, labels: SEVEN_LABELS, five: seat(crew, SEVEN), bench: show.filter((x) => !x.starting && !x.ir), used: locked, usedText: `${locked} of 7 locked in` };
 }
 
 // A sheet that asks before something that can't be taken back.
