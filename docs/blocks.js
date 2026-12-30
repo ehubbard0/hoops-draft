@@ -42,7 +42,7 @@ function strip(team, colors, home) {
 
 // Each arm's angle, and where the ball goes, for what the player does best.
 const HIGH = ["Shot blocker", "Rebounder", "Scorer"];
-const ARMS = { "Shot blocker": [0.8, Math.PI + 0.1], Rebounder: [Math.PI + 0.12, Math.PI - 0.12], Scorer: [Math.PI + 0.12, Math.PI + 0.16], Playmaker: [0.35, -1.45], "Ball hawk": [1.05, -1.15], "All-around": [0.3, -0.35] };
+const ARMS = { "Shot blocker": [0.8, Math.PI + 0.1], Rebounder: [Math.PI + 0.12, Math.PI - 0.12], Scorer: [Math.PI + 0.12, Math.PI + 0.16], Playmaker: [0.35, -1.45], "Ball hawk": [1.2, -1.15], "All-around": [0.3, -0.35] };
 
 // Draws on the top 760 of a 1080 wide card.
 function drawBlock(c, { p, colors, style, home, hot, look }) {
@@ -69,14 +69,17 @@ function drawBlock(c, { p, colors, style, home, hot, look }) {
 
   for (const x of [X + 4, X + 112]) box(x, Y + 286, 102, 210, body); // legs
   box(X + 2, Y + 236, 106, 96, s.bg); box(X + 110, Y + 236, 108, 96, s.bg); // shorts
-  arm(1);
+  const behind = style === "Ball hawk"; // so the arm doesn't cover the school's name
+  arm(1); if (behind) arm(0);
   box(X, Y, 218, 240, s.bg, { front() {
     fill(s.side, X + 3, Y + 70, 20, 168); fill(s.side, X + 195, Y + 70, 20, 168); fill(s.edge, X + 3, Y + 226, 212, 11);
     g.beginPath(); g.moveTo(X + 66, Y + 3); g.lineTo(X + 152, Y + 3); g.lineTo(X + 109, Y + 46); g.closePath();
     Object.assign(g, { fillStyle: body, strokeStyle: s.edge, lineWidth: 9 }); g.fill(); g.stroke();
-    pen(g)(shirtMark(p), X + 109, Y + 176, 800, 128, { color: s.ink, align: "center", max: 170 });
+    const name = chestWords(p.team);
+    name.forEach((words, i) => pen(g)(words, X + 109, Y + (name.length > 1 ? 72 + i * 23 : 86), 800, name.length > 1 ? 24 : 34, { color: s.ink, align: "center", max: 152, width: "expanded" }));
+    pen(g)(shirtMark(p), X + 109, Y + 192, 800, 122, { color: s.ink, align: "center", max: 164 });
   } });
-  arm(0);
+  if (!behind) arm(0);
   drawHead(g, box, X + 19, Y - 172, look, s.edge);
 
   const [a, b] = hand(1), [a2, b2] = hand(0);
@@ -92,6 +95,13 @@ function drawBlock(c, { p, colors, style, home, hot, look }) {
   // The whole character glows, orange when they're hot.
   c.save(); Object.assign(c, { shadowColor: hot ? CARD.warn : home ? "#ffffff" : lit(kit(p.team, colors).bg), shadowBlur: hot ? 70 : 44 });
   c.drawImage(layer, 0, 0); c.shadowBlur = 22; c.drawImage(layer, 0, 0); c.restore();
+}
+// The school's name across the chest, on two lines when it's long.
+function chestWords(team) {
+  const words = String(team || "").toUpperCase().split(" "), all = words.join(" ");
+  if (all.length < 11 || words.length < 2) return all ? [all] : [];
+  const cut = words.map((_, i) => i).slice(1).reduce((a, i) => { const uneven = (k) => Math.abs(words.slice(0, k).join(" ").length - words.slice(k).join(" ").length); return uneven(i) < uneven(a) ? i : a; }, 1);
+  return [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
 }
 const shirtMark = (p) => String(p.jersey || (p.name || "?").split(" ").map((x) => x[0]).join("").slice(0, 2));
 

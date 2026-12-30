@@ -36,8 +36,10 @@ function kit(team, colors) {
 }
 // White when their next game is at home, the school's color when it's away. Hot players glow.
 function badge(p, colors, big) {
-  const { bg, edge, ink, side } = strip(p.team, colors, colors.get(p.team)?.home);
-  return `<span class="badge${big ? " big" : ""}${p.form === "Hot" ? " is-lit" : ""}" aria-hidden="true"><svg viewBox="0 0 40 41"><path d="${JERSEY}" fill="${bg}"/><path d="M3 17Q6.6 26 5.4 38H3ZM37 17Q33.4 26 34.6 38H37Z" fill="${side}"/><path d="${JERSEY}" fill="none" stroke="${edge}" stroke-width="2.4"/><text x="20" y="31.5" fill="${ink}">${esc(shirtMark(p))}</text></svg></span>`;
+  const { bg, edge, ink, side } = strip(p.team, colors, colors.get(p.team)?.home), name = chestWords(p.team), two = name.length > 1;
+  // Wide capitals take about 0.85 of their size each, and there are 25 units between the side panels.
+  const school = name.map((words, i) => `<text class="school" x="20" y="${two ? 16.2 + i * 3.7 : 18.6}" fill="${ink}" style="font-size:${Math.min(two ? 3.6 : 5.4, 25 / (words.length * 0.85)).toFixed(2)}px">${esc(words)}</text>`).join("");
+  return `<span class="badge${big ? " big" : ""}${p.form === "Hot" ? " is-lit" : ""}" aria-hidden="true"><svg viewBox="0 0 40 41"><path d="${JERSEY}" fill="${bg}"/><path d="M3 17Q6.6 26 5.4 38H3ZM37 17Q33.4 26 34.6 38H37Z" fill="${side}"/><path d="${JERSEY}" fill="none" stroke="${edge}" stroke-width="2.4"/>${school}<text x="20" y="34.2" fill="${ink}">${esc(shirtMark(p))}</text></svg></span>`;
 }
 // Each school's colors, and whether its next game is at home.
 const homeNext = new Map();
