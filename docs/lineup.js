@@ -144,8 +144,9 @@ async function dailyView(league, teams, team, today, me) {
     const best = ahead(bestFives()), gain = worth(best) - worth(current);
     if (gain >= 1) {
       const has = (x) => current.some((y) => y.counts && y.d === x.d && y.p === x.p), adds = best.filter((x) => x.counts && !has(x)).sort((a, b) => b.worth - a.worth);
-      const rest = adds.length - 2, names = adds.slice(0, 2).map((x, i) => (i && x.p === adds[0].p ? "" : `${esc(lastName(x.p.name))} `) + dayName(x.d)).join(rest > 0 ? ", " : " and ");
-      return `<div class="next-step"><p><b>${gain.toFixed(1)} more points to get</b><span>${names ? `Start ${names}${rest > 0 ? ` and ${count(rest, "more game")}` : ""}.` : "Bench a few early games to save starts for better ones."}</span></p><span class="actions"><button type="button" class="cta" id="fill">Fill my week</button>${back}</span></div>`;
+      const two = adds.filter((x, i) => adds.findIndex((y) => y.p === x.p) === i).slice(0, 2), rest = adds.length - two.length;
+      const names = two.map((x) => `${esc(lastName(x.p.name))} ${dayName(x.d)}`).join(rest ? ", " : " and ");
+      return `<div class="next-step"><p><b>+${gain.toFixed(1)} projected points</b><span>${names ? `Start ${names}${rest > 0 ? ` and ${count(rest, "more game")}` : ""}.` : "Bench a few early games to save starts for better ones."}</span></p><span class="actions"><button type="button" class="cta" id="fill">Fill my week</button>${back}</span></div>`;
     }
     const extra = (p) => current.reduce((n, x) => n + (x.counts && x.p === p ? Number(p.proj) / 2 : 0), 0);
     const lead = roster(days().find(open)).filter(canLead).sort((a, b) => extra(b) - extra(a))[0], more = lead ? extra(lead) - (captain() ? extra(captain()) : 0) : 0;
@@ -194,6 +195,7 @@ async function dailyView(league, teams, team, today, me) {
     if (d < league.starts_on) return "Your season hasn't started yet.";
     const total = five.reduce((n, p) => n + (line(p, d) ? Number(line(p, d).fp) : plays(p, d) ? Number(p.proj) : 0) * boost(p), 0);
     if (!games.some((g) => g.game_date === d)) return `None of your players have a game ${d === today ? "today" : `on ${name}`}.`;
+    if (!five.some((p) => plays(p, d))) return `None of your five play ${dayName(d)}.`;
     return `${name}: <b>${total.toFixed(1)}</b> projected`;
   };
   // "Off, plays Friday", so a day off isn't a mystery.
