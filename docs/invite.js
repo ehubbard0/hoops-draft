@@ -46,7 +46,7 @@ async function inviteSheet(league, team) {
     <p>Send the link, or let someone next to you scan the code.</p>
     <div class="linkbox"><span>${esc(link.replace(/^https?:\/\//, ""))}</span></div>
     <p class="ways">${navigator.share ? `<button type="button" id="send">Share link</button>` : ""}<button type="button" id="copy"${navigator.share ? ` class="plain"` : ""}>Copy link</button><button type="button" id="save-invite" class="plain" disabled>Save picture</button></p>
-    <p class="dim">For Instagram or TikTok, save the picture and post it. In an Instagram story, add a link sticker with your link so people can tap it.</p></div></div>`);
+    <p class="dim">For Instagram or TikTok, post the picture. In an Instagram story, add a link sticker with your link so people can tap it.</p></div></div>`);
   const on = (id, fn) => { const b = box.querySelector(id); if (b) b.onclick = () => fn(b); };
   on("#copy", async (b) => { try { await navigator.clipboard.writeText(link); b.textContent = "Link copied"; } catch { prompt("Copy this invite link", link); } });
   // One link and a few words. The picture comes from the link itself.
