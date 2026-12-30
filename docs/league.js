@@ -1,5 +1,5 @@
 // The League tab: where everyone stands, the schedule, the teams and what just happened. Uses the helpers in app.js and team.js.
-const LEAGUE_PARTS = { "": "Standings", schedule: "Schedule", teams: "Teams", news: "News" };
+const LEAGUE_PARTS = { "": "Standings", schedule: "Schedule", teams: "Teams", cards: "Cards", news: "News" };
 const nth = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
 
 async function tableView(id, me, part = "", who = "") {
@@ -13,11 +13,13 @@ async function tableView(id, me, part = "", who = "") {
   const scores = await q(sb.from("team_week_scores").select("*").eq("league_id", id));
   if (me !== run) return;
   const myTeam = teams.find((t) => t.user_id === user?.id), s = season(league, teams, scores);
-  const body = await { "": leagueHome, schedule: leagueSchedule, teams: leagueTeams, news: leagueLately }[part](league, teams, s, myTeam, who);
+  const cards = part === "cards" && (await leagueCards(league, teams, myTeam, who));
+  const body = cards ? cards.html : await { "": leagueHome, schedule: leagueSchedule, teams: leagueTeams, news: leagueLately }[part](league, teams, s, myTeam, who);
   if (me !== run) return;
   $("app").innerHTML = `<h1 class="small">League</h1>
-  <nav class="segment four" aria-label="League pages">${Object.entries(LEAGUE_PARTS).map(([k, v]) => `<a href="#table/${id}${k && "/" + k}"${k === part ? ' class="on" aria-current="page"' : ""}>${v}</a>`).join("")}</nav>${body}`;
-  if ($("who")) $("who").onchange = (e) => { location.hash = `table/${id}/schedule/${e.target.value}`; };
+  <nav class="segment five" aria-label="League pages">${Object.entries(LEAGUE_PARTS).map(([k, v]) => `<a href="#table/${id}${k && "/" + k}"${k === part ? ' class="on" aria-current="page"' : ""}>${v}</a>`).join("")}</nav>${body}`;
+  if ($("who")) $("who").onchange = (e) => { location.hash = `table/${id}/${part}/${e.target.value}`; };
+  if (cards) cards.paint(me);
 }
 
 // "Dec 7 to 13", or "Dec 28 to Jan 3".
@@ -101,7 +103,7 @@ async function leagueTeams(league, teams, s, myTeam) {
   const id = league.id, spots = await currentRoster(id), colors = await teamColors(spots.map((x) => x.players));
   const order = [myTeam, ...s.seeds.filter((t) => t !== myTeam)].filter(Boolean);
   return `<section class="folds"><p class="dim">Tap a team to see its players.</p>${order.map((t) => rosterFold(t, myTeam, spots.filter((p) => p.team_id === t.id).map((p) => `<li>${playerLink(p.players, p.player_id, colors, `<small>${schoolSpot(p.players)}</small>`)}</li>`).join(""),
-    t !== myTeam && myTeam ? `<p><a href="#trades/${id}/${t.id}">Trade with ${esc(t.name)}</a></p>` : "", ` <span class="num">${s.w ? `${nth(s.seeds.indexOf(t) + 1)}, ` : ""}${recordText(s.rec.get(t.id))}</span>`)).join("")}</section>`;
+    `<p class="plain-links"><a href="#table/${id}/cards/${t.id}">See ${t === myTeam ? "your" : "their"} cards</a>${t !== myTeam && myTeam ? `<a href="#trades/${id}/${t.id}">Trade with ${esc(t.name)}</a>` : ""}</p>`, ` <span class="num">${s.w ? `${nth(s.seeds.indexOf(t) + 1)}, ` : ""}${recordText(s.rec.get(t.id))}</span>`)).join("")}</section>`;
 }
 async function leagueLately(league, teams) {
   const news = await leagueNews(league, teams, 30);

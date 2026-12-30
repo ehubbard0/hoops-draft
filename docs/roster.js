@@ -7,7 +7,7 @@ const carry = { drop: null, trade: null };
 
 // One player's card, with buttons for what you can do with them.
 function memberSheet(p, { colors, tiles = [], notes = "", games = [], buttons = "", look, still }) {
-  const box = openSheet(p.name, `<div class="hero">${badge(p, colors, true)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position)), look?.style].filter(Boolean).join(" &middot; ")}${formTag(look)}</p></div></div>
+  const box = openSheet(p.name, `<div class="hero">${badge({ ...p, form: look?.form }, colors, true)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position)), look?.style].filter(Boolean).join(" &middot; ")}${formTag(look)}</p></div></div>
   <div class="tiles">${tiles.map(([label, value]) => `<div><b>${value}</b>${label}</div>`).join("")}</div>${notes}
   ${games.length ? `<ul class="lines">${games.map((g) => `<li>${gameDay(g)}</li>`).join("")}</ul>` : ""}
   <div class="sheet-buttons">${buttons}</div>${still ? "" : `<p class="plain-links"><a href="#player-${Number(p.id)}">Trading card and game log</a></p>`}`);
@@ -79,7 +79,7 @@ function rosterList(box, o) {
   const row = (p, spot) => {
     const [n, label] = o.value(p), picked = p === pick, ready = pairs(p);
     return `<li class="${o.stats ? "with-pos " : ""}${picked ? "picked" : ready ? "ready" : pick ? "off" : ""}${o.idle?.(p) ? " idle" : ""}">${o.stats ? position(p, spot) : ""}<button type="button" class="spot-row" data-p="${Number(p.id)}" aria-pressed="${picked}">
-      ${o.stats ? "" : `<i class="spot">${spot}</i>`}${badge(p, o.colors)}<span><b>${esc(p.name)}</b>${o.captain?.() === p ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(p))}${fromLine(p, !o.stats && o.look?.(p)?.style)}<small class="when">${o.status(p)}</small></span>
+      ${o.stats ? "" : `<i class="spot">${spot}</i>`}${badge({ ...p, form: o.look?.(p)?.form }, o.colors)}<span><b>${esc(p.name)}</b>${o.captain?.() === p ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(p))}${fromLine(p, !o.stats && o.look?.(p)?.style)}<small class="when">${o.status(p)}</small></span>
       ${ready ? `<strong class="go">Swap</strong>` : `<strong>${n}<small>${locked(p) ? o.lockedLabel || "Locked" : label}</small></strong>`}</button>${o.stats?.(p) || ""}${o.under?.(p) || ""}${picked ? `<div class="row-buttons">
       ${!on(p) && o.five().length < spots.length && allowed(p, null) ? `<button type="button" data-do="start">Start</button>` : ""}${on(p) && o.sit ? `<button type="button" class="plain" data-do="sit">Bench</button>` : ""}
       ${o.canCaptain?.(p) ? `<button type="button" class="plain" data-do="captain">Make captain</button>` : ""}<button type="button" class="plain" data-do="more">Details</button></div>` : ""}</li>`;

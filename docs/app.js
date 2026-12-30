@@ -34,15 +34,22 @@ function kit(team, colors) {
   const c = colors.get(team), bg = hex(c?.color) || "#3a424d", ink = brightness(bg) > 150 ? "#0b0d10" : "#ffffff", second = hex(c?.secondary) || ink;
   return { bg, ink, edge: rgb(bg).reduce((n, x, i) => n + Math.abs(x - rgb(second)[i]), 0) < 110 ? ink : second };
 }
+// White when their next game is at home, the school's color when it's away. Hot players glow.
 function badge(p, colors, big) {
-  const { bg, edge, ink } = kit(p.team, colors);
-  const mark = esc(p.jersey || (p.name || "?").split(" ").map((w) => w[0]).join("").slice(0, 2));
-  return `<span class="badge${big ? " big" : ""}" aria-hidden="true"><svg viewBox="0 0 40 41"><path d="${JERSEY}" fill="${bg}" stroke="${edge}" stroke-width="2.4"/><text x="20" y="31.5" fill="${ink}">${mark}</text></svg></span>`;
+  const { bg, edge, ink, side } = strip(p.team, colors, colors.get(p.team)?.home);
+  return `<span class="badge${big ? " big" : ""}${p.form === "Hot" ? " is-lit" : ""}" aria-hidden="true"><svg viewBox="0 0 40 41"><path d="${JERSEY}" fill="${bg}"/><path d="M3 17Q6.6 26 5.4 38H3ZM37 17Q33.4 26 34.6 38H37Z" fill="${side}"/><path d="${JERSEY}" fill="none" stroke="${edge}" stroke-width="2.4"/><text x="20" y="31.5" fill="${ink}">${esc(shirtMark(p))}</text></svg></span>`;
 }
+// Each school's colors, and whether its next game is at home.
+const homeNext = new Map();
 async function teamColors(players) {
-  const names = [...new Set(players.map((p) => p.team))];
+  const names = [...new Set(players.map((p) => p.team))].filter(Boolean), ask = names.filter((t) => !homeNext.has(t));
   if (!names.length) return new Map();
-  return new Map((await q(sb.from("team_colors").select("*").in("team", names))).map((c) => [c.team, c]));
+  const today = etToday(), [colors, games] = await Promise.all([
+    q(sb.from("team_colors").select("*").in("team", names)),
+    ask.length ? q(sb.from("team_games").select("team, site").in("team", ask).gte("game_date", today).lte("game_date", plusDays(8)).order("game_date", { ascending: false })).catch(() => []) : [],
+  ]);
+  for (const g of games) homeNext.set(g.team, g.site === "home"); // soonest last, so it's the one that stays
+  return new Map(colors.map((c) => [c.team, { ...c, home: !!homeNext.get(c.team) }]));
 }
 // Hot or cold, and what a player does best. Not every player has enough games for either.
 const playerLooks = async (ids) => new Map(ids.length ? (await q(sb.from("player_looks").select("*").in("player_id", ids))).map((x) => [x.player_id, x]) : []);
@@ -56,7 +63,8 @@ async function playerView(id, me) {
     q(sb.from("game_stats").select("*").eq("player_id", id).order("game_date", { ascending: false })),
     q(sb.from("player_projections").select("proj").eq("player_id", id).single()),
   ]);
-  const [colors, looks, ahead] = await Promise.all([teamColors([p]), playerLooks([id]), sb.from("player_projections").select("player_id", { count: "exact", head: true }).gt("proj", projection.proj)]);
+  const [colors, looks, , , kept] = await Promise.all([teamColors([p]), playerLooks([id]), loadSigns([id]), loadFaces([id]),
+    user ? myLeagues().then(({ teams }) => (teams.length ? q(sb.from("earned_cards").select("team_id, game_id").eq("player_id", id).in("team_id", teams.map((x) => x.team.id))).then((rows) => new Map(rows.map((x) => [x.game_id, teams.find((t) => t.team.id === x.team_id).team.name]))) : new Map())).catch(() => new Map()) : new Map()]);
   if (me !== run) return;
   const avg = (rows, key) => (rows.length ? (rows.reduce((n, g) => n + Number(g[key]), 0) / rows.length).toFixed(1) : "-");
   const tile = (label, value) => `<div><b>${value}</b>${label}</div>`;
@@ -64,14 +72,25 @@ async function playerView(id, me) {
   const shots = (m, a) => (a == null ? "-" : `${Number(m)}-${Number(a)}`);
   const facts = [p.team, spotName(p.position), p.height ? `${Math.floor(p.height / 12)}'${p.height % 12}"` : "", p.hometown].filter(Boolean);
   $("app").innerHTML = `<button class="plain" id="back">Back</button>
-  <div class="profile"><div id="card"><div class="card-wait"></div></div><div><div class="hero"><div><h1>${esc(p.name)}</h1><p class="dim">${facts.map(esc).join(" &middot; ")}</p></div></div>
+  <div class="profile"><div><div id="card" class="card-box"><div class="card-wait"></div></div><div id="weeks"></div></div><div><div class="hero"><div><h1>${esc(p.name)}</h1><p class="dim">${facts.map(esc).join(" &middot; ")}</p></div></div>
   <div class="tiles">${tile("Projected", Number(projection.proj).toFixed(1))}${tile("Fantasy avg", avg(games, "fp"))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}${tile("Steals + blocks", games.length ? (games.reduce((n, g) => n + g.stl + g.blk, 0) / games.length).toFixed(1) : "-")}${tile("Games", games.length)}</div></div></div>
   <section><h2>Game log</h2>${games.length ? `<div class="log">${table(["Date", "Opponent", "FPTS", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TO", "FG", "3PT", "FT"],
     games.map((g) => [date(g.game_date), g.opponent ? `${g.site === "away" ? "@" : "vs"} ${esc(g.opponent)}` : "-",
       `<b>${Number(g.fp).toFixed(1)}</b>`, g.minutes ?? "-", g.pts, g.reb, g.ast, g.stl, g.blk, g.tov,
       shots(g.fgm, g.fga), shots(g.tpm, g.tpa), shots(g.ftm, g.fta)]))}</div>` : `<p class="dim">No games recorded yet.</p>`}</section>`;
   $("back").onclick = () => (history.length > 1 ? history.back() : (location.hash = "season"));
-  showCard($("card"), { p, games, look: looks.get(id), rank: ahead.count === null ? 0 : ahead.count + 1, colors }, me).catch(() => { if (me === run) $("card").remove(); });
+  // Their season card, and one for each big week. A big week shows first while it's still going.
+  const look = looks.get(id), weeks = bigWeeks(games), cards = [{ p, games, look, colors, home: colors.get(p.team)?.home }, ...weeks.map((game) => ({ p, look, colors, game, by: kept.get(game.game_id) }))];
+  const show = (i) => {
+    document.querySelectorAll("#weeks [data-card]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.card) === i)));
+    showCard($("card"), cards[i], me).catch(() => { if (me === run) $("card").replaceChildren(); });
+  };
+  if (weeks.length) {
+    $("weeks").innerHTML = `<h2 class="part">Big weeks</h2><div class="minis row">${cards.map((x, i) => miniCard(x, i, x.game ? `<b>${levelOf(x.game.fp)}</b><small>${shortDate(day(x.game.game_date))}</small>` : `<b>Season</b><small>So far</small>`)).join("")}</div>`;
+    $("weeks").onclick = (e) => { const b = e.target.closest("[data-card]"); if (b) show(Number(b.dataset.card)); };
+  }
+  show(weeks[0] && mondayOf(weeks[0].game_date) === mondayOf(etToday()) ? 1 : 0);
+  if (weeks.length) paintMinis($("weeks"), cards, me).catch(() => {});
 }
 
 async function lobby(mode, me) {

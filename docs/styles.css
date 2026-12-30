@@ -36,7 +36,7 @@ form .scroll{width:100%}
 .player{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-weight:600;min-height:44px}
 .player small{display:block;color:var(--dim);font-weight:400}
 .badge{flex:none;display:block;width:42px;height:43px}.badge svg{display:block;width:100%;height:100%;overflow:visible;stroke-linejoin:round}.badge text{font:800 18px var(--head);text-anchor:middle}
-.badge.big{width:88px;height:90px}
+.badge.big{width:88px;height:90px}.badge.is-lit{filter:drop-shadow(0 0 5px var(--go)) drop-shadow(0 0 2px var(--go))}
 .form{font-style:normal;font-weight:700;font-size:13px;padding:1px 6px;border-radius:5px;color:var(--on);background:var(--warn)}.form.is-cold{background:#8fd0ff}
 .hero{display:flex;align-items:center;gap:18px;margin:16px 0}
 .hero h1{font-size:clamp(34px,8vw,56px);margin:0}.hero p{margin:4px 0}
@@ -405,8 +405,8 @@ details.starts{display:block}.starts summary{position:relative;padding-right:30p
 @media(min-width:900px){.spot-row:has(.from)>span>b{font-size:19px}.spot-row .from{font-size:18px}.from .at{font-size:16px}:is(.with-pos,.choose) .spot-row:has(.from) .badge{width:54px;height:55px}:is(.with-pos,.choose) .spot-row:has(.from){grid-template-columns:54px minmax(0,1fr) auto;gap:14px}}
 .stat-head{padding:8px 12px 8px 8px;background:var(--raise);font-size:12px}.stat-head b{font-weight:700}.choose .stat-row{padding-left:8px}.spots.choose{margin:12px 0}.with-pos .lock-line,.with-pos .row-buttons{padding-left:52px}.lock-line{margin-top:0}
 /* Trading cards */
-.profile{display:grid;gap:8px 28px;align-items:start}#card canvas,.card-wait{display:block;width:min(100%,400px);aspect-ratio:4/5;height:auto;margin:14px auto 0}.card-wait{border:2px dashed var(--edge);border-radius:20px}#card canvas{border-radius:20px;box-shadow:0 12px 34px #0008}
-#card .actions{display:flex;gap:8px;justify-content:center}@media(min-width:900px){.profile{grid-template-columns:380px minmax(0,1fr)}.profile .tiles{grid-template-columns:repeat(2,1fr)}}
+.profile>*{min-width:0}.profile{display:grid;gap:8px 28px;align-items:start}.card-box canvas,.card-wait{display:block;width:min(100%,400px);aspect-ratio:4/5;height:auto;margin:14px auto 0}.card-wait{border:2px dashed var(--edge);border-radius:20px}.card-box canvas{border-radius:20px;box-shadow:0 12px 34px #0008}
+.card-box .actions{display:flex;gap:8px;justify-content:center}@media(min-width:900px){.profile{grid-template-columns:380px minmax(0,1fr)}.profile .tiles{grid-template-columns:repeat(2,1fr)}}
 .hero .dim{color:var(--ink)}
 /* First visit */
 .try-top{display:flex;justify-content:space-between;align-items:center;min-height:44px}.try-top a{color:var(--ink);padding:10px 0}.try-top .pips i{width:34px}
@@ -447,6 +447,7 @@ i.who{flex:none;width:30px;font-style:normal}.bubble{display:inline-block;max-wi
 .recap-top h2{margin:0}.recap-top .score{font:800 clamp(32px,10vw,44px)/1.1 var(--head);margin:6px 0 8px}.recap-top p:last-child{margin-bottom:0}.stars{list-style:none;margin:0;padding:0}.stars li{display:flex;align-items:center;gap:12px;padding:10px 0}.stars li+li,.facts div+div{border-top:1px solid var(--line)}.stars .player{flex:1;min-width:0}.stars strong{font:800 26px var(--head)}
 .facts{margin:0}.facts div{padding:10px 0}.facts dt{color:var(--dim);font-size:14px}.facts dd{margin:2px 0 0;font-size:17px}
 /* League tab */
+.segment.five a{flex:1 1 auto;padding-inline:2px}@media(max-width:480px){.segment.five{gap:0}.segment.five a{font-size:14px}}@media(max-width:359px){.segment.five a{font-size:12.5px}}
 .segment.four{display:grid;grid-template-columns:repeat(4,1fr)}.segment.four a{text-align:center;padding-left:4px;padding-right:4px}@media(max-width:400px){.segment.four a{font-size:14px}}
 .tiles.three{grid-template-columns:repeat(3,1fr)}.spot h2{margin-bottom:10px}.spot p{margin:12px 0 0}.spot .tiles b{white-space:nowrap;font-size:clamp(20px,6.6vw,32px)}
 .ranks.full table{width:100%}.ranks.full td,.ranks.full th{padding:10px 6px}.ranks.full td:nth-child(n+2),.ranks.full th:nth-child(n+2){text-align:right;white-space:nowrap}.ranks .me td{background:var(--raise)}.ranks .me td:first-child{border-radius:10px 0 0 10px}.ranks .me td:last-child{border-radius:0 10px 10px 0}.ranks .cut td{border-bottom:2px dashed var(--edge)}
@@ -509,3 +510,10 @@ i.who{flex:none;width:30px;font-style:normal}.bubble{display:inline-block;max-wi
 @keyframes from-right{from{opacity:0;transform:translateX(70px)}}
 @keyframes pop{from{opacity:0;transform:scale(2)}}
 @media(prefers-reduced-motion:reduce){.walk-in::before,.walk-in::after,.walk-in .face-top>*{animation:none}.walk-in::after{display:none}}
+
+/* Player cards: the stat they're known for, card levels, and the cards a team has earned */
+.sig{color:var(--ink);font-weight:700}.big-sig{display:flex;align-items:center;gap:14px;margin:0 0 14px}.big-sig strong{font:800 clamp(56px,16vw,72px)/.9 var(--head);font-stretch:75%}.big-sig span{color:var(--dim);line-height:1.3}.big-sig b{display:block;color:var(--ink);font-size:18px}
+.levels{list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px 0;padding:0}.levels li{padding:10px 4px;text-align:center;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--lv);border-radius:12px}.levels b{display:block;font:800 32px/1 var(--head);font-stretch:75%}.levels span{font-weight:700;font-size:14px}@media(max-width:480px){.levels{gap:6px}.levels span{font-size:12.5px}}@media(max-width:359px){.levels span{font-size:11px}}.levels small{display:block;color:var(--dim);font-weight:400;font-size:12px}
+.lv-silver{--lv:#cfd6e0}.lv-gold{--lv:#f2b705}.lv-emerald{--lv:#1fb573}.lv-diamond{--lv:#7fd6f7}.lv-holo{--lv:#ff7ac3}.levels .lv-holo{border-image:linear-gradient(90deg,#ff7ac3,#ffd36e,#7dffb2,#6ec8ff,#b78bff) 1;border-width:4px 0 0}
+.minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 12px;margin:16px 0}.minis button{display:block;min-width:0;padding:0;border:0;border-radius:12px;background:none;color:var(--ink);text-align:center;font:400 14px/1.3 var(--head)}.minis canvas{display:block;width:100%;height:auto;aspect-ratio:4/5;margin-bottom:8px;border-radius:12px;background:var(--card)}.minis b,.minis small{display:block;overflow-wrap:anywhere}.minis b{font-size:15px}.minis small{color:var(--dim);font-size:13px}
+.minis.row{display:flex;overflow-x:auto;gap:10px;margin:0 -4px;padding:4px 4px 10px;scrollbar-width:thin}.minis.row button{flex:0 0 92px}.minis [aria-pressed=true] canvas{outline:3px solid var(--ink);outline-offset:1px}.card-sheet .card-wait,.card-sheet canvas{margin-top:44px}

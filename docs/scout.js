@@ -84,6 +84,7 @@ async function scoutReport(p, o) {
     q(sb.from("game_stats").select("*").eq("player_id", id).lt("game_date", etToday()).order("game_date", { ascending: false }).order("game_id", { ascending: false }).limit(10)),
     q(sb.from("team_games").select("*").eq("team", p.team).gte("game_date", etToday()).order("game_date").limit(6)),
     q(sb.from("roster_spots").select("team_id, to_date").eq("league_id", o.league.id).eq("player_id", id).not("to_date", "is", null).order("to_date", { ascending: false }).limit(1)),
+    loadSigns([id]),
   ]);
   const eases = ahead.length ? await q(sb.from("matchups").select("*").in("team", [...new Set(ahead.map((g) => g.opponent))])) : [];
   if (me !== run) return;
@@ -95,7 +96,7 @@ async function scoutReport(p, o) {
   const tiles = [["Projected", one(p.proj)], ["Last 5", one(p.fp5)], ["Average", one(p.fp)], ["Minutes", p.mins == null ? "-" : Math.round(p.mins)], ["Points", one(p.pts)], ["Rebounds", one(p.reb)], ["Assists", one(p.ast)], ["Steals + blocks", one(p.stocks)], ["Threes", one(p.tpm)], ["Shooting", shown(p, "fg_pct")], ["Best game", one(p.best)], ["Worst game", one(p.worst)]];
   const facts = [p.spot_rank && `${placed(p.spot_rank)} of all ${kind(p)} in projected points`, p.mins_rank && `${placed(p.mins_rank)} in minutes for ${esc(p.team)}`, p.height && `${Math.floor(p.height / 12)}'${p.height % 12}" tall`].filter(Boolean);
   const buttons = yours ? rosterButtons(o.league.id) : holder ? (o.adding ? `<a class="btn" href="#trades/${o.league.id}/${holder.id}">Trade for ${esc(lastName(p.name))}</a>` : "") : o.adding ? `<button type="button" id="report-add"${o.left ? "" : " disabled"}>${o.waits.has(id) ? "Claim" : "Add"} ${esc(lastName(p.name))}</button>` : "";
-  const box = openSheet(p.name, `<div class="hero">${badge(p, o.colors, true)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position)), p.style].filter(Boolean).join(" &middot; ")}${formTag(p)}</p></div></div>
+  const box = openSheet(p.name, `<div class="hero">${badge(p, o.colors, true)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position)), p.style].filter(Boolean).join(" &middot; ")}${formTag(p)}</p></div></div>${signBig(id, p.team)}
   ${up >= 3 ? `<p class="verdict">Would help your team</p>` : ""}
   ${holder ? `<p>${yours ? "On your team." : `On <b>${esc(holder.name)}</b>.`}</p>` : before ? `<p class="dim">Dropped by ${esc(before.name)} on ${shortDate(day(was[0].to_date) - 864e5)}.</p>` : ""}
   ${good.length || bad.length ? `<ul class="why">${good.map((x) => `<li class="yes">${x}</li>`).join("")}${bad.map((x) => `<li class="no">${x}</li>`).join("")}</ul>` : ""}
@@ -192,6 +193,7 @@ async function playersView(id, me) {
     if (["fg_pct", "tov", "worst"].includes(browse.sort)) query = query.eq("regular", true); // someone with one shot isn't the best shooter
     if (text) query = query.or(`name.ilike."%${text}%",team.ilike."%${text}%"`);
     const list = await q(query), more = await teamColors([...list, ...mine, ...shelf.map((x) => x.p)]);
+    await loadSigns(list.map((p) => p.id));
     if (turn !== asked || me !== run) return false;
     rows = withToday(list); colors = more;
     return true;
@@ -202,7 +204,7 @@ async function playersView(id, me) {
     return t ? (t === myTeam ? `<a class="own" href="#squad/${id}">Yours</a>` : adding ? `<a class="own" href="#trades/${id}/${t.id}">Trade</a>` : "") : adding ? `<button type="button" data-add="${Number(p.id)}"${left ? "" : " disabled"} aria-label="${waits.has(Number(p.id)) ? "Claim" : "Add"} ${esc(p.name)}">${waits.has(Number(p.id)) ? "Claim" : "Add"}</button>` : "";
   };
   const holds = (p) => { const t = owner.get(Number(p.id)); return t ? `<small><b>${esc(t.name)}</b></small>` : march || browse.free ? "" : `<small>Free agent</small>`; };
-  const cards = () => `<ul class="people scouts">${rows.map((p) => `<li>${playerLink(p, p.id, colors, `${formTag(p)}<small>${where(p)}</small>${holds(p)}${away(p) ? `<small class="warn">${away(p)}</small>` : ""}`)}
+  const cards = () => `<ul class="people scouts">${rows.map((p) => `<li>${playerLink(p, p.id, colors, `${formTag(p)}<small>${where(p)}</small>${signLine(p.id)}${holds(p)}${away(p) ? `<small class="warn">${away(p)}</small>` : ""}`)}
     <strong>${shown(p, browse.sort)}<small>${BOARD[browse.sort][1].toLowerCase()}</small></strong>${end(p)}${march ? "" : `<p>${count(p.left_now, "game")} ${now === "this week" ? "left this week" : now} &middot; ${nextGame(p)}${easeTag(p.next_ease)}</p>`}<dl>${["mins", "pts", "reb", "ast", "stl", "blk"].map((k) => `<div><dt>${BOARD[k][1]}</dt><dd>${one(p[k])}</dd></div>`).join("")}</dl></li>`).join("") || `<li class="dim">No players match.</li>`}</ul>`;
   const grid = () => `<div class="scroll board"><table><tr><th>Player</th>${adding ? "<th></th>" : ""}${march ? "" : `<th title="Games ${now === "this week" ? "left this week" : now}">GMS</th>`}${Object.entries(BOARD).filter(([k]) => !march || !k.startsWith("out")).map(([k, v]) => `<th aria-sort="${browse.sort === k ? (browse.down ? "descending" : "ascending") : "none"}"><button type="button" data-sort="${k}" title="${v[2]}">${v[1]}${browse.sort === k ? (browse.down ? " &darr;" : " &uarr;") : ""}</button></th>`).join("")}</tr>
     ${rows.map((p) => `<tr><td>${playerLink(p, p.id, colors, `${formTag(p)}<small>${where(p)}</small>${holds(p)}${away(p) ? `<small class="warn">${away(p)}</small>` : ""}`)}</td>${adding ? `<td>${end(p)}</td>` : ""}${march ? "" : `<td>${p.left_now}</td>`}${Object.keys(BOARD).filter((k) => !march || !k.startsWith("out")).map((k) => `<td${k === browse.sort ? ' class="by"' : ""}>${shown(p, k)}</td>`).join("")}</tr>`).join("")}</table></div>${rows.length ? "" : `<p class="dim">No players match.</p>`}`;
