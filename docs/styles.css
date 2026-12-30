@@ -518,3 +518,13 @@ i.who{flex:none;width:30px;font-style:normal}.bubble{display:inline-block;max-wi
 .minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 12px;margin:16px 0}.minis button{display:block;min-width:0;padding:0;border:0;border-radius:12px;background:none;color:var(--ink);text-align:center;font:400 14px/1.3 var(--head)}.minis canvas{display:block;width:100%;height:auto;aspect-ratio:4/5;margin-bottom:8px;border-radius:12px;background:var(--card)}.minis b,.minis small{display:block;overflow-wrap:anywhere}.minis b{font-size:15px}.minis small{color:var(--dim);font-size:13px}
 .minis.row{display:flex;overflow-x:auto;gap:10px;margin:0 -4px;padding:4px 4px 10px;scrollbar-width:thin}.minis.row button{flex:0 0 92px}.minis [aria-pressed=true] canvas{outline:3px solid var(--ink);outline-offset:1px}.card-sheet .card-wait,.card-sheet canvas{margin-top:44px}
 .levels button{display:block;min-height:0;margin:-10px -4px;width:calc(100% + 8px);padding:10px 0;border:0;border-radius:8px;background:none;color:inherit;font:inherit}.levels li:has([aria-pressed=true]){background:var(--raise);border-color:var(--ink);border-top-color:var(--lv)}.link-text{overflow-wrap:anywhere;font-weight:700}.actions:has([data-do]){display:flex;flex-wrap:wrap;gap:8px}
+/* Swipe to lock in: a button with a mouse, a track to swipe across on a touch screen */
+.slide i,.by-touch.by-touch.by-touch{display:none}
+@media(hover:none) and (pointer:coarse){.by-mouse{display:none}.by-touch.by-touch.by-touch{display:inline}
+.next-step,.spots li{touch-action:pan-y}.next-step .actions:has(.slide){flex:1 1 100%;flex-wrap:nowrap}.can-lock{flex-wrap:wrap}.can-lock>span{flex:1 1 100%}
+button.slide.slide{--at:0;--knob:var(--ink);position:relative;flex:1 1 auto;width:100%;min-height:52px;padding:4px 12px 4px 56px;overflow:hidden;background:#0e0f12cc;border:1px solid var(--edge);color:var(--ink);font-size:16px;text-align:center;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button.slide.cta{--knob:var(--go)}
+.slide::before{content:"";position:absolute;inset:0 auto 0 0;width:calc(52px + (100% - 52px)*var(--at));border-radius:99px;background:var(--knob);opacity:.35;transition:width .2s ease-out}
+.slide i{display:grid;place-items:center;position:absolute;top:3px;bottom:3px;left:calc(3px + (100% - 50px)*var(--at));width:44px;border-radius:99px;background:var(--knob);transition:left .2s ease-out}
+.slide svg{width:22px;height:22px;fill:none;stroke:var(--on);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.slide>span{position:relative}
+.sliding::before,.sliding i{transition:none}}
