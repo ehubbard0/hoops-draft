@@ -16,7 +16,7 @@ async function accountView(me) {
   const note = `<p class="note" role="status" hidden></p>`;
   $("app").innerHTML = `<h1 class="small">Account</h1>
   <section class="who"><span class="avatar" aria-hidden="true">${esc(Array.from(profile.username)[0].toUpperCase())}</span><div><h2>${esc(profile.username)}</h2><p class="dim">${esc(u.email)}</p></div><button class="plain" id="out">Sign out</button></section>
-  ${admin ? `<section><h2>Reports</h2><p>Review the names and teams people have reported.</p><a class="btn" href="#reports">Open reports</a></section>` : ""}
+  ${admin ? `<section><h2>Owner</h2><p>See how many people visit and sign up, and review what people have reported.</p><div class="ctas"><a class="btn" href="#owner">Open owner page</a><a class="btn alt" href="#reports">Open reports</a></div></section>` : ""}
   <section id="reminders"></section>
   <section><h2>Username</h2><form id="username" class="stack">${field("Username", "username", "text", "nickname", `maxlength="24" value="${esc(profile.username)}"`)}${note}<button>Save username</button></form></section>
   <section><h2>Email</h2>${secret ? `<form id="email" class="stack">${field("New email", "email", "email", "email")}<p class="dim">We'll send a link to confirm the change. Your email stays the same until then.</p>${note}<button>Change email</button></form>`

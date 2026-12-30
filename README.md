@@ -128,5 +128,8 @@ Run `python scripts/stamp.py`. It adds a fingerprint to each file's address in `
 ## Scouting
 Run `supabase/scout.sql` after `supabase/chat.sql`. Once an hour it works out each player's form, minutes, schedule and matchups for the Players tab (`docs/scout.js`). To update it right away, run `select public.refresh_scouting();`.
 
+## Owner page
+Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
+
 ## Starting jobs on time
 GitHub can start scheduled jobs hours late, so the database starts them. Deploy `supabase/functions/start-job` with JWT checks off, save a GitHub key as the function secret `GITHUB_KEY` (fine-grained, only this repository and the backups one, Actions read and write), then run `supabase/job-timer.sql`. GitHub's own schedule stays on as a spare. **The key expires**, and GitHub emails you before it does: make a new one and save it over the old one.

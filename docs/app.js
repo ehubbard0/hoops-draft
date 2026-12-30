@@ -235,6 +235,7 @@ async function render() {
   if (!(hash in AUTH) && !hash.includes("=")) lastPage = hash;
   paintShell(hash);
   refreshShell(hash);
+  countVisit(hash).catch(() => {});
   const { tab } = place(hash);
   if (tab !== "matchup") $("aside").hidden = true;
   if (!hash.startsWith("league-")) leaveDraft();
@@ -246,6 +247,7 @@ async function render() {
     else if (hash === "privacy") privacyView();
     else if (hash === "fair-play") fairPlayView();
     else if (hash === "reports") await mine(() => reportsView(me));
+    else if (head === "owner") await mine(() => ownerView(Number(id), me));
     else if (hash === "practice") await practiceView(me);
     else if (hash === "start") await (user ? startView(me) : authView("signup"));
     else if (hash === "account") await mine(() => accountView(me));
