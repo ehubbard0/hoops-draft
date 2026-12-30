@@ -78,11 +78,28 @@ def stat_row(game, p):
             "blk": int(num(p["blocks"])), "tov": int(num(p["turnovers"]))}
 
 
+BLANK = (None, "", "NA", "ATH")  # what the stats feed says when it doesn't know a position
+
+
+def known_positions():
+    key = os.environ["SUPABASE_SECRET_KEY"]
+    base = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/players?select=id,position&position=not.in.(%22%22,NA,ATH)&order=id&limit=1000&offset="
+    found = []
+    while page := http(base + str(len(found)), {"apikey": key, "Authorization": "Bearer " + key}):
+        found += page
+    return {p["id"]: p["position"] for p in found}
+
+
 def players():
     rows = {}
     for conf in cbbd("/conferences"):
         for p in cbbd("/stats/player/season", season=SEASON, conference=conf["abbreviation"]):
             rows[p["athleteId"]] = player_row(p)
+    # The feed leaves many positions blank, so keep the ones we already found.
+    known = known_positions()
+    for r in rows.values():
+        if r["position"] in BLANK:
+            r["position"] = known.get(r["id"], r["position"])
     upsert("players", list(rows.values()))
     print(f"{len(rows)} players")
 
@@ -196,10 +213,24 @@ def plain(name):
     return "".join(c for c in text if c.isalnum())
 
 
+# Teams ESPN calls something else, ours second.
+ESPN_NAMES = {"lsuneworleans": "neworleans", "stthomas": "stthomasminnesota"}
+
+
+def espn_match(p, roster):
+    """The same player on ESPN: the same name, or the same number and height with part of the name in common."""
+    same = [a for a in roster if plain(a["displayName"]) == plain(p["name"])]
+    if not same and p["jersey"] and p["height"]:
+        words = {plain(w) for w in p["name"].split()} - {"jr", "sr", "ii", "iii", "iv", ""}
+        same = [a for a in roster if a.get("jersey") == p["jersey"] and a.get("height") == p["height"]
+                and words & {plain(w) for w in a["displayName"].split()}]
+    return same[0] if len(same) == 1 else None
+
+
 def positions(check=False):
     """Fill in positions our stats feed leaves blank, from ESPN's team rosters."""
     key = os.environ["SUPABASE_SECRET_KEY"]
-    base = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/players?select=id,name,team&or=(position.is.null,position.in.(%22%22,NA,ATH))&order=id&limit=1000&offset="
+    base = os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/players?select=id,name,team,jersey,height&or=(position.is.null,position.in.(%22%22,NA,ATH))&order=id&limit=1000&offset="
     blank = []
     while page := http(base + str(len(blank)), {"apikey": key, "Authorization": "Bearer " + key}):
         blank += page
@@ -209,16 +240,21 @@ def positions(check=False):
     espn = "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams"
     rows = []
     for t in http(espn + "?limit=500", {})["sports"][0]["leagues"][0]["teams"]:
-        missing = teams.get(plain(t["team"]["location"]))
+        name = plain(t["team"]["location"])
+        missing = teams.get(ESPN_NAMES.get(name, name))
         if not missing:
             continue
         try:
             roster = http(f"{espn}/{t['team']['id']}/roster", {}).get("athletes", [])
         except OSError:
             continue  # try this team again next week
-        spots = {plain(a["displayName"]): (a.get("position") or {}).get("abbreviation") for a in roster}
-        rows += [{**p, "position": spots[plain(p["name"])]} for p in missing
-                 if spots.get(plain(p["name"])) in ("G", "PG", "SG", "F", "SF", "PF", "C")]
+        roster = [{**a, "spot": (a.get("position") or {}).get("abbreviation")} for a in roster]
+        if len({a["spot"] for a in roster}) < 2:
+            continue  # Siena lists everyone as a guard, even a 7-footer, so theirs still fit any spot
+        for p in missing:
+            a = espn_match(p, roster)
+            if a and a["spot"] in ("G", "PG", "SG", "F", "SF", "PF", "C"):
+                rows.append({"id": p["id"], "name": p["name"], "team": p["team"], "position": a["spot"]})
     print(f"{len(rows)} of {len(blank)} missing positions found")
     if not check:
         upsert("players", rows)

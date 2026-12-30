@@ -66,7 +66,7 @@ Run `supabase/account.sql` after `supabase/trades.sql`.
 Run `supabase/queue.sql` after `supabase/account.sql`. It saves the players each team wants next. Autopick and the clock use that list first.
 
 ## Starting Five
-Run `supabase/lineups.sql` after `supabase/queue.sql`, then the **schedule** and **positions** jobs in the Sync stats action. These leagues draft 10 players and set a lineup with a captain. New leagues use Lock-In instead (see below). Leagues made before this keep their old rules. The morning sync loads the next three weeks of games and locks lineups, and a week with no lineup set reuses the last one. Missing positions come from ESPN's team rosters; a player with none fits any spot.
+Run `supabase/lineups.sql` after `supabase/queue.sql`, then the **schedule** and **positions** jobs in the Sync stats action. These leagues draft 10 players and set a lineup with a captain. New leagues use Lock-In instead (see below). Leagues made before this keep their old rules. The morning sync loads the next three weeks of games and locks lineups, and a week with no lineup set reuses the last one. Missing positions come from ESPN's team rosters; a player with none fits any spot. The weekly **players** job keeps the positions already found.
 
 ## Takeover
 Run `supabase/takeover.sql` after `supabase/lineups.sql`. The daily sync's `march` step moves players the morning after each weekend: March 18 to 21, March 25 to 28 and April 3 to 5. It waits if a loser or a box score is still missing.
