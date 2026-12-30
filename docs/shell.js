@@ -5,6 +5,7 @@ const ICONS = {
   versus: '<path d="M4 6h16v12H4zM12 6v12M7.5 10v4M16.5 10v4"/>',
   find: '<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>',
   cup: '<path d="M7 4h10v6a5 5 0 01-10 0zM12 15v4M8 20h8M7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4"/>',
+  cards: '<path d="M8 7h11v14H8zM5 17V3h11"/>',
   hoop: '<path d="M9 14H4V4h16v10h-5M8 11h8M9 11l1.5 9h3L15 11"/>',
   swap: '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
   help: '<path d="M8 9a4 4 0 118 0c0 3-4 3-4 6M12 19v.5"/>',
@@ -72,7 +73,8 @@ function paintShell(hash) {
 
   const home = link("home", at.page === "home", "home", user ? "Today" : "Home"), find = link("season", at.page === "season", user ? "plus" : "cup", user ? "New league" : "Leagues");
   const practice = link("practice-games", at.page in DRILLS, "hoop", "Practice"), help = (cls) => link("help", at.page === "help", "help", "How to play", "", cls);
-  const account = (cls) => (user ? link("account", ["account", "collection"].includes(at.page), "person", "You", "", cls) : link("signin", at.page in AUTH, "person", "Sign in", "", cls));
+  const kept = user ? link("collection", at.page === "collection", "cards", "My collection", "", "wide-only") : ""; // phones open it from You
+  const account = (cls) => (user ? link("account", at.page === "account", "person", "You", "", cls) : link("signin", at.page in AUTH, "person", "Sign in", "", cls));
   // The same order as Yahoo Fantasy: my team, matchup, players, league.
   const tabs = live ? (team ? link(`squad/${id}`, at.tab === "team", "team", "My team", pip(at.tab !== "team" && needsMe(id, "squad/"))) : "")
     + link(`league-${id}`, at.tab === "matchup", "versus", "Matchup") + link(`players/${id}`, at.tab === "players", "find", "Players")
@@ -100,7 +102,7 @@ function paintShell(hash) {
   const guest = user ? "" : help("narrow-only"); // someone signed out has Sign in at the top, so How to play fits in the bar
   // Computers see the same menu everywhere, and a league's own pages open under its name. Phones swap the bar inside a league.
   const menu = `<div class="menu-head"><a href="#home" class="logo">Heave</a></div>${away ? home + leagues : `<div class="wide-only">${home}</div>`}${list()}`
-    + (away ? find + practice + guest : `<div class="wide-only">${find}${practice}</div><div class="narrow-only bar-tabs">${tabs}</div>`)
+    + (away ? find + kept + practice + guest : `<div class="wide-only">${find}${kept}${practice}</div><div class="narrow-only bar-tabs">${tabs}</div>`)
     + `<div class="menu-foot">${help()}${account()}</div>`;
 
   // Only touch the page when something changed, so a refresh never steals a tap.
