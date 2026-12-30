@@ -135,7 +135,7 @@ async function dailyView(league, teams, team, today, me) {
   const game = league.starts_on > today ? `<p>Your first week starts ${shortDate(day(league.starts_on))}.</p>` : foe ? `<a class="team-game" href="#league-${id}"><b>${mine.toFixed(1)}</b> to ${theirs.toFixed(1)} vs ${esc(foe.name)}</a>` : "<p>No opponent this week.</p>";
 
   $("app").innerHTML = `<div class="squad-head">${teamLogo(team, true)}<div><h1 class="small">${esc(team.name)}</h1>${game}</div></div>
-  <p class="plain-links team-links"><a href="#team/${team.id}">Edit team</a><a href="#players/${id}">Add players</a><a href="#trades/${id}">Trade</a></p>
+  ${teamLinks(team, id)}
   ${firstTip("squad", "Choose five starters for each day. Tap a player to swap them or make them captain. Not sure? Fill my week picks your best games for you.")}<div id="plan"></div><div id="five"></div>${liveStamp(now)}`;
   let paint = () => {}, undo = null, queue = Promise.resolve();
   // The one thing worth doing next: a better week, then a better captain.
@@ -249,5 +249,7 @@ async function dailyView(league, teams, team, today, me) {
   };
   if (look.day === today || look.week) refreshSoon(now);
 }
+// The buttons under a team's name. March teams can't add or trade, so they only get the first.
+const teamLinks = (team, id) => `<nav class="team-links" aria-label="Your team">${[["team/" + team.id, "edit", "Edit team"], ...(id ? [["players/" + id, "plus", "Add players"], ["trades/" + id, "swap", "Trade"]] : [])].map(([to, k, text]) => `<a href="#${to}">${icon(k)}${text}</a>`).join("")}</nav>`;
 const squadHead = (team, text, id) => `<div class="squad-head">${teamLogo(team, true)}<div><h1 class="small">${esc(team.name)}</h1><p>${text}</p></div></div>
-  <p class="plain-links"><a href="#team/${team.id}">Name, colors and logo</a>${id ? `<a href="#players/${id}">Add players</a><a href="#trades/${id}">Trade</a>` : ""}</p>`;
+  ${teamLinks(team, id)}`;

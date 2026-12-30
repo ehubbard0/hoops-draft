@@ -381,7 +381,9 @@ h2.part{margin:28px 0 10px}
 details.starts{display:block}.starts summary{position:relative;padding-right:30px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:44px;cursor:pointer;list-style:none}.starts summary::-webkit-details-marker{display:none}.starts p{margin:4px 0 8px;color:var(--dim);font-size:15px}
 .why-mark{position:absolute;right:0;top:50%;translate:0 -50%;display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--edge);border-radius:50%;font:700 13px var(--head)}
 .view-pick{margin:4px 0 10px;padding:3px}.view-pick button{flex:1;min-height:40px;padding:4px 12px;background:none;border:0;color:var(--dim)}.view-pick button[aria-pressed=true]{background:var(--ink);color:var(--on)}
-.team-links{margin:6px 0}.view-pick+.days button{flex-basis:44px;padding-inline:0}.view-pick+.days small{font-size:11px}
+.team-links{display:flex;gap:8px;margin:14px 0}.team-links a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:6px 18px;background:var(--card);border:1px solid var(--line);border-radius:99px;color:var(--ink);font:700 15px var(--head);text-decoration:none;white-space:nowrap}.team-links a:hover{background:var(--raise);border-color:var(--edge)}
+.team-links svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--dim);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}@media(max-width:480px){.team-links a{flex:1 1 auto;padding:6px 8px;font-size:14px}}@media(max-width:359px){.team-links svg{display:none}}
+.view-pick+.days button{flex-basis:44px;padding-inline:0}.view-pick+.days small{font-size:11px}
 @media(max-width:480px){.view-pick+.days{gap:4px}.next-step{padding:12px 14px}.next-step b{font-size:17px}.next-step .cta{padding:8px 16px;font-size:16px}.starts summary{font-size:15px}.starts .pips i{width:11px}}
 .spot-row .cap{font-size:13px;padding:1px 6px}
 .lock-line{display:flex;align-items:center;gap:6px 12px;margin:-4px 0 0;padding:0 12px 12px 58px;font-size:14px;color:var(--dim)}.lock-line span{line-height:1.3}.lock-line button{flex:none;min-height:44px;margin:0;padding:4px 16px}.lock-line+.row-buttons{padding-top:0}

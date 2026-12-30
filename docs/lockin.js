@@ -134,7 +134,7 @@ async function lockView(league, teams, team, today, me) {
     <p>One game from each starter counts this week. After a game, lock the score in to keep it, or wait for their next game. Once that game tips off, the old score is gone. If you never lock, their last game counts. Benching someone who played gives up their score.</p></details>`;
   };
   $("app").innerHTML = `<div class="squad-head">${teamLogo(team, true)}<div><h1 class="small">${esc(team.name)}</h1><p id="score"></p></div></div>
-  <p class="plain-links team-links"><a href="#team/${team.id}">Edit team</a><a href="#players/${id}">Add players</a><a href="#trades/${id}">Trade</a></p>
+  ${teamLinks(team, id)}
   ${firstTip("lock", "One game from each of your seven starters counts. When someone has a big night, lock it in before they play again.")}<div id="plan"></div><div id="five"></div><div id="ir"></div>${claimBox(claims, roster().length >= league.roster_size)}${liveStamp(now)}`;
 
   let paint = () => {}, queue = Promise.resolve(), waiting = 0;

@@ -13,6 +13,7 @@ const ICONS = {
   down: '<path d="M6 9.5l6 6 6-6"/>',
   check: '<path d="M5 12.5l5 5 9-11"/>',
   next: '<path d="M9 5l7 7-7 7"/>',
+  edit: '<path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
