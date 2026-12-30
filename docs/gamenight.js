@@ -45,11 +45,11 @@ function lockedScore(c, game, random) {
 // How much of a game is left, from 1 to 0. College games are two 20 minute halves.
 const gameLeft = (g) => Math.min(1, Math.max(0, (g.period === 1 ? 1200 + (g.clock || 0) : g.period === 2 ? g.clock || 0 : 60) / 2400));
 
-// Fills in the odds and the feed after the scores are on screen.
+// Everything the odds and the feed are worked out from, and the plan for each player's week.
 // Each side is { team, total, crew }, with crew as { id, p, captain, from, to }. In daily leagues, `on` has the days a player's game counts.
-async function gameNight(league, rule, sides, start, stop, mine, me) {
+async function weekPlans(league, rule, sides, start, stop) {
   const crews = sides.map((s) => s.crew), all = crews.flat(), ids = [...new Set(all.map((c) => c.id))], today = easternDay();
-  if (!ids.length) return;
+  if (!ids.length) return null;
   const need = ids.filter((id) => !night.proj.has(id));
   const [games, stats, moments, proj] = await Promise.all([
     q(sb.from("team_games").select("game_id, team, game_date, starts_at").in("team", [...new Set(all.map((c) => c.p.team))]).gte("game_date", start).lte("game_date", stop)),
@@ -64,7 +64,6 @@ async function gameNight(league, rule, sides, start, stop, mine, me) {
     gameIds.length ? q(sb.from("final_games").select("game_id").in("game_id", gameIds)) : [],
     momentIds.length ? q(sb.from("moment_reactions").select("*").eq("league_id", league.id).in("moment_id", momentIds)) : [],
   ]);
-  if (me !== run) return;
   const status = new Map(now.map((g) => [g.game_id, g])), over = new Set(finals.map((g) => g.game_id));
   const counts = (c, date) => (c.on ? c.on.has(date) : date >= c.from && (!c.to || date < c.to));
 
@@ -93,6 +92,14 @@ async function gameNight(league, rule, sides, start, stop, mine, me) {
     const ahead = crew.flatMap((c, k) => games.filter((g) => g.team === c.p.team && g.game_date > today && g.game_date >= c.from && (!c.to || g.game_date < c.to)).map((g) => ({ k, d: g.game_date })));
     for (const { k, d } of ahead.sort((a, b) => plans[i][b.k].proj - plans[i][a.k].proj)) if (left > 0 && (busy[d] || 0) < 5) { plans[i][k].ahead++; busy[d] = (busy[d] || 0) + 1; left--; }
   });
+  return { plans, stats, games, moments, reactions };
+}
+
+// Fills in the odds and the feed after the scores are on screen.
+async function gameNight(league, rule, sides, start, stop, mine, me) {
+  const week = await weekPlans(league, rule, sides, start, stop);
+  if (!week || me !== run) return;
+  const { plans, stats, games, moments, reactions } = week;
   if (sides.length === 2) { night.odds = playOut(rule, plans); paintOdds(sides); }
   night.feed = feedHtml(league, rule, sides, stats, games, moments, reactions, mine);
   const box = $("moments");

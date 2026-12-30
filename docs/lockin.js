@@ -44,7 +44,7 @@ function askSure(title, text, yes, act, no = "Not yet", go = false) {
 }
 // Pick one player from a list.
 function askWho(title, text, list, colors, yes, act) {
-  const box = openSheet(title, `<h2>${esc(title)}</h2><p>${text}</p><form id="who">${list.map((p) => `<label class="choice"><input type="radio" name="who" value="${Number(p.id)}" required>${badge(p, colors)}<span>${esc(p.name)}<small>${schoolSpot(p)}</small></span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("")}<div class="settle"><button>${yes}</button></div></form>`);
+  const box = openSheet(title, `<h2>${esc(title)}</h2><p>${text}</p><form id="who">${list.map((p) => `<label class="choice"><input type="radio" name="who" value="${Number(p.id)}" required>${badge(p, colors)}<span>${esc(p.name)}${hurtTag(p.id)}<small>${schoolSpot(p)}</small></span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("")}<div class="settle"><button>${yes}</button></div></form>`);
   $("who").onsubmit = (e) => { e.preventDefault(); const id = Number($("who").elements.who.value); box.close(); act(id); };
 }
 
@@ -124,7 +124,7 @@ async function lockView(league, teams, team, today, me) {
   };
   // Under a starter with a finished game: lock it, and whether we would.
   const under = (p) => {
-    if (!canLock(p)) return missed(p) >= 2 && !spot(p).locked ? `<p class="lock-line"><span class="hot">Missed the last ${missed(p)} games</span>${reserve() ? "" : `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>`}</p>` : "";
+    if (!canLock(p)) return isInactive(p.id) && !spot(p).locked ? `<p class="lock-line"><span class="hot">Missed the last ${Math.max(2, missed(p))} games</span>${reserve() ? "" : `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>`}</p>` : "";
     const gap = (wait(p) - fp(p)) * boost(p);
     return `<p class="lock-line can-lock">${slideLock(one(fp(p) * boost(p)), `data-lock="${Number(p.id)}"`, gap > 0 ? "plain" : "")}<span>${gap > 0 ? `Waiting could add about ${gap.toFixed(1)}` : "A good one to keep"}</span></p>`;
   };
@@ -150,7 +150,7 @@ async function lockView(league, teams, team, today, me) {
   let paint = () => {}, queue = Promise.resolve(), waiting = 0;
   const reserves = () => {
     const p = reserve();
-    $("ir").innerHTML = `<h2 class="part">Injured reserve</h2>${p ? `<ul class="spots"><li class="with-pos"><span class="pos shut">IR</span><button type="button" class="spot-row" data-who="${Number(p.id)}">${badge(p, colors)}<span><b>${esc(p.name)}</b>${fromLine(p)}<small>${missed(p) ? `Missed the last ${count(missed(p), "game")}` : "Playing again. Bring them back before you add anyone"}</small></span><strong>${one(p.proj)}<small>proj</small></strong></button>${stats(p)}<p class="lock-line"><button type="button" class="plain" data-back="${Number(p.id)}">Bring back</button><button type="button" class="plain" data-cut="${Number(p.id)}">Drop</button></p></li></ul>`
+    $("ir").innerHTML = `<h2 class="part">Injured reserve</h2>${p ? `<ul class="spots"><li class="with-pos"><span class="pos shut">IR</span><button type="button" class="spot-row" data-who="${Number(p.id)}">${badge(p, colors)}<span><b>${esc(p.name)}</b>${hurtTag(p.id)}${fromLine(p)}<small>${missed(p) ? `Missed the last ${count(missed(p), "game")}` : "Playing again. Bring them back before you add anyone"}</small></span><strong>${one(p.proj)}<small>proj</small></strong></button>${stats(p)}<p class="lock-line"><button type="button" class="plain" data-back="${Number(p.id)}">Bring back</button><button type="button" class="plain" data-cut="${Number(p.id)}">Drop</button></p></li></ul>`
       : `<p class="dim">Empty. Someone who missed their team's last two games can go here, and you can add another player in their place.</p>`}`;
   };
   const draw = (note) => { if (me !== run) return; top(); reserves(); paint(note); };
@@ -187,7 +187,7 @@ async function lockView(league, teams, team, today, me) {
   const redo = async (change) => { try { await q(change); await render(); } catch (err) { say(err.message); } };
   const details = (p) => {
     const s = spot(p), box = memberSheet(p, { colors, tiles: playerTiles(p), look: looks.get(p.id), games: plays(p), notes: s.locked ? `<p class="dim">Locked in until Monday, so they can't be benched, dropped or traded.</p>` : "",
-      buttons: s.locked || s.ir ? "" : `${rosterButtons(id)}${missed(p) >= 2 && !reserve() ? `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>` : ""}` });
+      buttons: s.locked || s.ir ? "" : `${rosterButtons(id)}${isInactive(p.id) && !reserve() ? `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>` : ""}` });
     box.addEventListener("click", tap);
   };
   function tap(e) {
