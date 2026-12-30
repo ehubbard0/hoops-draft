@@ -1,5 +1,5 @@
 // A player's trading card, drawn as a picture so the page and what people share are the same. Uses the helpers in app.js and team.js.
-const CARD = { w: 1080, h: 1350, ink: "#ffffff", dim: "#ced3e1", dark: "#07080d", warn: "#ffd166", cold: "#8fd0ff" };
+const CARD = { w: 1080, h: 1350, ink: "#ffffff", dim: "#c3c7cf", dark: "#0b0c0f", warn: "#ff5a36", cold: "#8fd0ff" };
 
 // { p, games (newest first), look, rank, colors } in, a finished canvas out.
 async function drawCard(canvas, { p, games, look, rank, colors }) {
@@ -44,7 +44,7 @@ async function drawCard(canvas, { p, games, look, rank, colors }) {
   if (look?.style) chip(look.style, ink, dark);
   if (look?.form) chip(look.form, look.form === "Hot" ? warn : cold, dark);
   if (games.length) {
-    pane(816, 64, 200, 150, 28, "#07080dc0");
+    pane(816, 64, 200, 150, 28, "#0b0c0fc0");
     text(mean("fp").toFixed(1), 916, 142, face(800, 78), { color: light, align: "center", max: 176, width: "condensed" }); text("fantasy avg", 916, 186, face(600, 27), { align: "center" });
   }
 

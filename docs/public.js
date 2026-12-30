@@ -33,7 +33,7 @@ function publicRoom(league, teams, myTeam) {
   paint();
   clearInterval(draft.tick); draft.tick = setInterval(paint, 1000);
   if (myTeam) {
-    $("invite").onclick = () => inviteSheet(league, myTeam);
+    $("invite").onclick = () => inviteSheet(league);
     remindMe($("nudge"), "We'll remind you 15 minutes before.");
     $("remind").onclick = () => calendarFile(league);
     $("leave").onclick = async () => {

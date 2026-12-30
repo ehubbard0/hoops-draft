@@ -93,12 +93,12 @@ function mockSetup() {
   const left = mock.waiting, size = mock.teams?.length || 8;
   const pick = (name, label, options, on) => `<label>${label}<select name="${name}">${options.map(([v, text]) => `<option value="${v}"${String(v) === String(on) ? " selected" : ""}>${text}</option>`).join("")}</select></label>`;
   $("app").innerHTML = `<h1>Mock draft</h1><p class="dim">Practice drafting against robots with this season's real players. It doesn't count, and you don't need an account.</p>
-  ${left ? `<section><h2>You have one going</h2><p>You've got ${left.teams.length} teams and ${count(left.picks.length, "pick")} made so far.</p><button type="button" id="resume">Keep drafting</button></section>` : ""}
+  ${left ? `<section><h2>You have one going</h2><p>You've got ${left.teams.length} teams and ${count(left.picks.length, "pick")} made so far.</p><button type="button" class="cta wide-btn" id="resume">Keep drafting</button></section>` : ""}
   <section><h2>${left ? "Start a new one" : "Set it up"}</h2><form id="mock-new" class="stack">
     ${pick("size", "Teams", MOCK_SIZES.map((n) => [n, `${n} teams`]), size)}
     ${pick("spot", "Your spot in the order", [["any", "Surprise me"], ["first", "First"], ["middle", "Middle"], ["last", "Last"]], "any")}
     ${pick("secs", "Time for each of your picks", [["", "No clock"], [30, "30 seconds"], [60, "1 minute, like public leagues"], [90, "90 seconds"]], mock.secs ?? 60)}
-    <button${left ? ` class="plain"` : ""}>Start drafting</button></form></section>
+    <button class="${left ? "plain" : "cta wide-btn"}">Start drafting</button></form></section>
   <section><h2>How it works</h2><p>You pick 10 players. Teams take turns, and the order reverses each round, so whoever picks last in one round picks first in the next.</p></section>`;
   if (left) $("resume").onclick = () => { Object.assign(mock, { on: true, waiting: null, until: null }); draft.league = ""; search = ""; render(); };
   onSubmit("mock-new", async (v) => {
@@ -132,9 +132,8 @@ async function mockRecap(me) {
   ].filter(Boolean);
   const rows = (list) => `<ul class="mock-team">${list.map((p) => `<li>${badge(p.players, colors)}<span><b>${esc(p.players.name)}</b><small>${[p.players.team, spotName(p.players.position)].filter(Boolean).map(esc).join(" &middot; ")} &middot; Pick ${p.pick_number + 1}</small></span><strong>${p.players.proj.toFixed(1)}</strong></li>`).join("")}</ul>`;
   $("shout")?.remove();
-  lights(mine.color);
   $("app").innerHTML = `<h1>Your team ranks <em>${nth(place)} of ${n}</em></h1><p class="dim">That's by projected points for each team's best five.</p>
-  <div class="ctas"><button type="button" id="mock-again">Draft again</button><a class="btn alt" href="#${user ? "season" : "signup"}">Play for real</a></div>
+  <div class="ctas"><a class="cta" href="#${user ? "season" : "signup"}">Play for real</a><button type="button" class="plain" id="mock-again">Draft again</button></div>
   <section><h2>How you did</h2><ul class="why">${notes.map(([k, text]) => `<li class="${k}">${text}</li>`).join("")}</ul></section>
   <section><h2>Your team</h2><h3>Best five</h3>${rows(roster.filter((p) => five.has(p)))}<h3>Bench</h3>${rows(roster.filter((p) => !five.has(p)))}</section>
   <section><h2>All the teams</h2><ol class="mock-ranks">${ranks.map(([t, total], i) => `<li${t === mine ? ' class="me"' : ""}><i>${i + 1}</i>${teamTag(t)}<b>${total.toFixed(1)}</b></li>`).join("")}</ol></section>`;
