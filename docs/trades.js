@@ -35,7 +35,7 @@ async function tradesView(id, withTeam, me) {
   };
   const open = trades.filter((t) => t.status === "pending"), done = trades.filter((t) => t.status === "accepted");
   const choices = (t, name) => spots.filter((s) => s.team_id === t.id).map((s) => players.get(s.player_id)).filter(Boolean)
-    .sort((a, b) => b.proj - a.proj).map((p) => `<label class="choice"><input type="checkbox" name="${name}" value="${Number(p.id)}"${name === "give" && Number(p.id) === carry.trade ? " checked" : ""}>${badge(p, colors)}<span>${esc(p.name)}<small>${esc(p.team)}${p.position ? ` &middot; ${esc(p.position)}` : ""}</small></span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("");
+    .sort((a, b) => b.proj - a.proj).map((p) => `<label class="choice"><input type="checkbox" name="${name}" value="${Number(p.id)}"${name === "give" && Number(p.id) === carry.trade ? " checked" : ""}>${badge(p, colors)}<span>${esc(p.name)}${hurtTag(p.id)}<small>${esc(p.team)}${p.position ? ` &middot; ${esc(p.position)}` : ""}</small></span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("");
 
   const sending = mine && players.get(carry.trade);
   $("app").innerHTML = `<p class="narrow-only"><a href="#table/${id}">&larr; League</a></p><h1 class="small">Trades</h1>
