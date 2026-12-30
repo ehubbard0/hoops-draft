@@ -324,6 +324,7 @@ def practice():
     for t in cbbd("/teams", season=year):
         if t["school"] in teams:
             teams[t["school"]].update(color=t.get("primaryColor"), secondary=t.get("secondaryColor"))
+    best = [p for p in best if p["games"]]  # hurt or away for the whole tournament
     print(json.dumps({"year": year, "teams": list(teams.values()), "players": best}, separators=(",", ":"), ensure_ascii=False))
 
 

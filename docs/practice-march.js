@@ -45,7 +45,9 @@ function newMarch() {
 
 // Still playing when weekend `k` starts. Before the first weekend, that's everyone.
 const aliveAt = (p, k) => { const out = clash.teams.get(p.team).out_on; return !out || out >= clash.days[k][0]; };
-const crewOf = (side, k) => side.roster.map((id) => clash.players.get(id)).filter((p) => aliveAt(p, k)).sort(byAvg);
+// Someone who was hurt and missed the whole weekend goes to the end of the list, so nobody starts them by accident.
+const missing = (p, k) => !gamesIn(p, k).length;
+const crewOf = (side, k) => side.roster.map((id) => clash.players.get(id)).filter((p) => aliveAt(p, k)).sort((a, b) => missing(a, k) - missing(b, k) || byAvg(a, b));
 const fiveOf = (side) => clash.fives.get(side.id) || crewOf(side, clash.k).slice(0, 5);
 const gamesIn = (p, k, upto = Infinity) => p.games.filter(([date]) => { const i = clash.days[k].indexOf(date); return i >= 0 && i <= upto; });
 const earned = (p, k, upto) => gamesIn(p, k, upto).reduce((n, g) => n + g[2], 0);
@@ -148,7 +150,7 @@ async function marchPracticeView(me) {
       tip: () => `<b>${five.length} of 5</b> starting. Every game they play this weekend counts.`,
       empty: "Everyone still in the tournament is starting.",
       value: (p) => [p.avg.toFixed(1), "a game"],
-      status: (p) => `${seedOf(p)}${first(p) ? `, ${fullDay(first(p).game_date)} vs ${esc(first(p).opponent)}${marchSeed(first(p).opponent) ? ` (${marchSeed(first(p).opponent)} seed)` : ""}` : ""}`,
+      status: (p) => missing(p, k) ? `${seedOf(p)}, out this weekend` : `${seedOf(p)}${first(p) ? `, ${fullDay(first(p).game_date)} vs ${esc(first(p).opponent)}${marchSeed(first(p).opponent) ? ` (${marchSeed(first(p).opponent)} seed)` : ""}` : ""}`,
       games: () => [],
       tiles: (p) => [["Fantasy average", p.avg.toFixed(1)], ["Points", p.ppg.toFixed(1)], ["Rebounds", p.rpg.toFixed(1)], ["Assists", p.apg.toFixed(1)], ["Seed", marchSeed(p.team)]],
       swap: (comes, sits) => { five = [...five.filter((p) => p !== sits), comes]; clash.fives.set(side.id, five); paint(); },
