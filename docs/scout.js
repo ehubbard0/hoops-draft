@@ -20,7 +20,7 @@ const weekWords = () => (new Date(day(etToday())).getUTCDay() === 0 ? ["next wee
 const one = (x) => (x == null ? "-" : Number(x).toFixed(1));
 const signed = (x) => (x == null ? "-" : `${x > 0 ? "+" : ""}${Number(x).toFixed(1)}`);
 const shown = (p, k) => (k === "heat" || k === "role" ? signed(p[k]) : k === "fg_pct" && p[k] != null ? `${Math.round(p[k])}%` : one(p[k]));
-const kind = (p) => ({ G: "guards", B: "forwards and centers" })[p.grp] || "players";
+const kind = (p) => ({ G: "guards", B: "forwards and centers" })[p.grp] || "players with no listed position";
 const placed = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
 const easeTag = (ease) => (ease == null ? "" : ease >= GOOD ? ` <em class="ease good">Good matchup</em>` : ease <= TOUGH ? ` <em class="ease tough">Tough matchup</em>` : "");
 const dayWord = (d) => (d === etToday() ? "today" : d === plusDays(1) ? "tomorrow" : new Date(day(d)).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }));
@@ -33,7 +33,7 @@ try { browse.table = localStorage.getItem("players-table") === "1"; } catch { /*
 
 // Reasons to add someone, and reasons not to, in plain words.
 function scoutNotes(p) {
-  const good = [], bad = [], [now] = weekWords(), who = kind(p);
+  const good = [], bad = [], [now] = weekWords(), who = kind(p), foes = p.grp ? who : "players";
   if (!p.games) return { good, bad: ["Hasn't played this season."] };
   if (p.missed) bad.push(`Didn't play in their team's last ${p.missed === 1 ? "game" : `${p.missed} games`}. Look for injury news before you add them.`);
   if (p.games < 5) bad.push(`Only ${count(p.games, "game")} so far, so these numbers could change a lot.`);
@@ -45,8 +45,8 @@ function scoutNotes(p) {
   }
   if (!p.left_now) bad.push(`No more games ${now}.`);
   else if (p.left_now >= 3) good.push(`A busy schedule: ${p.left_now} games ${now === "this week" ? "left this week" : now}.`);
-  if (p.next_ease >= GOOD) good.push(`Good matchup next: ${who} score ${Math.round((p.next_ease - 1) * 100)}% more than usual against ${esc(p.next_opp)}.`);
-  if (p.next_ease != null && p.next_ease <= TOUGH) bad.push(`Tough matchup next: ${who} score ${Math.round((1 - p.next_ease) * 100)}% less than usual against ${esc(p.next_opp)}.`);
+  if (p.next_ease >= GOOD) good.push(`Good matchup next: ${foes} score ${Math.round((p.next_ease - 1) * 100)}% more than usual against ${esc(p.next_opp)}.`);
+  if (p.next_ease != null && p.next_ease <= TOUGH) bad.push(`Tough matchup next: ${foes} score ${Math.round((1 - p.next_ease) * 100)}% less than usual against ${esc(p.next_opp)}.`);
   const top = [["scoring", p.better_pts], ["rebounding", p.better_reb], ["passing", p.better_ast], ["steals and blocks", p.better_stocks]].sort((a, b) => b[1] - a[1])[0];
   if (top[1] >= 85) good.push(`Better than ${Math.min(99, top[1])}% of ${who} at ${top[0]}.`);
   if (p.regular && p.mins < 18) bad.push(`Only plays ${Math.round(p.mins)} minutes a game.`);
