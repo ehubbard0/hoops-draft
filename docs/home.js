@@ -20,7 +20,13 @@ const teamTag = (t) => `<span class="teamtag">${teamLogo(t)}<span>${esc(t.name)}
 
 // Where I stand in each league, and what's waiting on me. Home and the league switcher both use it.
 // Returns { teams: [{ team, own, all, line, game, place, needs }], needs }. `game` is this week's matchup, for the scoreboard on Home.
-async function myLeagues() {
+// The menu and the page often ask at the same moment, so they share one answer.
+function myLeagues() {
+  const ask = (shell.busy ||= loadLeagues().finally(() => { if (shell.busy === ask) shell.busy = null; }));
+  return ask;
+}
+async function loadLeagues() {
+  const who = user.id;
   const mine = sortTeams(await q(sb.from("teams").select("*, leagues(*)").eq("user_id", user.id)));
   const ids = mine.map((t) => t.league_id), today = easternDay();
   const [teams, scores, results, offers, idle] = ids.length ? await Promise.all([
@@ -30,8 +36,6 @@ async function myLeagues() {
     waitingFor(mine.map((t) => t.id)),
     q(sb.rpc("day_check")),
   ]) : [[], [], [], [], []];
-  Object.assign(shell, { mine, offers, at: Date.now() });
-
   const cards = mine.map((t) => {
     const l = t.leagues, all = teams.filter((x) => x.league_id === l.id), own = all.find((x) => x.id === t.id) || t, needs = [];
     const need = (text, href, button) => needs.push({ league: l, text, href, button });
@@ -62,6 +66,7 @@ async function myLeagues() {
     if (waiting) needs.unshift({ league: l, text: waiting === 1 ? "You have a trade offer" : `You have ${waiting} trade offers`, href: `trades/${l.id}`, button: "Look" });
     return { team: t, own, all, line, game, place, needs };
   });
+  if (who === user?.id) Object.assign(shell, { mine, offers, cards, at: Date.now() });
   return { teams: cards, needs: cards.flatMap((c) => c.needs) };
 }
 

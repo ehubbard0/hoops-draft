@@ -9,6 +9,14 @@ const TRY_ROUNDS = [
   ["big", "One more forward or center", "You don't need to know the names. Go by what they do well."],
   ["any", "Last pick, any position", "Take whoever you like best."],
 ];
+// Every way to practice, in one place. None of them needs an account.
+function practiceGames() {
+  const card = (title, text, href, button, alt) => `<section><h2>${title}</h2><p>${text}</p><a class="btn${alt ? " alt" : ""}" href="#${href}">${button}</a></section>`;
+  $("app").innerHTML = `<h1 class="small">Practice</h1><p class="dim">Play against robots. Nothing here counts.</p><div class="modes">
+  ${card("Practice week", "New to fantasy? Draft five players and play a week. It takes about a minute.", "practice", "Learn by playing", recall("practiced"))}
+  ${card("Mock draft", "Try out your picks in a full draft. It takes about five minutes.", "mock", "Start a mock draft", !recall("practiced"))}
+  ${card("Practice Takeover", "Play the March game with last year's tournament. It takes about three minutes.", "practice-takeover", "Play Takeover", true)}</div>`;
+}
 const TRY_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const TRY_WHEN = [[0, 3], [1, 4], [0, 2], [2, 5], [1, 3]]; // the two days each of the five plays
 const TEAM_NAMES = ["Net Gains", "Bank Shots", "Glass Eaters", "Full Court", "Nothing But Net", "Buckets Inc", "Rim City", "Triple Threat", "Fast Break", "Sixth Man"];

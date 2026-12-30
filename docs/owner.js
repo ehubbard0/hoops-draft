@@ -17,7 +17,7 @@ visit.from = cameFrom();
 
 // Add one to today's totals when someone opens a page. Nothing about who they are is sent.
 async function countVisit(hash) {
-  const at = place(hash), page = hash.includes("=") ? "home" : hash.startsWith("player-") ? "profile" : hash === "practice-takeover" ? "practice" : at.tab || (hash === "takeover" ? hash : at.page) || "other";
+  const at = place(hash), page = hash.includes("=") ? "home" : hash.startsWith("player-") ? "profile" : hash.startsWith("practice-") ? "practice" : at.tab || (hash === "takeover" ? hash : at.page) || "other";
   if (visit.page === hash || navigator.webdriver) return;
   visit.page = hash;
   await sb.auth.getSession(); // on a fresh load, wait to know if they're signed in

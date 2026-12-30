@@ -22,7 +22,7 @@ section{background:var(--card);border:1px solid var(--line);border-radius:var(--
 form{display:flex;flex-wrap:wrap;gap:8px}
 input,select,button{font:inherit;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--edge);background:#0e0f12cc;color:var(--ink)}
 option{background:var(--solid)}
-:focus-visible{outline:3px solid #8db8ff;outline-offset:2px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 button{background:var(--accent);border-color:var(--accent);border-radius:99px;color:var(--on);font:700 16px var(--head);cursor:pointer}
 button.plain{background:#0e0f1266;color:var(--ink);border-color:var(--edge)}
 .scroll{overflow-x:auto}
@@ -217,37 +217,44 @@ body.drafting main{max-width:1320px;margin-top:0}
 @media(prefers-reduced-motion:reduce){.took .stamp{animation:none!important}}
 /* The frame: league switcher, menu, tabs */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#menu svg,.switch svg,.home svg,.drop svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#menu:empty,.menu-head,.menu-foot,.toplinks{display:none}
+#menu svg,.switch svg,.home svg,.picks svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#menu:empty,.menu-head,.menu-foot,.menu-leagues,.menu-part,.toplinks{display:none}
+:is(#menu,#top,.picks) :is(a,button):focus-visible{outline-offset:-2px}
 body.drafting :is(#menu,#top){display:none}
-#menu .dot{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--warn);color:var(--on);font:700 12px var(--head)}
+#menu .dot{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--warn);color:var(--on);font:700 12px var(--head)}#menu .dot.calm{background:var(--ink)}
+.pip{flex:none;width:9px;height:9px;border-radius:50%;background:var(--warn)}
 .switch{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;min-height:44px;background:none;border:0;border-radius:10px;color:var(--ink);padding:0;text-align:left;font:700 18px/1.25 var(--head)}
 .switch b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.switch svg{width:20px!important;height:20px!important;color:var(--dim)}.switch:hover svg{color:var(--ink)}
+.top-extras{display:flex;gap:8px;margin-left:auto}.top-extras .home{margin:0;border-radius:50%}.top-extras .home:last-child{margin-right:-10px}.top-extras .home:not(.on){color:var(--dim)}.top-extras span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .home{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0 -10px 0 auto;color:var(--ink)}
 #sheet.drop{position:fixed;margin:0!important;width:min(340px,calc(100vw - 16px));padding:8px;border:1px solid var(--line);border-radius:18px;background:var(--solid);box-shadow:0 18px 50px #000b;animation:none}#sheet.drop::backdrop{background:#0000004d}#sheet.drop #shut{display:none}
-.drop .row{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 14px;border-radius:12px;color:var(--ink);text-decoration:none}.drop .row:hover,.drop .row.on{background:var(--raise)}.drop .row span{flex:1;min-width:0;overflow-wrap:anywhere}.drop .row b{display:block;font:700 16px/1.3 var(--head)}.drop .row small{display:block;color:var(--dim);font-size:14px}.drop .row small.hot{color:var(--warn);font-weight:600}
-.drop .more{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}.drop .more:first-child,.drop #leagues:empty+.more{border:0;margin:0;padding:0}.drop .more b{font-weight:600}
+.picks .row{display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 14px;border-radius:12px;color:var(--ink);text-decoration:none}.picks .row:hover,.picks .row.on{background:var(--raise)}.picks .row span{flex:1;min-width:0;overflow-wrap:anywhere}.picks .row b{display:block;font:700 16px/1.3 var(--head)}.picks .row small{display:block;color:var(--dim);font-size:14px}.picks .row small.hot{color:var(--warn);font-weight:600}
+.picks .more{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}.picks .more:first-child,.picks #leagues:empty+.more{border:0;margin:0;padding:0}.picks .more b{font-weight:600}
 .logo-badge{overflow:hidden;white-space:nowrap}.needs .logo-badge{border:0}
 body.in-league header{padding:8px 16px 0;border:0}
 header .mine{margin-left:auto}
 #aside{display:none}
 @media(max-width:959px){
   #menu{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-  #menu a{position:relative;flex:1;display:grid;justify-items:center;align-content:center;gap:2px;min-height:62px;margin-top:-1px;border-top:3px solid transparent;color:var(--dim);font:600 12px var(--head);text-decoration:none}
-  #menu a.on,#menu a.under{color:var(--ink);border-color:var(--accent)}#menu .wide-only,#menu .menu-foot{display:none}
-  #menu .dot{position:absolute;top:2px;left:calc(50% + 8px)}
+  #menu :is(a,button){position:relative;flex:1 1 0;min-width:0;padding:0;border-width:3px 0 0;border-radius:0;background:none;display:grid;justify-items:center;align-content:center;gap:2px;min-height:62px;margin-top:-1px;border-top:3px solid transparent;color:var(--dim);font:600 12px var(--head);text-decoration:none}
+  #menu a.on,#menu a.under{color:var(--ink);border-color:var(--accent)}#menu .wide-only,#menu .menu-foot{display:none}.bar-tabs{display:contents}
+  #menu .dot{position:absolute;top:2px;left:calc(50% + 8px)}#menu .pip{position:absolute;top:7px;left:calc(50% + 11px)}
   body:not(.drafting){padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   body:not(.drafting) #shout{bottom:calc(88px + env(safe-area-inset-bottom))}
 }
 @media(min-width:960px){
-  .narrow-only{display:none}
+  .narrow-only{display:none!important}
   body:not(.side) #menu{display:none}.toplinks{display:flex;gap:24px;flex:1}.toplinks a{font:700 17px var(--head);color:var(--dim);text-decoration:none;padding:6px 0;border-bottom:3px solid transparent}
-  .toplinks svg,.toplinks a:last-child{display:none}.toplinks a.on{color:var(--ink);border-color:var(--accent)}
+  .toplinks svg{display:none}.toplinks a.on{color:var(--ink);border-color:var(--accent)}
   body.side:not(.drafting) #page{margin-left:236px}body.side #top{display:none}
   #menu{position:fixed;inset:0 auto 0 0;width:236px;display:flex;flex-direction:column;overflow-y:auto;background:#0b0c0fa6;border-right:1px solid var(--line);padding:16px 0}
   .menu-head{display:grid;justify-items:start;gap:6px;padding:0 18px 12px}.menu-head .switch b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere}
   #menu a:not(.logo){display:flex;align-items:center;gap:12px;min-height:46px;padding:0 16px;color:var(--dim);font:600 16px var(--head);text-decoration:none}
-  #menu a:not(.logo):hover{color:var(--ink)}#menu a:not(.logo){margin:0 8px;padding:0 10px;border-radius:12px}#menu a.on:not(.logo){background:#ffffff24;color:var(--ink)}#menu .dot{margin-left:auto}
+  #menu a:not(.logo):hover{color:var(--ink)}#menu a:not(.logo){margin:0 8px;padding:0 10px;border-radius:12px}#menu a.on:not(.logo){background:#ffffff24;color:var(--ink)}#menu :is(.dot,.pip){margin-left:auto}
+  #menu .menu-part{display:block;margin:20px 18px 4px;color:var(--dim);font:600 13px/1.4 var(--head);letter-spacing:0}#menu .menu-head+.menu-part{margin-top:6px}
+  .menu-leagues{display:block}#menu .menu-league span{flex:1;min-width:0}.menu-league b,.menu-league small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#menu .menu-league{padding-block:7px;line-height:1.35}.menu-league span>b{color:var(--ink);font-weight:700}.menu-league small{font-size:14px;font-weight:500;color:var(--dim)}.menu-league small b{display:inline;color:var(--ink);font-weight:700}
+  .menu-all{display:flex;align-items:center;gap:12px;width:calc(100% - 16px);margin:0 8px;padding:0 10px;border:0;border-radius:12px;background:none;color:var(--dim);font:600 14px var(--head)}.menu-all:hover{color:var(--ink)}
+  .menu-tabs{margin:0 0 8px 18px;border-left:1px solid var(--line)}#menu .menu-tabs a{min-height:42px;font-size:15px}
   .menu-foot{display:block;margin-top:auto;padding-top:20px}.menu-foot a:not(.logo){font-size:15px!important}
   body.side #sheet{margin:auto}
 }

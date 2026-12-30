@@ -247,6 +247,7 @@ async function render() {
     else if (hash === "fair-play") fairPlayView();
     else if (hash === "reports") await mine(() => reportsView(me));
     else if (head === "owner") await mine(() => ownerView(Number(id), me));
+    else if (hash === "practice-games") practiceGames();
     else if (hash === "mock") await mockView(me);
     else if (hash === "practice") await practiceView(me);
     else if (hash === "practice-takeover") await marchPracticeView(me);
@@ -285,7 +286,7 @@ if (sb) sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") setTimeout(() => (location.hash = "newpassword"), 0);
   const next = session?.user || null, changed = next?.id !== user?.id;
   user = next;
-  if (changed) Object.assign(shell, { mine: null, offers: [], unread: new Map(), at: 0 });
+  if (changed) Object.assign(shell, { mine: null, cards: null, busy: null, offers: [], unread: new Map(), at: 0 });
   if (user) setTimeout(() => { afterSignIn(); stillHere(); }, 0);
   if (changed) setTimeout(render, 0);
 });
