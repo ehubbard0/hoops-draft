@@ -50,7 +50,7 @@ const fiveOf = (side) => clash.fives.get(side.id) || crewOf(side, clash.k).slice
 const gamesIn = (p, k, upto = Infinity) => p.games.filter(([date]) => { const i = clash.days[k].indexOf(date); return i >= 0 && i <= upto; });
 const earned = (p, k, upto) => gamesIn(p, k, upto).reduce((n, g) => n + g[2], 0);
 const teamGames = (p, k) => clash.days[k].map((date) => clash.schedule.get(p.team)?.get(date)).filter(Boolean);
-const dayWord = (date) => new Date(day(date)).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+const fullDay = (date) => new Date(day(date)).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 
 // Robots like good players on teams that should last. The bit of luck keeps every draft different.
 const marchValue = (p) => p.avg * (1 + Math.max(0, 9 - marchSeed(p.team)) * 0.06);
@@ -148,7 +148,7 @@ async function marchPracticeView(me) {
       tip: () => `<b>${five.length} of 5</b> starting. Every game they play this weekend counts.`,
       empty: "Everyone still in the tournament is starting.",
       value: (p) => [p.avg.toFixed(1), "a game"],
-      status: (p) => `${seedOf(p)}${first(p) ? `, ${dayWord(first(p).game_date)} vs ${esc(first(p).opponent)}${marchSeed(first(p).opponent) ? ` (${marchSeed(first(p).opponent)} seed)` : ""}` : ""}`,
+      status: (p) => `${seedOf(p)}${first(p) ? `, ${fullDay(first(p).game_date)} vs ${esc(first(p).opponent)}${marchSeed(first(p).opponent) ? ` (${marchSeed(first(p).opponent)} seed)` : ""}` : ""}`,
       games: () => [],
       tiles: (p) => [["Fantasy average", p.avg.toFixed(1)], ["Points", p.ppg.toFixed(1)], ["Rebounds", p.rpg.toFixed(1)], ["Assists", p.apg.toFixed(1)], ["Seed", marchSeed(p.team)]],
       swap: (comes, sits) => { five = [...five.filter((p) => p !== sits), comes]; clash.fives.set(side.id, five); paint(); },
@@ -162,7 +162,7 @@ async function marchPracticeView(me) {
     const days = clash.days[k], rows = five.map((p) => {
       const plan = teamGames(p, k), past = plan.filter((g) => days.indexOf(g.game_date) <= upto), out = clash.teams.get(p.team).out_on;
       const lost = past.some((g) => g.game_date === out), next = lost ? null : plan[past.length], done = gamesIn(p, k, upto).map((g) => g[2]);
-      const note = lost ? "Knocked out" : next && upto < days.length - 1 ? `${past.length ? "Won, plays" : "Plays"} ${dayWord(next.game_date).slice(0, 3)}` : k === 2 ? "Champion" : "Still in";
+      const note = lost ? "Knocked out" : next && upto < days.length - 1 ? `${past.length ? "Won, plays" : "Plays"} ${fullDay(next.game_date).slice(0, 3)}` : k === 2 ? "Champion" : "Still in";
       return { p, done, lost, fresh: past.at(-1)?.game_date === days[upto], ahead: next && upto < days.length - 1 ? 1 : 0, row: { id: 0, p, points: done.reduce((a, b) => a + b, 0), played: past.length > 0, note } };
     });
     return { team, rows, total: rows.reduce((n, r) => n + r.row.points, 0), five: rows.map((r) => r.row), bench: [] };
@@ -177,7 +177,7 @@ async function marchPracticeView(me) {
       bye.length && `${bye.join(", ").replace(/, ([^,]*)$/, " and $1")} got knocked out.`].filter(Boolean).join(" ") || "None of these players had a game today.";
     nightKey(`march-${k}`); night.odds = playOut("all", [a, b].map((x) => x.rows.map((r) => ({ done: r.done, live: [], ahead: r.ahead, proj: r.p.avg }))), 800);
     const mini = (m) => { const sum = (t) => column(t, fiveOf(t), k, today).total; return miniMatch("", m[0], m[1], sum); };
-    page(`<p class="kicker">${WEEKENDS[k].name}</p><h1 class="small">${today < 0 ? "Tip-off" : dayWord(days[today])}</h1><p class="day-line" role="status">${line}</p><p><button type="button" class="plain" id="end">Skip to the end</button></p>
+    page(`<p class="kicker">${WEEKENDS[k].name}</p><h1 class="small">${today < 0 ? "Tip-off" : fullDay(days[today])}</h1><p class="day-line" role="status">${line}</p><p><button type="button" class="plain" id="end">Skip to the end</button></p>
     ${stillGame(faceOff(a, b, colors))}
     ${games.length > 1 ? `<h2 class="part">Other games</h2><div class="minis">${stillMatch(games.filter((m) => m !== pair).map(mini).join(""))}</div>` : ""}`);
     paintOdds([a, b]);
