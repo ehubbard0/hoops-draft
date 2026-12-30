@@ -94,6 +94,7 @@ async function clashView(league, teams, i, teamId, me) {
   if (i === s.k) refreshSoon(playing);
   swipeGames(strip);
   paintOdds(cols);
+  walkIn(`${id}-${i}-${sides[0].id}`);
   if (today >= w.start && !cols.some((c) => c.hidden)) gameNight(league, "all", cols, w.start, w.end, !!myTeam, me).catch((err) => say(err.message));
 }
 

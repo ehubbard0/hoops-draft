@@ -145,6 +145,7 @@ async function matchView(league, teams, w, teamId, me) {
   if (live) refreshSoon(today);
   swipeGames(strip);
   paintOdds(cols);
+  if (pair[0] && pair[1]) walkIn(`${id}-${w}-${team.id}`);
   const box = $("app").querySelector(".days");
   if (box) {
     showDay(box);
