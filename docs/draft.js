@@ -253,10 +253,11 @@ async function playerSheet(id, { myTeam, myTurn, taken, teamName, toggle, take, 
   ]);
   const avg = (rows, key) => (rows.length ? (rows.reduce((n, g) => n + Number(g[key]), 0) / rows.length).toFixed(1) : "-");
   const tile = (label, value) => `<div><b>${value}</b>${label}</div>`;
-  const box = openSheet(p.name, `<div class="hero">${badge(p, colors.has(p.team) ? colors : await teamColors([p]), true)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position))].filter(Boolean).join(" &middot; ")}</p></div></div>${signBig(id, p.team)}
+  const box = openSheet(p.name, `<div class="hero">${cardSpot(p, colors.has(p.team) ? colors : await teamColors([p]))}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position))].filter(Boolean).join(" &middot; ")}</p></div></div>${signBig(id, p.team)}
   <div class="tiles">${tile("Projected", Number(p.proj).toFixed(1))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Fantasy avg", avg(games, "fp"))}${tile("Games", games.length)}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}</div>
   ${games.length ? table(["Last games", "Fantasy", "Pts", "Reb", "Ast"], games.slice(0, 5).map((g) => [`${shortDate(day(g.game_date))}${g.opponent ? ` ${g.site === "away" ? "@" : "vs"} ${esc(g.opponent)}` : ""}`, `<b>${Number(g.fp).toFixed(1)}</b>`, g.pts, g.reb, g.ast])) : `<p class="dim">No games recorded yet.</p>`}
   <p class="actions">${taken ? `Drafted by <b>${esc(teamName(taken.team_id))}</b>, pick ${taken.pick_number + 1}` : `${myTurn ? `<button type="button" id="sheet-take">Draft ${esc(lastName(p.name))}</button>` : ""}${myTeam ? `<button type="button" class="plain" id="sheet-star">${draft.list.includes(id) ? "Remove from my list" : "Add to my list"}</button>` : ""}`}</p>`);
+  peekCard(box, p);
   if ($("sheet-take")) $("sheet-take").onclick = (e) => { e.currentTarget.disabled = true; take(id); };
   if ($("sheet-star")) $("sheet-star").onclick = () => { toggle(id); box.close(); };
 }

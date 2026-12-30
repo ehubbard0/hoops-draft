@@ -147,6 +147,29 @@ async function showCard(box, card, me) {
   };
 }
 
+// A player's season card, then one for each big week. A big week comes first while it's still going.
+const playerCards = (p, games, { look, colors, kept }) => [{ p, games, look, colors, home: colors.get(p.team)?.home }, ...bigWeeks(games).map((game) => ({ p, look, colors, game, by: kept.get(game.game_id) }))];
+const firstCard = (cards) => (cards[1] && mondayOf(cards[1].game.game_date) === mondayOf(etToday()) ? 1 : 0);
+// Which of my teams started this player, by game.
+const startedBy = (id) => (user ? myLeagues().then(({ teams }) => (teams.length ? q(sb.from("earned_cards").select("team_id, game_id").eq("player_id", id).in("team_id", teams.map((x) => x.team.id)))
+  .then((rows) => new Map(rows.map((x) => [x.game_id, teams.find((t) => t.team.id === x.team_id).team.name]))) : new Map())).catch(() => new Map()) : new Map());
+
+// The card at the top of a player's box. Their jersey holds the place until it's drawn, and a tap opens the card full size.
+const cardSpot = (p, colors) => `<button type="button" class="peek" aria-label="Open ${esc(p.name)}'s card">${badge(p, colors, true)}<span>See card</span></button>`;
+async function quickCard(p) {
+  const id = Number(p.id), [games, colors, looks, kept] = await Promise.all([q(sb.from("game_stats").select("*").eq("player_id", id).order("game_date", { ascending: false })), teamColors([p]), playerLooks([id]), startedBy(id), loadSigns([id]), loadFaces([id])]);
+  const cards = playerCards(p, games, { look: looks.get(id), colors, kept });
+  return cards[firstCard(cards)];
+}
+function peekCard(box, p) {
+  const me = run, spot = box.querySelector(".peek"), ready = quickCard(p), here = () => me === run && spot.isConnected;
+  ready.then(async (card) => {
+    const canvas = document.createElement("canvas"); await drawCard(canvas, card);
+    if (here()) spot.firstElementChild.replaceWith(canvas);
+  }).catch(() => {}); // the jersey stays
+  spot.onclick = async (e) => { e.stopPropagation(); try { const card = await ready; if (here()) cardSheet(card, me); } catch (err) { say(err.message); } };
+}
+
 // Small cards to tap, in order. Each is drawn full size and shrunk, one at a time so the page never freezes.
 async function paintMinis(box, cards, me) {
   const spots = [...box.querySelectorAll("[data-card] canvas")], big = document.createElement("canvas");
