@@ -452,3 +452,18 @@ i.who{flex:none;width:30px;font-style:normal}.bubble{display:inline-block;max-wi
 .invite{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}.poster{display:grid;place-items:center;margin-top:12px}.poster canvas{width:auto;height:min(42vh,400px);max-width:100%;border-radius:16px;border:1px solid var(--line)}
 .linkbox{border:1px solid var(--edge);border-radius:12px;padding:10px 14px;background:#0e0f12cc}.linkbox span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ways{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.ways button{flex:1 1 130px}
 @media(min-width:560px){.invite{grid-template-columns:225px minmax(0,1fr);align-items:center}.poster{min-height:400px}.poster canvas{height:400px}}
+/* Movement: short, and never in the way. See motion.js, which skips all of it for people who turned animations off. */
+#loading{min-height:60vh;display:grid;place-items:center;color:var(--dim)}
+.shoot{display:grid;justify-items:center;gap:2px;width:min(340px,100%);padding:0;border:0;border-radius:24px;background:none;color:var(--ink);touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;animation:appear .25s both}
+.shoot svg{width:100%;height:auto}.shoot b{font:800 22px/1.2 var(--head)}.shoot small{color:var(--dim);font:600 15px/1.5 var(--head);min-height:23px}
+.net{transform-origin:160px 98px}.net.swish{animation:swish .35s}
+.walk-in::before{animation:appear .7s both}
+.walk-in::after{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;background:radial-gradient(circle at 50% 38%,transparent 12%,#000 46%);animation:tunnel .6s ease-in both}
+.walk-in .face-top>div{animation:from-left .5s cubic-bezier(.2,.8,.3,1) both}.walk-in .face-top>div:last-child{animation-name:from-right}.walk-in .face-top i{animation:pop .3s .3s both}
+@keyframes appear{from{opacity:0}}
+@keyframes swish{40%{transform:scaleY(1.3)}}
+@keyframes tunnel{to{transform:scale(4);opacity:0}}
+@keyframes from-left{from{opacity:0;transform:translateX(-70px)}}
+@keyframes from-right{from{opacity:0;transform:translateX(70px)}}
+@keyframes pop{from{opacity:0;transform:scale(2)}}
+@media(prefers-reduced-motion:reduce){.walk-in::before,.walk-in::after,.walk-in .face-top>*{animation:none}.walk-in::after{display:none}}
