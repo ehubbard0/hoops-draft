@@ -160,13 +160,17 @@ async function practiceView(me) {
     if (over) remember("practiced");
     page(`${over ? `<h1>${won ? "You won <em>the week</em>" : "The robot won <em>this one</em>"}</h1><p>${a.total.toFixed(1)} to ${b.total.toFixed(1)}. ${won ? "That's the whole game." : "It happens to everyone, and next week starts fresh."} Now you know how to draft, lock in a score and win a week.</p>
       <a class="cta" href="#start">Play in a real league</a><p class="center"><button type="button" class="plain" id="again">Practice again</button></p>`
-      : `<h1 class="small">${today < 0 ? "Now play the week" : TRY_DAYS[today]}</h1><p class="day-line" role="status">${line}</p>${today < 0 ? `<button type="button" class="cta wide-btn" id="play">Play the week</button>` : ask ? `<div class="next-step"><p><b>${esc(lastName(ask.x.p.name))} scored ${pts(ask.done[0], ask)}${ask.boost > 1 ? " as captain" : ""}</b><span>They usually get about ${pts(ask.x.avg, ask)}, and play again ${TRY_DAYS[ask.second]}. Keep this score, or try for a better one?</span></p><span class="actions"><button type="button" class="cta" data-keep="lock">Lock it in</button><button type="button" class="plain" data-keep="wait">Wait</button></span></div>` : ""}
+      : `<h1 class="small">${today < 0 ? "Now play the week" : TRY_DAYS[today]}</h1><p class="day-line" role="status">${line}</p>${today < 0 ? `<button type="button" class="cta wide-btn" id="play">Play the week</button>` : ask ? `<div class="next-step"><p><b>${esc(lastName(ask.x.p.name))} scored ${pts(ask.done[0], ask)}${ask.boost > 1 ? " as captain" : ""}</b><span>They usually get about ${pts(ask.x.avg, ask)}, and play again ${TRY_DAYS[ask.second]}. Keep this score, or try for a better one?</span></p><span class="actions">${slideLock(pts(ask.done[0], ask), `data-keep="lock"`, "cta")}<button type="button" class="plain" data-keep="wait">Wait</button></span></div>` : ""}
       ${today >= 0 ? `<p><button type="button" class="plain" id="end">Skip to the end</button></p>` : ""}`}
     ${stillGame(faceOff(a, b, practice.colors))}
     ${over ? `<section><h2>What a real league adds</h2><ul class="adds"><li>You draft 11 players and start 7, and you can swap in someone from your bench.</li><li>You play a new team every week, and the best teams make the playoffs.</li><li>You can trade, and swap out players who aren't helping.</li></ul><p class="dim">Busy? If you never lock a score in, the last game each starter played counts.</p></section>` : ""}`);
     paintOdds([a, b]);
     if ($("play")) $("play").onclick = () => { practice.day = 0; render(); };
-    $("app").querySelectorAll("[data-keep]").forEach((b) => { b.onclick = () => { saved[ask.x.id] = b.dataset.keep; render(); }; });
+    $("app").querySelectorAll("[data-keep]").forEach((b) => {
+      const keep = () => { saved[ask.x.id] = b.dataset.keep; render(); };
+      b.onclick = b.dataset.keep === "wait" ? keep : () => askSure(`Lock in ${lastName(ask.x.p.name)}'s ${pts(ask.done[0], ask)}?`, "<p>This can't be undone, and their next game won't count.</p>", "Lock it in", keep, "Not yet", true);
+      b.addEventListener("slid", b.onclick);
+    });
     if ($("end")) $("end").onclick = () => { practice.day = TRY_DAYS.length - 1; scrollTo(0, 0); render(); };
     if ($("again")) $("again").onclick = () => { Object.assign(practice, { rounds: null, guess: "", note: "" }); go("color"); };
     if (today >= 0 && !over && !ask) practice.timer = setTimeout(() => { if (me === run) { practice.day++; if (practice.day === TRY_DAYS.length - 1) scrollTo(0, 0); render(); } }, news ? 4000 : 2200);

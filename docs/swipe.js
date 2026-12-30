@@ -37,6 +37,38 @@ function swipeTo(link, way) {
   }, 150);
 }
 
+// Swipe a player left to right to lock in their score. It starts anywhere on their row, and once the track is full, a sheet asks if they're sure.
+const slide = { on: null };
+const slideBy = (s, x) => { s.bar.style.setProperty("--at", Math.max(0, Math.min(1, x / s.need))); return x >= s.need; };
+function slideEnd(done) {
+  const s = slide.on; slide.on = null;
+  if (!s) return;
+  s.bar.classList.remove("sliding");
+  s.bar.style.removeProperty("--at");
+  if (!done || !s.bar.isConnected) return;
+  navigator.vibrate?.(30);
+  s.bar.dispatchEvent(new Event("slid", { bubbles: true }));
+}
+addEventListener("touchstart", (e) => {
+  slideEnd(false);
+  const t = e.touches[0], bar = e.target.closest?.(".spots li,.next-step")?.querySelector(".slide");
+  if (!bar || e.touches.length > 1 || t.clientX < EDGE || !bar.querySelector(".by-touch").offsetParent) return;
+  slide.on = { bar, x: t.clientX, y: t.clientY, need: Math.min(bar.offsetWidth - 52, innerWidth * 0.55), going: false };
+}, { passive: true });
+addEventListener("touchmove", (e) => {
+  const s = slide.on;
+  if (!s) return;
+  const x = e.touches[0].clientX - s.x, y = e.touches[0].clientY - s.y;
+  if (!s.going) {
+    if (Math.hypot(x, y) < 10) return;
+    if (x < 1.5 * Math.abs(y)) { slide.on = null; return; } // scrolling, or a swipe to the next page
+    s.going = true; s.bar.classList.add("sliding");
+  }
+  slideBy(s, x);
+}, { passive: true });
+addEventListener("touchend", (e) => { const s = slide.on; if (s) slideEnd(s.going && slideBy(s, e.changedTouches[0].clientX - s.x)); }, { passive: true });
+addEventListener("touchcancel", () => slideEnd(false), { passive: true });
+
 // The whole screen listens, so a swipe below a short page counts too.
 addEventListener("touchstart", (e) => {
   const t = e.touches[0];
@@ -48,7 +80,7 @@ addEventListener("touchstart", (e) => {
 }, { passive: true });
 addEventListener("touchmove", (e) => {
   const f = swipe.from;
-  if (!f) return;
+  if (!f || slide.on?.going) return;
   const x = e.touches[0].clientX - f.x, y = e.touches[0].clientY - f.y;
   if (!swipe.on) {
     if (Math.hypot(x, y) < 10) return;

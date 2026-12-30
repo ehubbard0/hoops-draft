@@ -112,17 +112,17 @@ function deskSearch(id, load, first) {
 }
 
 async function playersDesk(me) {
-  $("app").innerHTML = `<h1 class="small">Players</h1>${deskSwitch("manage-players")}<section id="injuries" hidden></section>
+  $("app").innerHTML = `<h1 class="small">Players</h1>${deskSwitch("manage-players")}<section id="injuries"><h2>Injuries</h2></section><h2 class="part">Look up a player</h2>
   <form class="desk-find"><input id="find" type="search" placeholder="Search by name or school" aria-label="Search by name or school" value="${esc(desk.find)}" autocomplete="off">
   <select id="show" aria-label="Which players"><option value="owned">On someone's team</option><option value="all">All players</option><option value="gaps">Missing a position</option></select></form><p class="dim" id="total" role="status"></p><div class="desk-list" id="list"></div>`;
-  if (window.injuryDesk) { $("injuries").hidden = false; injuryDesk($("injuries")); } // from injuries.js, once that's in
+  injuryDesk($("injuries")).catch((err) => say(err.message));
   $("show").value = desk.show;
   const go = deskSearch("find", async (fresh) => {
     desk.find = $("find").value; desk.show = $("show").value;
-    const { total, rows } = await q(sb.rpc("manager_players", { p_search: desk.find, p_show: desk.show })), colors = await teamColors(rows);
+    const { total, rows } = await q(sb.rpc("manager_players", { p_search: desk.find, p_show: desk.show })), [colors] = await Promise.all([teamColors(rows), hurtReady()]);
     if (me !== run || !fresh()) return;
     $("total").textContent = total > rows.length ? `${bigNumber(total)} players. Showing the top ${rows.length}.` : count(total, "player");
-    $("list").innerHTML = rows.map((p) => `<a href="#player-${Number(p.id)}">${badge(p, colors)}<span><b>${esc(p.name)}</b><small>${esc(p.team)}, ${spotName(p.position) ? esc(p.position) : "no position"}</small></span>
+    $("list").innerHTML = rows.map((p) => `<a href="#player-${Number(p.id)}">${badge(p, colors)}<span><b>${esc(p.name)}${hurtTag(p.id)}</b><small>${esc(p.team)}, ${spotName(p.position) ? esc(p.position) : "no position"}</small></span>
       <span class="desk-facts"><b>${Number(p.fp_avg).toFixed(1)} a game</b><small>${p.owned ? `On ${count(p.owned, "team")}` : "Not on a team"}${p.last_game ? `, last played ${shortDate(day(p.last_game))}` : ", no games yet"}</small></span>${icon("next")}</a>`).join("");
   });
   $("show").onchange = go;

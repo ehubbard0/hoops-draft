@@ -57,7 +57,7 @@ async function teamColors(players) {
 const playerLooks = async (ids) => new Map(ids.length ? (await q(sb.from("player_looks").select("*").in("player_id", ids))).map((x) => [x.player_id, x]) : []);
 const formTag = (look) => (look?.form ? ` <em class="form is-${look.form.toLowerCase()}" title="Last 3 games against their season average">${look.form}</em>` : "");
 // `under` is extra lines below the name, or true for just the team.
-const playerLink = (p, id, colors, under) => `<a class="player" href="#player-${Number(id)}">${badge(p, colors)}<span>${esc(p.name)}${under === true ? `<small>${esc(p.team)}</small>` : under || ""}</span></a>`;
+const playerLink = (p, id, colors, under) => `<a class="player" href="#player-${Number(id)}">${badge(p, colors)}<span>${esc(p.name)}${hurtTag(id)}${under === true ? `<small>${esc(p.team)}</small>` : under || ""}</span></a>`;
 
 async function playerView(id, me) {
   const [p, games, projection] = await Promise.all([
@@ -74,7 +74,7 @@ async function playerView(id, me) {
   const shots = (m, a) => (a == null ? "-" : `${Number(m)}-${Number(a)}`);
   const facts = [p.team, spotName(p.position), p.height ? `${Math.floor(p.height / 12)}'${p.height % 12}"` : "", p.hometown].filter(Boolean);
   $("app").innerHTML = `<button class="plain" id="back">Back</button>
-  <div class="profile"><div><div id="card" class="card-box"><div class="card-wait"></div></div><div id="weeks"></div></div><div><div class="hero"><div><h1>${esc(p.name)}</h1><p class="dim">${facts.map(esc).join(" &middot; ")}</p></div></div>
+  <div class="profile"><div><div id="card" class="card-box"><div class="card-wait"></div></div><div id="weeks"></div></div><div><div class="hero"><div><h1>${esc(p.name)}</h1><p class="dim">${facts.map(esc).join(" &middot; ")}</p>${hurtLine(id)}</div></div>
   <div class="tiles">${tile("Projected", Number(projection.proj).toFixed(1))}${tile("Fantasy avg", avg(games, "fp"))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}${tile("Steals + blocks", games.length ? (games.reduce((n, g) => n + g.stl + g.blk, 0) / games.length).toFixed(1) : "-")}${tile("Games", games.length)}</div></div></div>
   <section><h2>Game log</h2>${games.length ? `<div class="log">${table(["Date", "Opponent", "FPTS", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TO", "FG", "3PT", "FT"],
     games.map((g) => [date(g.game_date), g.opponent ? `${g.site === "away" ? "@" : "vs"} ${esc(g.opponent)}` : "-",
@@ -255,6 +255,8 @@ async function render() {
   paintShell(hash);
   refreshShell(hash);
   countVisit(hash).catch(() => {});
+  await hurtReady();
+  if (me !== run) return;
   const { tab } = place(hash);
   if (tab !== "matchup") $("aside").hidden = true;
   if (!hash.startsWith("league-") && hash !== "mock") leaveDraft();
