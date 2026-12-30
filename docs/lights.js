@@ -19,12 +19,15 @@ function lights(...colors) {
   const root = document.documentElement.style;
   TEAM_LIGHTS.forEach((name, i) => (colors.length ? root.setProperty(name, colors[i]) : root.removeProperty(name)));
 }
-function teamLights(a, b) {
-  litFor = location.hash; document.body.classList.toggle("duo", !!b);
-  if (!b) return lights();
+// The six colors of a matchup, in the order of TEAM_LIGHTS.
+function matchLights(a, b) {
   // If both teams picked nearly the same color, the second one wears its trim color, or white.
   const one = teamStyle(a), two = teamStyle(b), far = [two.bg, two.edge].find((c) => farApart(one.bg, c)) || "#dfe3ee";
-  lights(glow(one.bg), lit(one.bg), glow(far), lit(far), lit(one.bg), lit(far));
+  return [glow(one.bg), lit(one.bg), glow(far), lit(far), lit(one.bg), lit(far)];
+}
+function teamLights(a, b) {
+  litFor = location.hash; document.body.classList.toggle("duo", !!b);
+  lights(...(b ? matchLights(a, b) : []));
 }
 // What a page gets until it asks for something else. The front page has a light from each corner too, in gray.
 function pageLights() { if (litFor === location.hash) return; lights(); document.body.classList.toggle("duo", !user); }

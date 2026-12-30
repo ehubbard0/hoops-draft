@@ -59,7 +59,8 @@ async function loadLeagues() {
       const s = season(l, all, scores.filter((x) => x.league_id === l.id)), r = recordText(s.rec.get(t.id));
       const opp = s.over ? null : s.pairs(s.w).find((m) => m.some((x) => x?.id === t.id))?.slice(0, 2).find((x) => x && x.id !== t.id);
       line = s.champion?.id === t.id ? "You won the title" : s.over ? `Season complete, ${r}` : `${r}. ${weekName(s, s.w)}: ${opp ? versus(own, opp, s.pts(own, s.w), s.pts(opp, s.w)) : "bye week"}`;
-      if (all.some((x) => s.pts(x, 0))) place = { n: nth(s.seeds.indexOf(own) + 1), note: `of ${all.length} teams${s.w ? "" : ", by points so far"}` };
+      if (all.some((x) => s.pts(x, 0))) place = { n: nth(s.seeds.indexOf(own) + 1), note: `of ${all.length} teams${s.w ? "" : ", by points so far"}`,
+        table: s.seeds.map((x, i) => ({ n: i + 1, team: x, me: x === own, has: s.w ? recordText(s.rec.get(x.id)) : s.pts(x, 0).toFixed(1) })) };
       if (opp) game = { a: own, b: opp, x: s.pts(own, s.w), y: s.pts(opp, s.w), when: weekName(s, s.w), under: [own, opp].map((x) => recordText(s.rec.get(x.id))), from: isoDay(s.first + s.w * WEEK), to: isoDay(s.first + s.w * WEEK + 6 * DAY) };
       const worth = locks.filter((x) => x.team_id === t.id && x.kind === "lock").sort((a, b) => (a.next_at < b.next_at ? -1 : 1)), spare = locks.find((x) => x.team_id === t.id && x.kind === "spot");
       if (worth.length === 1) need(`Lock in ${esc(lastName(worth[0].name))}'s ${Number(worth[0].fp).toFixed(1)}? They play again ${whenNext(worth[0].next_at)}`, `squad/${l.id}`, "Decide");
