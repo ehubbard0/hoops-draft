@@ -134,6 +134,9 @@ Run `supabase/scout.sql` after `supabase/chat.sql`. Once an hour it works out ea
 ## Owner page
 Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
 
+## Mock draft
+`#mock` (`docs/mock.js`) runs the real draft room against robots. Everything happens in the browser, so it needs no account and saves nothing to the database.
+
 ## Invite links
 `functions/join/[id].js` answers `/join/<league id>` on Cloudflare. It gives texts and social apps the league's name and a picture (`docs/invite.jpg`, or `invite-march.jpg` for Takeover), then sends people to the league. `/instagram` and `/tiktok` (`docs/_redirects`) are the links for Heave's own pages there, so the owner page can count them.
 

@@ -14,7 +14,7 @@ language sql volatile security definer set search_path = public as $$
     ('member', case when p_member and auth.uid() is not null then 'all' end),
     ('new', case when p_today and p_new then 'all' end),
     ('on', case when p_today then case when p_on in ('app','phone') then p_on else 'computer' end end),
-    ('view', case when p_page in ('home','season','takeover','practice','start','signin','signup','help','privacy','fair-play','account','matchup','team','players','profile','table','trades','chat','recap') then p_page else 'other' end),
+    ('view', case when p_page in ('home','season','takeover','practice','mock','start','signin','signup','help','privacy','fair-play','account','matchup','team','players','profile','table','trades','chat','recap') then p_page else 'other' end),
     ('visitor', case when p_today then 'all' end)
   ) v(kind, name) where name is not null and not is_admin() order by kind, name
   on conflict (day, kind, name) do update set n = c.n + 1 $$;

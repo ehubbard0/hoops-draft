@@ -84,6 +84,7 @@ async function lobby(mode, me) {
   $("app").innerHTML = `<h1 class="small">Find a league</h1><div class="segment">${Object.entries(MODES).map(([k, v]) => `<a href="#${k}" class="${k === mode ? "on" : ""}">${v[0]}</a>`).join("")}</div>
   <p class="dim">${MODES[mode][1]}</p>
   ${mode === "takeover" ? marchCard("Try it before March") : publicCard(next)}
+  ${mode === "season" ? mockCard() : ""}
   <section><h2>Start a league</h2>${user ? `<form id="new">
     <input name="name" placeholder="League name" minlength="3" maxlength="40" required>
     <input name="team" placeholder="Your team name" minlength="2" maxlength="30" required>
@@ -196,7 +197,7 @@ async function leagueView(id, me, w = null, teamId = "") {
   if (league.status === "active") return league.mode === "takeover" ? clashView(league, teams, w, teamId, me) : matchView(league, teams, w, teamId, me);
   if (league.is_public) { publicRoom(league, teams, myTeam); render.later(); return; }
   $("app").innerHTML = `${user ? "" : `<p class="eyebrow">You're invited to</p>`}<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>
-  <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>${myTeam ? "Send friends the link, or post a picture they can scan." : "This league is waiting for more people."}${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p>${user ? `<button id="invite">Invite friends</button>` : ""}${myTeam ? ` <a class="btn alt" href="#chat/${id}">League chat${shell.unread.get(id) ? ` (${shell.unread.get(id)})` : ""}</a>` : ""}${myTeam && !boss ? `<div id="nudge"></div>` : ""}
+  <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>${myTeam ? "Send friends the link, or post a picture they can scan." : "This league is waiting for more people."}${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p>${user ? `<button id="invite">Invite friends</button>` : ""}${myTeam ? ` <a class="btn alt" href="#chat/${id}">League chat${shell.unread.get(id) ? ` (${shell.unread.get(id)})` : ""}</a>` : ""}${myTeam && league.mode === "season" ? ` <a class="btn alt" href="#mock">Mock draft</a>` : ""}${myTeam && !boss ? `<div id="nudge"></div>` : ""}
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
     ${!user ? `${n < league.max_teams ? `<a class="cta" href="#signup">Join this league</a>` : `<p>This league is full right now.</p>`}<p>It's free. Have an account? <a href="#signin">Sign in</a>. New to fantasy? <a href="#practice">Try it in one minute</a>.</p>` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
@@ -236,7 +237,7 @@ async function render() {
   countVisit(hash).catch(() => {});
   const { tab } = place(hash);
   if (tab !== "matchup") $("aside").hidden = true;
-  if (!hash.startsWith("league-")) leaveDraft();
+  if (!hash.startsWith("league-") && hash !== "mock") leaveDraft();
   const [head, id, a, b] = hash.split("/");
   const mine = (view) => (user ? view() : authView("signin")); // pages that need an account
   try {
@@ -246,6 +247,7 @@ async function render() {
     else if (hash === "fair-play") fairPlayView();
     else if (hash === "reports") await mine(() => reportsView(me));
     else if (head === "owner") await mine(() => ownerView(Number(id), me));
+    else if (hash === "mock") await mockView(me);
     else if (hash === "practice") await practiceView(me);
     else if (hash === "practice-takeover") await marchPracticeView(me);
     else if (hash === "start") await (user ? startView(me) : authView("signup"));

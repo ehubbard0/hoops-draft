@@ -15,15 +15,17 @@ const slotFor = (pick, n) => (Math.floor(pick / n) % 2 ? n - 1 - (pick % n) : pi
 const spotName = (p) => (p && p !== "NA" ? p : "");
 const lastName = (name) => { const w = String(name || "").split(" "); return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : name; };
 
-async function draftRoom(league, teams, picks, me) {
+// A mock draft hands in `desk`, which answers from this browser instead of the database.
+async function draftRoom(league, teams, picks, me, desk = null) {
   const n = teams.length, total = n * league.roster_size, now = league.pick_number;
   const onClock = teams[slotFor(now, n)], round = Math.floor(now / n) + 1;
-  const myTeam = teams.find((t) => t.user_id === user?.id), boss = user?.id === league.owner;
+  const myTeam = desk ? desk.mine : teams.find((t) => t.user_id === user?.id), boss = !desk && user?.id === league.owner;
   const myTurn = !!myTeam && onClock === myTeam;
   if (draft.league !== league.id) Object.assign(draft, { league: league.id, tab: "players", pos: "all", limit: 50, list: [], seen: null });
   const taken = new Map(picks.map((p) => [Number(p.player_id), p]));
 
   const findPool = () => {
+    const near = desk?.pool(taken); if (near) return near;
     let query = sb.from("draft_pool").select("*").order(draft.sort, { ascending: false }).order("id").limit(draft.limit);
     if (league.mode === "takeover") query = query.eq("in_tournament", true);
     if (picks.length) query = query.not("id", "in", `(${[...taken.keys()].join(",")})`);
@@ -33,8 +35,8 @@ async function draftRoom(league, teams, picks, me) {
   };
   const [pool, saved, seconds] = await Promise.all([
     findPool(),
-    myTeam ? q(sb.from("draft_queues").select("players").eq("team_id", myTeam.id).maybeSingle()) : null,
-    league.pick_deadline ? q(sb.rpc("draft_clock", { p_league: league.id })) : null,
+    desk ? { players: desk.list() } : myTeam ? q(sb.from("draft_queues").select("players").eq("team_id", myTeam.id).maybeSingle()) : null,
+    desk ? desk.seconds() : league.pick_deadline ? q(sb.rpc("draft_clock", { p_league: league.id })) : null,
   ]);
   if (league.mode === "takeover" && !draft.seeds.size) draft.seeds = new Map((await q(sb.from("tourney_teams").select("team, seed"))).map((t) => [t.team, t.seed]));
   const end = seconds === null ? null : Date.now() + Number(seconds) * 1000;
@@ -45,7 +47,7 @@ async function draftRoom(league, teams, picks, me) {
   remember(pool);
   const missing = draft.list.filter((id) => !draft.info.has(id));
   if (missing.length) remember(await q(sb.from("draft_pool").select("*").in("id", missing)));
-  let colors = await teamColors([...pool, ...draft.list.map((id) => draft.info.get(id)).filter(Boolean), ...picks.map((p) => p.players)]);
+  let colors = await (desk?.colors || teamColors)([...pool, ...draft.list.map((id) => draft.info.get(id)).filter(Boolean), ...picks.map((p) => p.players)]);
   if (me !== run) return;
 
   // Missed a pick in a public league? Coming back to the room takes over again.
@@ -82,7 +84,7 @@ async function draftRoom(league, teams, picks, me) {
     : `<p class="dim">Tap a star to line up players you want. If your clock runs out, you get the first one left.</p>`}`;
 
   const count = (k) => mine.filter((p) => POSITIONS[k][1].includes(p.players.position)).length;
-  const teamHtml = `<h2>My team <small>${mine.length}/${league.roster_size}</small></h2><p class="dim">Guards ${count("g")}, forwards ${count("f")}, centers ${count("c")}.${league.lineup ? " Each week you start 2 guards, 2 forwards or centers, and 1 of any position." : " Each weekend you start 5, at any position."}</p>
+  const teamHtml = `<h2>My team <small>${mine.length}/${league.roster_size}</small></h2><p class="dim">Guards ${count("g")}, forwards ${count("f")}, centers ${count("c")}.${league.lineup ? " Each day you start 2 guards, 2 forwards or centers, and 1 of any position." : " Each weekend you start 5, at any position."}</p>
     <ol class="squad">${Array.from({ length: league.roster_size }, (_, i) => (mine[i] ? `<li>${who(mine[i].players, Number(mine[i].player_id), where(mine[i].players))}</li>` : `<li class="open"><span>${i + 1}</span>Open spot</li>`)).join("")}</ol>`;
 
   const board = `<div class="scroll"><table class="wall"><tr><th>Rd</th>${teams.map((t) => `<th class="${t === myTeam ? "me" : ""}">${teamTag(t)}</th>`).join("")}</tr>${Array.from({ length: league.roster_size }, (_, r) =>
@@ -103,10 +105,11 @@ async function draftRoom(league, teams, picks, me) {
     <div class="dr-now"><small><span class="wide">${esc(league.name)} &middot; </span>Round ${round} of ${league.roster_size}, pick ${(now % n) + 1}</small><h1>${myTurn ? "Your pick" : `${esc(onClock.name)} <i>is picking</i>`}</h1><span>${subText}</span></div>
     ${end === null ? "" : `<time id="clock" role="timer">${clockText((end - Date.now()) / 1000)}</time>`}</div>
   <ol class="strip" id="strip">${strip}</ol>
-  ${myTurn ? firstTip("draft", "The best players left are at the top. Tap a name to see more about them, or let Autopick choose for you.") : ""}
+  ${desk ? desk.tip(mine.length, myTurn) : myTurn ? firstTip("draft", "The best players left are at the top. Tap a name to see more about them, or let Autopick choose for you.") : ""}
   ${cover ? `<p class="tip first"><span>You missed two picks, so Heave is picking for you.</span><button type="button" id="back-in">I'm here</button></p>` : ""}
   <div class="dr-tools"><div class="dr-tabs">${tabs.map(([k, v]) => `<button type="button" data-tab="${k}" class="${draft.tab === k ? "on" : ""}">${v}${k === "list" ? ` <small>${draft.list.length}</small>` : k === "team" ? ` <small>${mine.length}/${league.roster_size}</small>` : ""}</button>`).join("")}</div>
     ${myTurn || boss ? `<button type="button" class="plain" id="auto">${myTurn ? "Autopick for me" : "Autopick for them"}</button>` : ""}
+    ${desk && !myTurn ? `<button type="button" class="plain" id="skip">Skip to my pick</button>` : ""}
     ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set clock</button></form>` : ""}</div>
   <div class="dr-body"><section class="p-players"><div class="finder"><input id="search" type="search" placeholder="Search players" aria-label="Search players" value="${esc(search)}" autocomplete="off">
       <div class="chips">${Object.entries(POSITIONS).map(([k, v]) => `<button type="button" class="chip${draft.pos === k ? " on" : ""}" data-pos="${k}">${v[0]}</button>`).join("")}</div></div>
@@ -137,7 +140,7 @@ async function draftRoom(league, teams, picks, me) {
   };
   const saveList = async (list) => {
     draft.list = list; draft.saving = (draft.saving || 0) + 1; repaint();
-    try { await q(sb.rpc("set_queue", { p_league: league.id, p_players: list })); } catch (err) { shout(err.message); } finally { draft.saving--; }
+    try { await (desk ? desk.save(list) : q(sb.rpc("set_queue", { p_league: league.id, p_players: list }))); } catch (err) { shout(err.message); } finally { draft.saving--; }
   };
   const reload = async () => {
     const rows = await findPool();
@@ -151,7 +154,7 @@ async function draftRoom(league, teams, picks, me) {
   const take = async (id) => {
     draft.sure = 0;
     $("dr").classList.add("busy");
-    try { await q(sb.rpc("make_pick", { p_league: league.id, ...(id ? { p_player: id } : {}) })); search = ""; } catch (err) { shout(err.message); }
+    try { await (desk ? desk.take(id) : q(sb.rpc("make_pick", { p_league: league.id, ...(id ? { p_player: id } : {}) }))); search = ""; } catch (err) { shout(err.message); }
     $("sheet")?.close();
     render();
   };
@@ -186,6 +189,7 @@ async function draftRoom(league, teams, picks, me) {
       draft.calm = setTimeout(() => { draft.sure = 0; if (me === run) repaint(); }, 4000);
     } else if (d.info) playerSheet(Number(d.info), { myTeam, myTurn, taken: taken.get(Number(d.info)), teamName, toggle, take, colors }).catch(fail);
     else if (b.id === "back-in") q(sb.rpc("im_back", { p_league: league.id })).then(render, fail);
+    else if (b.id === "skip") desk.skip();
     else if (b.id === "more") { draft.limit += 50; reload().catch(fail); }
     else if (b.id === "auto") {
       if (b.dataset.sure) return take();
@@ -207,9 +211,10 @@ async function draftRoom(league, teams, picks, me) {
       if (el) { el.textContent = clockText(s); el.classList.toggle("low", s <= 10); }
       if (s > 0 || !(myTeam || boss)) return;
       clearInterval(draft.tick);
-      q(sb.rpc("expire_pick", { p_league: league.id })).then(render, fail);
+      (desk ? desk.take() : q(sb.rpc("expire_pick", { p_league: league.id }))).then(render, fail);
     }, 250);
   }
+  if (desk) return desk.next(myTurn);
   // Check for new picks, and only redraw when something changed.
   const watch = () => { timer = setTimeout(async () => {
     try {

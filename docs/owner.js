@@ -32,7 +32,7 @@ async function countVisit(hash) {
 }
 
 const OWNER_NAMES = {
-  view: { home: "Home", season: "Find a league", takeover: "Takeover", practice: "Practice", start: "Getting started", signin: "Sign in", signup: "Create account", help: "How to play", privacy: "Privacy", "fair-play": "Fair play", account: "Account", matchup: "Matchup, lobby and draft", team: "My team", players: "Players", profile: "Player profile", table: "League", trades: "Trades", chat: "Chat", recap: "Monday recap", other: "Other pages" },
+  view: { home: "Home", season: "Find a league", takeover: "Takeover", practice: "Practice", mock: "Mock draft", start: "Getting started", signin: "Sign in", signup: "Create account", help: "How to play", privacy: "Privacy", "fair-play": "Fair play", account: "Account", matchup: "Matchup, lobby and draft", team: "My team", players: "Players", profile: "Player profile", table: "League", trades: "Trades", chat: "Chat", recap: "Monday recap", other: "Other pages" },
   from: { direct: "Typed it or a bookmark", invite: "League invite link", search: "Search", instagram: "Instagram", tiktok: "TikTok", x: "X", facebook: "Facebook", reddit: "Reddit", youtube: "YouTube", discord: "Discord", snapchat: "Snapchat", other: "Other sites" },
   on: { phone: "Phone", computer: "Computer or tablet", app: "Added to home screen" },
 };
