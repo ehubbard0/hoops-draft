@@ -127,37 +127,49 @@ async function practiceView(me) {
     <div class="choices">${practice.mine.slice().sort((a, b) => b.avg - a.avg).map((x) => `<button type="button" data-id="${x.id}">${badge(x.p, practice.colors, true)}<span><b>${esc(x.p.name)}</b><small>${esc(x.p.team)} &middot; ${esc(plainSpot(x.p.position))}</small><span>${x.avg.toFixed(1)} a game, or ${(x.avg * 1.5).toFixed(1)} as captain</span></span></button>`).join("")}</div>`);
     $("app").querySelector(".choices").onclick = (e) => {
       const id = Number(e.target.closest("[data-id]")?.dataset.id); if (!id) return;
-      Object.assign(practice, { captain: id, foeCaptain: practice.theirs.slice().sort((a, b) => b.avg - a.avg)[0].id, day: -1 });
+      Object.assign(practice, { captain: id, saved: {}, foeCaptain: practice.theirs.slice().sort((a, b) => b.avg - a.avg)[0].id, day: -1 });
       go("week");
     };
   }
 
   if (practice.step === "week") {
     const today = practice.day, over = today >= TRY_DAYS.length - 1;
-    // Each player's last two real games, spread over the week.
+    // Each player's last two real games, spread over the week. One of them counts: the one that's locked in, or the last one played.
+    const saved = practice.saved, robotLocks = (x) => Number(x.games[0].fp) >= rideValue(x.avg, 1);
     const column = (team, five, captain) => {
       const rows = five.map((x, i) => {
-        const boost = x.id === captain ? 1.5 : 1, played = x.games.slice(0, 2).filter((_, j) => TRY_WHEN[i][j] <= today), next = TRY_WHEN[i].find((d) => d > today);
-        return { x, boost, fresh: TRY_WHEN[i].includes(today), done: played.map((g) => Number(g.fp)), row: { id: 0, p: x.p, captain: boost > 1, points: played.reduce((n, g) => n + Number(g.fp), 0) * boost, played: played.length > 0, note: next === undefined ? "Done" : `Plays ${TRY_DAYS[next].slice(0, 3)}` } };
+        const boost = x.id === captain ? 1.5 : 1, [first, second] = TRY_WHEN[i], done = x.games.slice(0, 2).filter((_, j) => TRY_WHEN[i][j] <= today).map((g) => Number(g.fp));
+        const locked = done.length > 0 && (five === practice.mine ? saved[x.id] === "lock" : robotLocks(x)), counts = locked ? done[0] : done.at(-1);
+        const note = locked ? "Locked in" : done.length > 1 ? "Final" : done.length ? `So far, plays ${TRY_DAYS[second].slice(0, 3)}` : `Plays ${TRY_DAYS[first].slice(0, 3)}`;
+        return { x, boost, first, second, counts, fresh: TRY_WHEN[i].includes(today), done, locked, row: { id: 0, p: x.p, captain: boost > 1, points: (counts || 0) * boost, played: done.length > 0, note } };
       });
       return { team, rows, total: rows.reduce((n, r) => n + r.row.points, 0), five: rows.map((r) => r.row), bench: [] };
     };
     const a = column(mine, practice.mine, practice.captain), b = column(foe, practice.theirs, practice.foeCaptain), won = a.total >= b.total;
     const star = over ? null : [...a.rows, ...b.rows].filter((r) => r.fresh).sort((x, y) => y.boost * y.done.at(-1) - x.boost * x.done.at(-1))[0];
-    const line = today < 0 ? "You need more points than the robot by the end of the week. These are real games your players already had this season."
+    // After a first game you decide: lock it in, or wait for the second. Then you see how it turned out.
+    const ask = over ? null : a.rows.find((r) => r.done.length === 1 && !saved[r.x.id]), pts = (n, r) => (n * r.boost).toFixed(1);
+    const news = a.rows.filter((r) => r.second === today).map((r) => {
+      const who = esc(lastName(r.x.p.name)), [was, is] = r.done, more = Math.abs(was - is) * r.boost;
+      return r.locked ? (was >= is ? `${who} only got ${pts(is, r)} this time. Locking in ${pts(was, r)} was a good call.` : `${who} got ${pts(is, r)} this time, but you locked in ${pts(was, r)}.`)
+        : is >= was ? `Waiting on ${who} paid off: ${pts(is, r)}, up from ${pts(was, r)}.` : `Waiting on ${who} cost you ${more.toFixed(1)}: ${pts(is, r)}, down from ${pts(was, r)}.`;
+    }).join(" ");
+    const line = today < 0 ? "One game from each player counts. After a game, lock that score in, or wait and hope the next one is better. These are real games your players already had this season." : news ? news
       : star ? `${esc(lastName(star.x.p.name))} earned ${(star.done.at(-1) * star.boost).toFixed(1)}${star.boost > 1 ? " as captain" : ""} for ${a.rows.includes(star) ? "you" : "the robot"}.` : "";
-    nightKey("practice"); night.odds = playOut("daily", [a, b].map((s) => s.rows.map((r) => ({ captain: r.boost > 1, done: r.done, live: [], ahead: 2 - r.done.length, proj: r.x.avg }))), 800);
+    nightKey("practice"); night.odds = playOut("lock", [a, b].map((s) => s.rows.map((r) => ({ captain: r.boost > 1, now: r.counts ?? null, sealed: r.locked, live: [], ahead: 2 - r.done.length, proj: r.x.avg }))), 800);
     if (over) remember("practiced");
-    page(`${over ? `<h1>${won ? "You won <em>the week</em>" : "The robot won <em>this one</em>"}</h1><p>${a.total.toFixed(1)} to ${b.total.toFixed(1)}. ${won ? "That's the whole game." : "It happens to everyone, and next week starts fresh."} Now you know how to draft, score and win a week.</p>
+    page(`${over ? `<h1>${won ? "You won <em>the week</em>" : "The robot won <em>this one</em>"}</h1><p>${a.total.toFixed(1)} to ${b.total.toFixed(1)}. ${won ? "That's the whole game." : "It happens to everyone, and next week starts fresh."} Now you know how to draft, lock in a score and win a week.</p>
       <a class="cta" href="#start">Play in a real league</a><p class="center"><button type="button" class="plain" id="again">Practice again</button></p>`
-      : `<h1 class="small">${today < 0 ? "Now play the week" : TRY_DAYS[today]}</h1><p class="day-line" role="status">${line}</p>${today < 0 ? `<button type="button" class="cta wide-btn" id="play">Play the week</button>` : `<p><button type="button" class="plain" id="end">Skip to the end</button></p>`}`}
+      : `<h1 class="small">${today < 0 ? "Now play the week" : TRY_DAYS[today]}</h1><p class="day-line" role="status">${line}</p>${today < 0 ? `<button type="button" class="cta wide-btn" id="play">Play the week</button>` : ask ? `<div class="next-step"><p><b>${esc(lastName(ask.x.p.name))} scored ${pts(ask.done[0], ask)}${ask.boost > 1 ? " as captain" : ""}</b><span>They usually get about ${pts(ask.x.avg, ask)}, and play again ${TRY_DAYS[ask.second]}. Keep this score, or try for a better one?</span></p><span class="actions"><button type="button" class="cta" data-keep="lock">Lock it in</button><button type="button" class="plain" data-keep="wait">Wait</button></span></div>` : ""}
+      ${today >= 0 ? `<p><button type="button" class="plain" id="end">Skip to the end</button></p>` : ""}`}
     ${stillGame(faceOff(a, b, practice.colors))}
-    ${over ? `<section><h2>What a real league adds</h2><ul class="adds"><li>You draft 11 players and start 7. Only one game from each starter counts, so when someone has a big night, you decide: lock it in, or wait for a better one.</li><li>You play a new team every week, and the best teams make the playoffs.</li><li>You can trade, and swap out players who aren't helping.</li></ul><p class="dim">Busy? If you never lock a score in, the last game each starter played counts.</p></section>` : ""}`);
+    ${over ? `<section><h2>What a real league adds</h2><ul class="adds"><li>You draft 11 players and start 7, and you can swap in someone from your bench.</li><li>You play a new team every week, and the best teams make the playoffs.</li><li>You can trade, and swap out players who aren't helping.</li></ul><p class="dim">Busy? If you never lock a score in, the last game each starter played counts.</p></section>` : ""}`);
     paintOdds([a, b]);
     if ($("play")) $("play").onclick = () => { practice.day = 0; render(); };
+    $("app").querySelectorAll("[data-keep]").forEach((b) => { b.onclick = () => { saved[ask.x.id] = b.dataset.keep; render(); }; });
     if ($("end")) $("end").onclick = () => { practice.day = TRY_DAYS.length - 1; scrollTo(0, 0); render(); };
     if ($("again")) $("again").onclick = () => { Object.assign(practice, { rounds: null, guess: "", note: "" }); go("color"); };
-    if (today >= 0 && !over) practice.timer = setTimeout(() => { if (me === run) { practice.day++; if (practice.day === TRY_DAYS.length - 1) scrollTo(0, 0); render(); } }, 2200);
+    if (today >= 0 && !over && !ask) practice.timer = setTimeout(() => { if (me === run) { practice.day++; if (practice.day === TRY_DAYS.length - 1) scrollTo(0, 0); render(); } }, news ? 4000 : 2200);
   }
 }
 const plainSpot = (p) => (POSITIONS.g[1].includes(p) ? "Guard" : POSITIONS.f[1].includes(p) ? "Forward" : "Center");
