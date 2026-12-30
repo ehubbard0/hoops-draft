@@ -10,6 +10,7 @@ Env: CBBD_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY
   python sync_stats.py check            # print what schedule and positions find, without saving
   python sync_stats.py lineups          # lock this week's starting fives
   python sync_stats.py bots             # robot add/drops
+  python sync_stats.py practice         # print last year's tournament for docs/last-march.json, without saving
   python sync_stats.py march            # the bracket, knockouts and Takeover (March 14 to April 12)
 """
 import json, os, sys, unicodedata, urllib.parse, urllib.request
@@ -284,9 +285,51 @@ def check_march():
     print("box scores by tournament:", {k: sum(g.get("tournament") == k for g in lines) for k in {g.get("tournament") for g in lines}})
 
 
+def practice():
+    """Last year's finished tournament, for the practice Takeover: four players a team, their averages going in, and what they did."""
+    year = SEASON - 1
+    span = {"season": year, "startDateRange": f"{year}-03-14T05:00:00Z", "endDateRange": f"{year}-04-12T05:00:00Z"}
+    bracket = cbbd("/games", **span)
+    teams = bracket_teams(bracket)
+    first = min(d for d in (game_day(g["startDate"]) for g in bracket if (g.get("tournament") or "").upper() == "NCAA") if d.weekday() == 3)
+    # Teams that lost in the First Four never reach the first weekend.
+    teams = {k: t for k, t in teams.items() if not t["out_on"] or t["out_on"] >= first.isoformat()}
+    played = {}
+    start = datetime.combine(first, datetime.min.time(), timezone.utc) - timedelta(days=3)
+    for i in range(0, 24, 2):  # the feed limits how many box scores it returns at once
+        for g in cbbd("/games/players", season=year, startDateRange=(start + timedelta(days=i, hours=8)).isoformat(),
+                      endDateRange=(start + timedelta(days=i + 2, hours=8)).isoformat()):
+            for p in g["players"] if (g.get("tournament") or "").upper() == "NCAA" and g["team"] in teams else []:
+                if p.get("minutes"):
+                    played.setdefault(p["athleteId"], {})[g["gameId"]] = stat_row(g, p)
+    numbers = {p["id"]: p.get("jersey") for t in cbbd("/teams/roster", season=year) if t["team"] in teams for p in t["players"]}
+    points = lambda s: s["pts"] + 1.2 * s["reb"] + 1.5 * s["ast"] + 3 * s["stl"] + 3 * s["blk"] - s["tov"]
+    out = []
+    for conf in cbbd("/conferences"):
+        for p in cbbd("/stats/player/season", season=year, conference=conf["abbreviation"]):
+            if p["team"] not in teams:
+                continue
+            row, march = player_row(p), list(played.get(p["athleteId"], {}).values())
+            before = (p["games"] or 0) - len(march)
+            if before < 10:
+                continue
+            less = lambda total, key: round((num(total) - sum(key(s) for s in march)) / before, 1)
+            out.append({"id": row["id"], "name": row["name"], "team": row["team"], "position": row["position"], "jersey": numbers.get(row["id"]),
+                        "avg": less(row["fp_avg"] * p["games"], points), "ppg": less(p["points"], lambda s: s["pts"]),
+                        "rpg": less(p["rebounds"]["total"], lambda s: s["reb"]), "apg": less(p["assists"], lambda s: s["ast"]),
+                        "games": [[s["game_date"], s["opponent"], round(points(s), 1)] for s in sorted(march, key=lambda s: s["game_date"]) if s["game_date"] >= first.isoformat()]})
+    best = []
+    for team in teams:
+        best += sorted((p for p in {p["id"]: p for p in out}.values() if p["team"] == team), key=lambda p: -p["avg"])[:4]
+    for t in cbbd("/teams", season=year):
+        if t["school"] in teams:
+            teams[t["school"]].update(color=t.get("primaryColor"), secondary=t.get("secondaryColor"))
+    print(json.dumps({"year": year, "teams": list(teams.values()), "players": best}, separators=(",", ":"), ensure_ascii=False))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "games"
     if cmd == "games":
         games(int(sys.argv[2]) if len(sys.argv) > 2 else 3)
     else:
-        {"players": players, "finals": finals, "rosters": rosters, "positions": positions, "bots": bots, "schedule": schedule, "lineups": lineups, "march": march, "check": check}[cmd]()
+        {"players": players, "finals": finals, "rosters": rosters, "positions": positions, "bots": bots, "schedule": schedule, "lineups": lineups, "march": march, "practice": practice, "check": check}[cmd]()

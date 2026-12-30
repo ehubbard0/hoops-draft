@@ -6,7 +6,7 @@ on:
     inputs:
       job:
         type: choice
-        options: [games, finals, players, rosters, positions, schedule, march, check]
+        options: [games, finals, players, rosters, positions, schedule, march, practice, check]
         default: games
       days:
         description: Days of box scores (games job only)
