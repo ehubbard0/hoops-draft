@@ -273,6 +273,7 @@ async function render() {
     else if (hash === "practice") await practiceView(me);
     else if (hash === "practice-takeover") await marchPracticeView(me);
     else if (hash === "start") await (user ? startView(me) : authView("signup"));
+    else if (head === "collection") await (id ? collectionView(id, me) : mine(() => collectionView("", me)));
     else if (hash === "account") await mine(() => accountView(me));
     else if (head === "team") await mine(() => teamView(id, me));
     else if (head === "match" || head === "clash") await leagueView(id, me, Number(a), b);

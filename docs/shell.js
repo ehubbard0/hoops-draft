@@ -43,7 +43,7 @@ function place(hash) {
   if (TAB_OF[head] && id) return { league: id, tab: TAB_OF[head] };
   if (head === "team") return { league: shell.mine?.find((t) => t.id === id)?.league_id, tab: "team" };
   if (hash.startsWith("player-")) return { ...shell.last, tab: "", page: "" }; // a profile keeps the league you came from
-  return { page: hash in MODES ? "season" : hash === "teams" ? "home" : hash };
+  return { page: hash in MODES ? "season" : hash === "teams" ? "home" : head === "collection" ? head : hash };
 }
 
 // Leagues have no logo of their own, so each gets initials on a color that never changes.
@@ -72,7 +72,7 @@ function paintShell(hash) {
 
   const home = link("home", at.page === "home", "home", user ? "Today" : "Home"), find = link("season", at.page === "season", user ? "plus" : "cup", user ? "New league" : "Leagues");
   const practice = link("practice-games", at.page in DRILLS, "hoop", "Practice"), help = (cls) => link("help", at.page === "help", "help", "How to play", "", cls);
-  const account = (cls) => (user ? link("account", at.page === "account", "person", "You", "", cls) : link("signin", at.page in AUTH, "person", "Sign in", "", cls));
+  const account = (cls) => (user ? link("account", ["account", "collection"].includes(at.page), "person", "You", "", cls) : link("signin", at.page in AUTH, "person", "Sign in", "", cls));
   // The same order as Yahoo Fantasy: my team, matchup, players, league.
   const tabs = live ? (team ? link(`squad/${id}`, at.tab === "team", "team", "My team", pip(at.tab !== "team" && needsMe(id, "squad/"))) : "")
     + link(`league-${id}`, at.tab === "matchup", "versus", "Matchup") + link(`players/${id}`, at.tab === "players", "find", "Players")

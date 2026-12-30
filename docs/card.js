@@ -168,11 +168,11 @@ async function leagueCards(league, teams, myTeam, who) {
   const [people, looks] = await Promise.all([ids.length ? q(sb.from("players").select("id, name, team, position, jersey").in("id", ids)) : [], playerLooks(ids), loadFaces(ids)]);
   const colors = await teamColors(people), found = new Map(people.map((p) => [Number(p.id), p]));
   const cards = earned.filter((g) => found.has(Number(g.player_id))).map((game) => ({ p: found.get(Number(game.player_id)), look: looks.get(game.player_id), colors, game, by: team.name }));
-  const mine = team === myTeam, many = (level) => cards.filter((x) => levelOf(x.game.fp) === level).length;
+  const mine = team === myTeam;
   const html = `<label class="sorter">Team <select id="who">${teams.map((t) => `<option value="${esc(t.id)}"${t === team ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>
-  <ul class="levels">${LEVELS.map(([level, n]) => `<li class="lv-${level.toLowerCase()}"><b>${many(level)}</b><span>${level}<small>${n}+ points</small></span></li>`).join("")}</ul>
+  ${levelTiles(cards)}
   ${cards.length ? `<div class="minis">${cards.map((x, i) => miniCard(x, i, `<b>${esc(x.p.name)}</b><small>${weekOf(x.game)}</small>`)).join("")}</div>` : `<section><h2>${mine ? "Your first card is coming" : "No cards yet"}</h2><p>${mine ? "Start a player in a week they have a 40 point game, and you keep a card of it." : `${esc(team.name)} hasn't started anyone with a 40 point game yet.`}</p></section>`}
-  <p class="dim">A card is made from ${league.lineup ? "a starter's" : "a player's"} best game of the week, in fantasy points. It's yours for good, even if you trade them.</p>`;
+  <p class="dim">A card is made from ${league.lineup ? "a starter's" : "a player's"} best game of the week, in fantasy points. It's yours for good, even if you trade them.${mine ? ` <a href="#collection">See your cards from every league</a>` : ""}</p>`;
   return { html, paint(me) {
     const box = document.querySelector(".minis"); if (!box) return;
     box.onclick = (e) => { const b = e.target.closest("[data-card]"); if (b) cardSheet(cards[Number(b.dataset.card)], me); };
