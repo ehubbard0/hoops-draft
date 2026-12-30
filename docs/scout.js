@@ -96,7 +96,7 @@ async function scoutReport(p, o) {
   const tiles = [["Projected", one(p.proj)], ["Last 5", one(p.fp5)], ["Average", one(p.fp)], ["Minutes", p.mins == null ? "-" : Math.round(p.mins)], ["Points", one(p.pts)], ["Rebounds", one(p.reb)], ["Assists", one(p.ast)], ["Steals + blocks", one(p.stocks)], ["Threes", one(p.tpm)], ["Shooting", shown(p, "fg_pct")], ["Best game", one(p.best)], ["Worst game", one(p.worst)]];
   const facts = [p.spot_rank && `${placed(p.spot_rank)} of all ${kind(p)} in projected points`, p.mins_rank && `${placed(p.mins_rank)} in minutes for ${esc(p.team)}`, p.height && `${Math.floor(p.height / 12)}'${p.height % 12}" tall`].filter(Boolean);
   const buttons = yours ? rosterButtons(o.league.id) : holder ? (o.adding ? `<a class="btn" href="#trades/${o.league.id}/${holder.id}">Trade for ${esc(lastName(p.name))}</a>` : "") : o.adding ? `<button type="button" id="report-add"${o.left ? "" : " disabled"}>${o.waits.has(id) ? "Claim" : "Add"} ${esc(lastName(p.name))}</button>` : "";
-  const box = openSheet(p.name, `<div class="hero">${badge(p, o.colors, true)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position)), p.style].filter(Boolean).join(" &middot; ")}${formTag(p)}</p></div></div>${signBig(id, p.team)}
+  const box = openSheet(p.name, `<div class="hero">${cardSpot(p, o.colors)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position)), p.style].filter(Boolean).join(" &middot; ")}${formTag(p)}</p></div></div>${signBig(id, p.team)}
   ${up >= 3 ? `<p class="verdict">Would help your team</p>` : ""}
   ${holder ? `<p>${yours ? "On your team." : `On <b>${esc(holder.name)}</b>.`}</p>` : before ? `<p class="dim">Dropped by ${esc(before.name)} on ${shortDate(day(was[0].to_date) - 864e5)}.</p>` : ""}
   ${good.length || bad.length ? `<ul class="why">${good.map((x) => `<li class="yes">${x}</li>`).join("")}${bad.map((x) => `<li class="no">${x}</li>`).join("")}</ul>` : ""}
@@ -107,7 +107,8 @@ async function scoutReport(p, o) {
   ${p.regular ? `<h3>Next to other ${kind(p)}</h3><ul class="meters">${meter("Scoring", p.better_pts)}${meter("Rebounds", p.better_reb)}${meter("Passing", p.better_ast)}${meter("Steals, blocks", p.better_stocks)}${meter("Shooting", p.better_shot)}${meter("Minutes", p.better_mins)}</ul>` : ""}
   ${facts.length ? `<p class="dim">${facts.join(". ")}.</p>` : ""}
   ${rival ? `<h3>Next to your team</h3><label class="sorter">Compare with <select id="rival">${others.map((m) => `<option value="${Number(m.id)}"${m === rival ? " selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><div id="versus"></div>` : ""}
-  <p class="plain-links"><a href="#player-${id}">Trading card and game log</a></p>`);
+  <p class="plain-links"><a href="#player-${id}">Full season and game log</a></p>`);
+  peekCard(box, p);
   const compare = () => { const m = others.find((x) => Number(x.id) === Number($("rival").value)); $("versus").innerHTML = `<p>${swapWords(p, m)}</p>${sideBySide(p, m)}`; return m; };
   if (rival) { compare(); $("rival").onchange = compare; }
   const list = games.slice().reverse(), read = (e) => { const b = e.target.closest("[data-game]"); if (b) box.querySelector(".readout").textContent = barWords(list[b.dataset.game]); };

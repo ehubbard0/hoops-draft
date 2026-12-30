@@ -66,7 +66,7 @@ async function playerView(id, me) {
     q(sb.from("player_projections").select("proj").eq("player_id", id).single()),
   ]);
   const [colors, looks, , , kept] = await Promise.all([teamColors([p]), playerLooks([id]), loadSigns([id]), loadFaces([id]),
-    user ? myLeagues().then(({ teams }) => (teams.length ? q(sb.from("earned_cards").select("team_id, game_id").eq("player_id", id).in("team_id", teams.map((x) => x.team.id))).then((rows) => new Map(rows.map((x) => [x.game_id, teams.find((t) => t.team.id === x.team_id).team.name]))) : new Map())).catch(() => new Map()) : new Map()]);
+    startedBy(id)]);
   if (me !== run) return;
   const avg = (rows, key) => (rows.length ? (rows.reduce((n, g) => n + Number(g[key]), 0) / rows.length).toFixed(1) : "-");
   const tile = (label, value) => `<div><b>${value}</b>${label}</div>`;
@@ -81,18 +81,17 @@ async function playerView(id, me) {
       `<b>${Number(g.fp).toFixed(1)}</b>`, g.minutes ?? "-", g.pts, g.reb, g.ast, g.stl, g.blk, g.tov,
       shots(g.fgm, g.fga), shots(g.tpm, g.tpa), shots(g.ftm, g.fta)]))}</div>` : `<p class="dim">No games recorded yet.</p>`}</section>`;
   $("back").onclick = () => (history.length > 1 ? history.back() : (location.hash = "season"));
-  // Their season card, and one for each big week. A big week shows first while it's still going.
-  const look = looks.get(id), weeks = bigWeeks(games), cards = [{ p, games, look, colors, home: colors.get(p.team)?.home }, ...weeks.map((game) => ({ p, look, colors, game, by: kept.get(game.game_id) }))];
+  const cards = playerCards(p, games, { look: looks.get(id), colors, kept }), weeks = cards.length > 1;
   const show = (i) => {
     document.querySelectorAll("#weeks [data-card]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.card) === i)));
     showCard($("card"), cards[i], me).catch(() => { if (me === run) $("card").replaceChildren(); });
   };
-  if (weeks.length) {
+  if (weeks) {
     $("weeks").innerHTML = `<h2 class="part">Big weeks</h2><div class="minis row">${cards.map((x, i) => miniCard(x, i, x.game ? `<b>${levelOf(x.game.fp)}</b><small>${shortDate(day(x.game.game_date))}</small>` : `<b>Season</b><small>So far</small>`)).join("")}</div>`;
     $("weeks").onclick = (e) => { const b = e.target.closest("[data-card]"); if (b) show(Number(b.dataset.card)); };
   }
-  show(weeks[0] && mondayOf(weeks[0].game_date) === mondayOf(etToday()) ? 1 : 0);
-  if (weeks.length) paintMinis($("weeks"), cards, me).catch(() => {});
+  show(firstCard(cards));
+  if (weeks) paintMinis($("weeks"), cards, me).catch(() => {});
 }
 
 async function lobby(mode, me) {
