@@ -17,6 +17,7 @@ async function accountView(me) {
   $("app").innerHTML = `<h1 class="small">Account</h1>
   <section class="who"><span class="avatar" aria-hidden="true">${esc(Array.from(profile.username)[0].toUpperCase())}</span><div><h2>${esc(profile.username)}</h2><p class="dim">${esc(u.email)}</p></div><button class="plain" id="out">Sign out</button></section>
   ${admin ? `<section><h2>Owner</h2><p>See how many people visit and sign up, and review what people have reported.</p><div class="ctas"><a class="btn" href="#owner">Open owner page</a><a class="btn alt" href="#reports">Open reports</a></div></section>` : ""}
+  <section id="cards" hidden></section>
   <section id="reminders"></section>
   <section><h2>Username</h2><form id="username" class="stack">${field("Username", "username", "text", "nickname", `maxlength="24" value="${esc(profile.username)}"`)}${note}<button>Save username</button></form></section>
   <section><h2>Email</h2>${secret ? `<form id="email" class="stack">${field("New email", "email", "email", "email")}<p class="dim">We'll send a link to confirm the change. Your email stays the same until then.</p>${note}<button>Change email</button></form>`
@@ -29,6 +30,7 @@ async function accountView(me) {
     <ul>${started ? `<li>A robot takes over your team in ${started === 1 ? "1 league" : `${started} leagues`} that already started.</li>` : ""}<li>You're removed from leagues that haven't drafted yet.</li><li>Leagues you run pass to another player, or are deleted if nobody else is in them.</li></ul>
     <form id="delete" class="stack"><label>Type DELETE to confirm<input name="sure" autocomplete="off" autocapitalize="characters" required></label>${note}<button>Delete my account</button></form></section>${SAFE_LINKS}`;
 
+  collectionBox($("cards"), me).catch(() => {});
   reminderBox($("reminders"));
 
   // Each form reports next to its own button.

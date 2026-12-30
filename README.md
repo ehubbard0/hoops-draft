@@ -138,6 +138,8 @@ Run `supabase/scout.sql` after `supabase/chat.sql`. Once an hour it works out ea
 
 Run `supabase/cards.sql` after `supabase/lock-in.sql`, then `supabase/faces.sql`. The first works out what each player does best (`signatures`, once an hour) and the cards each team has earned (`earned_cards`). The second says how the block characters look. The levels and their points are at the top of `docs/levels.js`; the lowest one is in `cards.sql` too. To turn one player's character back into the plain gray one, run `update faces set hidden = true where player_id = 123;`.
 
+Run `supabase/collection.sql` after `supabase/faces.sql`. Twice an hour it saves the cards people earn to their accounts (`collected`), so they last after the league ends. `docs/collection.js` shows them at `#collection`, and `#collection/<code>` is the link someone chose to share.
+
 ## Owner page
 Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
 
