@@ -143,6 +143,9 @@ Run `supabase/collection.sql` after `supabase/faces.sql`. Twice an hour it saves
 ## Owner page
 Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
 
+## Manager view
+Run `supabase/manager.sql` after `supabase/owner.sql`, `supabase/job-timer.sql` and `supabase/collection.sql`. Anyone in the `admins` table gets different screens instead of the game (`docs/manager.js`): what needs a look, every league, players and people, how scores are coming in, reports, and the owner page as Numbers. Admins can't join or start a league, and the database refuses it too. A team an admin already has isn't touched, so move or remove those by hand.
+
 ## Mock draft
 `#mock` (`docs/mock.js`) runs the real draft room against robots. Everything happens in the browser, so it needs no account and saves nothing to the database.
 

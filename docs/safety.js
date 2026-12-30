@@ -3,8 +3,8 @@ const SAFE_LINKS = `<p class="plain-links safe-links"><a href="#fair-play">Fair 
 const REASONS = { name: "The name is rude or hateful", unfair: "Cheating or teaming up", other: "Something else" };
 
 // A small Report button. Robots, my own team and visitors don't get one.
-const reportTeam = (t) => (user && t.user_id && t.user_id !== user.id ? `<button type="button" class="link report" data-report="${t.league_id}/${t.id}" data-said="${esc(t.name)}">Report</button>` : "");
-const reportLeague = (l) => (user && !l.is_public && l.owner !== user.id ? `<p><button type="button" class="link report" data-report="${l.id}/" data-said="${esc(l.name)}">Report this league's name</button></p>` : "");
+const reportTeam = (t) => (user && !isManager() && t.user_id && t.user_id !== user.id ? `<button type="button" class="link report" data-report="${t.league_id}/${t.id}" data-said="${esc(t.name)}">Report</button>` : "");
+const reportLeague = (l) => (user && !isManager() && !l.is_public && l.owner !== user.id ? `<p><button type="button" class="link report" data-report="${l.id}/" data-said="${esc(l.name)}">Report this league's name</button></p>` : "");
 
 addEventListener("click", (e) => {
   const from = e.target.closest?.("[data-report]");
@@ -26,11 +26,21 @@ addEventListener("click", (e) => {
   });
 });
 
-// Whether I review reports. Remembered on this device so other people's visits don't ask every time.
+// Whether I manage Heave. Remembered on this device so other people's visits don't ask every time.
+// This only picks which screens to draw. The database checks again before it answers a manager.
+const isManager = () => !!user && recall("admin") === user.id;
 async function checkAdmin() {
-  const yes = await q(sb.rpc("is_admin")).catch(() => false);
-  remember("admin", yes ? user.id : "");
+  const who = user.id;
+  let yes;
+  try { yes = await q(sb.rpc("is_admin")); } catch { return isManager(); } // no signal isn't a no
+  if (user?.id !== who) return false;
+  remember("admin", yes ? who : ""); remember("admin-asked", who);
   return yes;
+}
+// After someone signs in, find out once whether they get the manager view. A manager is asked again every visit.
+async function findManager() {
+  const was = isManager();
+  if (user && (was || recall("admin-asked") !== user.id) && (await checkAdmin()) !== was) { shell.key = ""; render(); }
 }
 async function reportAlert() {
   if (!user || recall("admin") !== user.id) return "";
@@ -39,7 +49,7 @@ async function reportAlert() {
 }
 
 async function reportsView(me) {
-  const [list, talk] = await Promise.all([q(sb.rpc("open_reports")), chatReports(() => { forgetShell(); render(); })]);
+  const [list, talk] = await Promise.all([q(sb.rpc("open_reports")), chatReports(() => { forgetShell(); desk.at = 0; render(); })]);
   if (me !== run) return;
   const kind = (r) => (r.team_id ? `Team in <a href="#league-${r.league_id}">${esc(r.league)}</a>` : `<a href="#league-${r.league_id}">League name</a>`);
   $("app").innerHTML = `<h1 class="small">Reports</h1>${list.length || talk.n ? "" : `<section><h2>All clear</h2><p>Nothing to review right now.</p></section>`}${list.map((r) => `<section class="case" data-id="${Number(r.id)}">
@@ -52,7 +62,7 @@ async function reportsView(me) {
   $("app").querySelectorAll(":scope > .case [data-do]").forEach((b) => b.onclick = async () => {
     const all = b.closest(".ctas").querySelectorAll("button");
     all.forEach((x) => (x.disabled = true));
-    try { await q(sb.rpc("settle_report", { p_id: Number(b.closest(".case").dataset.id), p_action: b.dataset.do })); forgetShell(); render(); }
+    try { await q(sb.rpc("settle_report", { p_id: Number(b.closest(".case").dataset.id), p_action: b.dataset.do })); forgetShell(); desk.at = 0; render(); }
     catch (err) { all.forEach((x) => (x.disabled = false)); say(err.message); }
   });
 }
