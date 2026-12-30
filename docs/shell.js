@@ -21,13 +21,6 @@ const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</sv
 const shell = { mine: null, cards: null, busy: null, offers: [], unread: new Map(), at: 0, guests: new Map(), last: {}, key: "" };
 const forgetShell = () => { shell.at = 0; shell.busy = null; };
 
-// PREVIEW ONLY: three sets of titles to choose from, with ?menu=1, 2 or 3. Keep the one Emmett picks and delete the rest.
-const LOOK = new URLSearchParams(location.search).get("menu") || "1";
-const TITLES = {
-  1: { home: "Home", leagues: "Leagues", find: "Join", practice: "Practice", help: "Rules", account: "Account", team: "Team" },
-  2: { home: "Home", leagues: "My leagues", find: "Find a league", practice: "Practice", help: "How to play", account: "Account", team: "My team" },
-  3: { home: "Today", leagues: "Leagues", find: "New league", practice: "Practice", help: "How to play", account: "You", team: "My team" },
-};
 const DRILLS = { "practice-games": 1, practice: 1, mock: 1, "practice-takeover": 1 };
 
 // What's waiting on me in a league, or one kind of it. Inviting people can take days, so it stays on Home and gets no dot.
@@ -66,7 +59,7 @@ function paintShell(hash) {
   document.body.classList.toggle("side", !!user || !!at.league);
   document.body.classList.toggle("in-league", !!at.league);
   const link = (href, on, k, text, note = "", cls = "") => `<a href="#${href}" class="${cls}${on ? " on" : ""}"${on ? ' aria-current="page"' : ""}>${icon(k)}<span>${text}</span>${note}</a>`;
-  const T = TITLES[LOOK], id = at.league, away = !at.league || !live;
+  const id = at.league, away = !at.league || !live;
 
   // Orange means something needs you. News that can wait, like chat, stays white.
   const offerDot = (cls = "") => (offers ? `<i class="dot ${cls}">${offers}<span class="sr"> trade offer${offers === 1 ? "" : "s"}</span></i>` : "");
@@ -75,38 +68,37 @@ function paintShell(hash) {
   const chatDot = talk ? `<i class="dot calm">${talk > 9 ? "9+" : talk}<span class="sr"> unread</span></i>` : "";
   const elsewhere = mine.some((t) => t.league_id !== id && needsMe(t.league_id));
 
-  const home = link("home", at.page === "home", "home", user ? T.home : "Home"), find = link("season", at.page === "season", "cup", user ? T.find : "Leagues");
-  const practice = link("practice-games", at.page in DRILLS, "hoop", T.practice), help = (cls) => link("help", at.page === "help", "help", T.help, "", cls);
-  const account = (cls) => (user ? link("account", at.page === "account", "person", T.account, "", cls) : link("signin", at.page in AUTH, "person", "Sign in", "", cls));
-  const matchup = live ? link(`league-${id}`, at.tab === "matchup", "versus", "Matchup") + (team ? link(`squad/${id}`, at.tab === "team", "team", T.team, pip(at.tab !== "team" && needsMe(id, "squad/"))) : "") : "";
+  const home = link("home", at.page === "home", "home", user ? "Today" : "Home"), find = link("season", at.page === "season", user ? "plus" : "cup", user ? "New league" : "Leagues");
+  const practice = link("practice-games", at.page in DRILLS, "hoop", "Practice"), help = (cls) => link("help", at.page === "help", "help", "How to play", "", cls);
+  const account = (cls) => (user ? link("account", at.page === "account", "person", "You", "", cls) : link("signin", at.page in AUTH, "person", "Sign in", "", cls));
+  const matchup = live ? link(`league-${id}`, at.tab === "matchup", "versus", "Matchup") + (team ? link(`squad/${id}`, at.tab === "team", "team", "My team", pip(at.tab !== "team" && needsMe(id, "squad/"))) : "") : "";
   const rest = live ? link(`players/${id}`, at.tab === "players", "find", "Players")
     + `<a href="#table/${id}" class="${at.tab === "table" ? "on" : trading ? "under" : ""}"${at.tab === "table" ? ' aria-current="page"' : ""}>${icon("cup")}<span>League</span>${offerDot("narrow-only")}</a>`
     + (team && league.mode === "season" ? link(`trades/${id}`, trading, "swap", "Trades", offerDot(), "wide-only") : "") + (team ? link(`chat/${id}`, at.tab === "chat", "chat", "Chat", chatDot) : "") : "";
-  const part = (text) => `<h2 class="menu-part">${text}</h2>`;
 
   // My leagues, each a tap from its matchup. Only the first three, so the menu stays short.
-  const row = (t, l, tabs = "") => `<a href="#league-${l.id}" class="menu-league${l.id === id && !tabs ? " on" : ""}"${l.id === id && !tabs ? ' aria-current="page"' : ""}><span><b>${esc(l.name)}</b><small>${scoreLine(l)}</small></span>${pip(needsMe(l.id))}</a>${tabs ? `<div class="menu-tabs">${tabs}</div>` : ""}`;
+  const row = (l, tabs = "") => `<a href="#league-${l.id}" class="menu-league${l.id === id && !tabs ? " on" : ""}"${l.id === id && !tabs ? ' aria-current="page"' : ""}><span><b>${esc(l.name)}</b><small>${scoreLine(l)}</small></span>${pip(needsMe(l.id))}</a>${tabs ? `<div class="menu-tabs">${tabs}</div>` : ""}`;
   const top3 = mine.slice(0, 3), here = mine.find((t) => t.league_id === id);
   if (here && !top3.includes(here)) top3[2] = here;
   const hidden = mine.filter((t) => !top3.includes(t));
-  const list = (tabs = "") => top3.map((t) => row(t, t.leagues, t === here ? tabs : "")).join("") + (tabs && !here && league ? row(null, league, tabs) : "")
-    + (hidden.length ? `<button type="button" class="menu-all" data-switch aria-haspopup="dialog">See all ${mine.length}${pip(hidden.some((t) => needsMe(t.league_id)))}</button>` : "");
-  const block = (html) => (html ? `<div class="menu-leagues">${part("Your leagues")}${html}</div>` : "");
+  const list = (tabs) => {
+    const rows = top3.map((t) => row(t.leagues, t === here ? tabs : "")).join("") + (tabs && !here && league ? row(league, tabs) : "")
+      + (hidden.length ? `<button type="button" class="menu-all" data-switch aria-haspopup="dialog">See all ${mine.length}${pip(hidden.some((t) => needsMe(t.league_id)))}</button>` : "");
+    return rows && `<div class="menu-leagues"><h2 class="menu-part">Your leagues</h2>${rows}</div>`;
+  };
   // Phones have no room for that list in the bar, so a button opens it.
-  const leagues = mine.length ? `<button type="button" class="narrow-only" data-switch="bar" aria-haspopup="dialog">${icon("versus")}<span>${T.leagues}</span>${pip(mine.some((t) => needsMe(t.league_id)))}</button>` : "";
-  const foot = (extra = "") => `<div class="menu-foot">${extra}${help()}${account()}</div>`;
+  const leagues = mine.length ? `<button type="button" class="narrow-only" data-switch="bar" aria-haspopup="dialog">${icon("versus")}<span>Leagues</span>${pip(mine.some((t) => needsMe(t.league_id)))}</button>` : "";
 
   // The league's name opens the list of leagues.
   const pickOne = (text) => `<button type="button" class="switch" data-switch aria-haspopup="dialog"><b>${esc(text)}</b>${icon("down")}${pip(elsewhere)}</button>`;
   const top = at.league
     ? `${pickOne(league?.name || "League")}<a href="#home" class="home" aria-label="Home">${icon("home")}</a>`
     : `<a href="#home" class="logo">Heave</a>${user ? `<nav class="top-extras" aria-label="Help and account">${help("home")}${account("home")}</nav>` : `<nav class="toplinks" aria-label="Main">${home}${find}${practice}${help()}</nav><a href="#signin" class="mine">Sign in</a>`}`;
-  const head = (more = "") => `<div class="menu-head"><a href="#home" class="logo">Heave</a>${more}</div>`;
   const guest = user ? "" : help("narrow-only"); // someone signed out has Sign in at the top, so How to play fits in the bar
-  const menu = LOOK === "3" ? head() + (away ? home + leagues : `<div class="wide-only">${home}</div>`) + block(list(matchup + rest)) + (away ? "" : `<div class="narrow-only bar-tabs">${matchup}${rest}</div>`)
-      + (away ? link("season", at.page === "season", "plus", user ? T.find : "Leagues") + practice + guest : `<div class="wide-only">${link("season", false, "plus", T.find)}${practice}</div>`) + foot()
-    : LOOK === "2" ? head(live ? pickOne(league.name) : "") + (away ? part("Play") + home + leagues + find + practice + guest + block(list()) : part("This week") + matchup + part("Around the league") + rest) + foot(part("More") + (away ? "" : home))
-    : head(live ? pickOne(league.name) : "") + (away ? home + leagues + find + practice + guest + block(list()) : matchup + rest) + foot(away ? "" : home + practice);
+  // Computers see the same menu everywhere, and a league's own pages open under its name. Phones swap the bar inside a league.
+  const menu = `<div class="menu-head"><a href="#home" class="logo">Heave</a></div>${away ? home + leagues : `<div class="wide-only">${home}</div>`}${list(matchup + rest)}`
+    + (away ? find + practice + guest : `<div class="wide-only">${find}${practice}</div><div class="narrow-only bar-tabs">${matchup}${rest}</div>`)
+    + `<div class="menu-foot">${help()}${account()}</div>`;
 
   // Only touch the page when something changed, so a refresh never steals a tap.
   const key = top + menu;
