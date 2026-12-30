@@ -345,6 +345,7 @@ h2.part{margin:28px 0 10px}
 .wide-btn{width:100%;border:0}.center{text-align:center}.front-ctas{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 .choices{display:grid;gap:10px;margin:14px 0}.choices button{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);font:400 15px/1.35 var(--head);text-align:left}
 .choices button:hover{border-color:var(--ink);background:#0a0c13d9}.choices .badge.big{width:62px;height:64px}.choices b{display:block;font-size:18px;font-weight:700}.choices small{display:block;color:var(--dim);font-size:13px}.choices strong{font:800 28px/1 var(--head);font-stretch:75%;text-align:right;color:var(--lit)}.choices strong small{font:400 12px/1.4 var(--head)}
+.choices .seed-line{display:inline;font-size:15px}
 .so-far{display:flex;flex-wrap:wrap;gap:8px 14px}.so-far span:not(.badge){display:flex;align-items:center;gap:6px;font-weight:600}
 .guess button:disabled{opacity:1}.math td:nth-child(n+2),.math th:nth-child(n+2){text-align:right}.math .sum{display:flex;justify-content:space-between;align-items:center;margin:12px 0 0;font-weight:700}.sum strong{font:800 44px/1 var(--head);font-stretch:75%;color:var(--lit)}
 .day-line{min-height:3em}.adds{padding-left:20px}.adds li{margin:8px 0}

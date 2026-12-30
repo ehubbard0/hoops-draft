@@ -6,11 +6,11 @@ const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const carry = { drop: null, trade: null };
 
 // One player's card, with buttons for what you can do with them.
-function memberSheet(p, { colors, tiles = [], notes = "", games = [], buttons = "", look }) {
+function memberSheet(p, { colors, tiles = [], notes = "", games = [], buttons = "", look, still }) {
   const box = openSheet(p.name, `<div class="hero">${badge(p, colors, true)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position)), look?.style].filter(Boolean).join(" &middot; ")}${formTag(look)}</p></div></div>
   <div class="tiles">${tiles.map(([label, value]) => `<div><b>${value}</b>${label}</div>`).join("")}</div>${notes}
   ${games.length ? `<ul class="lines">${games.map((g) => `<li>${gameDay(g)}</li>`).join("")}</ul>` : ""}
-  <div class="sheet-buttons">${buttons}</div><p class="plain-links"><a href="#player-${Number(p.id)}">Trading card and game log</a></p>`);
+  <div class="sheet-buttons">${buttons}</div>${still ? "" : `<p class="plain-links"><a href="#player-${Number(p.id)}">Trading card and game log</a></p>`}`);
   box.addEventListener("click", (e) => {
     const go = e.target.closest("[data-carry]");
     if (go) carry[go.dataset.carry] = Number(p.id);
@@ -28,6 +28,7 @@ const rosterButtons = (id) => `<a class="btn alt" href="#trades/${id}" data-carr
 //   value(p)          the number on the right, as [number, label]
 //   swap(comes, sits) put one player in, and take one out unless a spot was open
 //   sit(p)            take one out and leave the spot open, if that's allowed
+//   still             true for practice players, who have no page to open
 //   setCaptain(p), canCaptain(p), captain()   only in games with a captain
 function rosterList(box, o) {
   let pick = null; // the player waiting for a partner
@@ -51,7 +52,7 @@ function rosterList(box, o) {
       return p ? row(p, spot) : `<li class="open-spot"><span class="spot-row"><i class="spot">${spot}</i><span class="dim">Open spot</span></span></li>`; }).join("")}</ul>
     <h2 class="part">Bench</h2><ul class="spots">${bench.map((p) => row(p, "")).join("") || `<li class="dim">${o.empty || "Nobody on the bench."}</li>`}</ul>`;
   };
-  const details = (p) => memberSheet(p, { colors: o.colors, tiles: o.tiles(p), notes: `${o.notes?.(p) || ""}${locked(p) ? `<p class="dim">${o.lockedText || "Locked, because their game has started."}</p>` : ""}`, games: o.games(p), buttons: o.buttons || "", look: o.look?.(p) });
+  const details = (p) => memberSheet(p, { colors: o.colors, tiles: o.tiles(p), notes: `${o.notes?.(p) || ""}${locked(p) ? `<p class="dim">${o.lockedText || "Locked, because their game has started."}</p>` : ""}`, games: o.games(p), buttons: o.buttons || "", look: o.look?.(p), still: o.still });
   box.onclick = (e) => {
     const what = e.target.closest("[data-do]")?.dataset.do, b = e.target.closest("[data-p]"), was = pick;
     if (what) {

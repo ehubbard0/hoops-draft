@@ -83,7 +83,7 @@ async function lobby(mode, me) {
   leagues.sort((a, b) => open(b) - open(a) || mine(b) - mine(a));
   $("app").innerHTML = `<h1 class="small">Find a league</h1><div class="segment">${Object.entries(MODES).map(([k, v]) => `<a href="#${k}" class="${k === mode ? "on" : ""}">${v[0]}</a>`).join("")}</div>
   <p class="dim">${MODES[mode][1]}</p>
-  ${publicCard(next)}
+  ${mode === "takeover" ? marchCard("Try it before March") : publicCard(next)}
   <section><h2>Start a league</h2>${user ? `<form id="new">
     <input name="name" placeholder="League name" minlength="3" maxlength="40" required>
     <input name="team" placeholder="Your team name" minlength="2" maxlength="30" required>
@@ -204,6 +204,7 @@ async function leagueView(id, me, w = null, teamId = "") {
     ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set pace</button></form>` : league.pick_seconds ? `<p class="dim">Pick clock: ${clockText(league.pick_seconds)} per pick</p>` : ""}
     ${boss && n < league.max_teams ? `<label class="check"><input type="checkbox" id="listed"${league.listed ? " checked" : ""}>Let anyone on Heave find and join this league</label>` : ""}
     ${boss ? `<form id="start"><button>Start the draft</button></form>` : ""}</section>
+  ${league.mode === "takeover" ? marchCard("Practice while you wait") : ""}
   <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}${reportTeam(t)}</h3>`).join("")}${reportLeague(league)}</section>`;
   if ($("nudge")) remindMe($("nudge"), "We'll tell you when the draft starts.");
   $("invite").onclick = async () => {
@@ -247,6 +248,7 @@ async function render() {
     else if (hash === "fair-play") fairPlayView();
     else if (hash === "reports") await mine(() => reportsView(me));
     else if (hash === "practice") await practiceView(me);
+    else if (hash === "practice-takeover") await marchPracticeView(me);
     else if (hash === "start") await (user ? startView(me) : authView("signup"));
     else if (hash === "account") await mine(() => accountView(me));
     else if (head === "team") await mine(() => teamView(id, me));
