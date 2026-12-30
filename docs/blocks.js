@@ -60,7 +60,7 @@ function drawBlock(c, { p, colors, style, home, hot, look }) {
     front?.(); g.restore();
   };
   const fill = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
-  const angles = ARMS[style] || ARMS["All-around"], high = HIGH.includes(style), X = 430, Y = high ? 368 : 318, long = high ? 236 : 190;
+  const angles = ARMS[style] || ARMS["All-around"], high = HIGH.includes(style), X = 430, Y = style === "Rebounder" ? 390 : high ? 368 : 318, long = high ? 236 : 190;
   const arm = (right) => {
     const x = right ? X + 220 : X - 78;
     box(x, Y, 74, long, body, { a: angles[right], px: x + 37, py: Y + 34, front() { fill(s.bg, x + 3, Y + 3, 68, 50); fill(s.edge, x + 3, Y + 44, 68, 12); } });
@@ -80,7 +80,7 @@ function drawBlock(c, { p, colors, style, home, hot, look }) {
   drawHead(g, box, X + 19, Y - 172, look, s.edge);
 
   const [a, b] = hand(1), [a2, b2] = hand(0);
-  const [bx, by] = style === "Rebounder" ? [(a + a2) / 2 + 14, 50] : style === "Shot blocker" ? [a + 16, b - 66] : style === "Scorer" ? [a + 20, b - 66] : style === "Playmaker" ? [a + 66, b - 16] : style === "Ball hawk" ? [a2 - 34, b2 + 18] : [a + 34, b + 4];
+  const [bx, by] = style === "Rebounder" ? [(a + a2) / 2 + 14, 88] : style === "Shot blocker" ? [a + 16, b - 66] : style === "Scorer" ? [a + 20, b - 66] : style === "Playmaker" ? [a + 66, b - 16] : style === "Ball hawk" ? [a2 - 34, b2 + 18] : [a + 34, b + 4];
   const r = 48, shine = g.createRadialGradient(bx - 18, by - 20, 6, bx, by, r);
   shine.addColorStop(0, "#ffa06b"); shine.addColorStop(0.6, "#ff5a36"); shine.addColorStop(1, "#b73a1b");
   g.beginPath(); g.arc(bx, by, r, 0, 7); Object.assign(g, { strokeStyle: line, lineWidth: 12, fillStyle: shine }); g.stroke(); g.fill();
