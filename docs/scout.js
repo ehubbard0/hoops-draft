@@ -60,7 +60,7 @@ function swapWords(p, mine) {
 }
 const sideBySide = (p, m) => {
   const [now, next] = weekWords(), rows = [["proj"], ["fp5"], ["fp"], ["mins"], ["pts"], ["reb"], ["ast"], ["stl"], ["blk"], ["tpm"], ["tov"], ["fg_pct"], ["left_now", `Games ${now === "this week" ? "left this week" : now}`], ["left_next", `Games ${next}`]];
-  return `<table class="versus"><tr><th></th><th>${esc(lastName(p.name))}</th><th>${esc(lastName(m.name))}</th></tr>${rows.map(([k, name]) => {
+  return `<table class="stacked"><tr><th></th><th>${esc(lastName(p.name))}</th><th>${esc(lastName(m.name))}</th></tr>${rows.map(([k, name]) => {
     const a = p[k] == null ? null : Number(p[k]), b = m[k] == null ? null : Number(m[k]), win = a === null || b === null || a === b ? 0 : (a > b) === !LOWER.includes(k) ? 1 : 2, text = (x) => (k.startsWith("left") ? x[k] : shown(x, k));
     return `<tr><td>${name || BOARD[k][0]}</td><td${win === 1 ? ' class="win"' : ""}>${text(p)}</td><td${win === 2 ? ' class="win"' : ""}>${text(m)}</td></tr>`;
   }).join("")}</table>`;
