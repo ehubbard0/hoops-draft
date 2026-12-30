@@ -134,5 +134,8 @@ Run `supabase/scout.sql` after `supabase/chat.sql`. Once an hour it works out ea
 ## Owner page
 Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
 
+## Invite links
+`functions/join/[id].js` answers `/join/<league id>` on Cloudflare. It gives texts and social apps the league's name and a picture (`docs/invite.jpg`, or `invite-march.jpg` for Takeover), then sends people to the league. `/instagram` and `/tiktok` (`docs/_redirects`) are the links for Heave's own pages there, so the owner page can count them.
+
 ## Starting jobs on time
 GitHub can start scheduled jobs hours late, so the database starts them. Deploy `supabase/functions/start-job` with JWT checks off, save a GitHub key as the function secret `GITHUB_KEY` (fine-grained, only this repository and the backups one, Actions read and write), then run `supabase/job-timer.sql`. GitHub's own schedule stays on as a spare. **The key expires**, and GitHub emails you before it does: make a new one and save it over the old one.

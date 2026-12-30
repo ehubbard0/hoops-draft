@@ -195,10 +195,10 @@ async function leagueView(id, me, w = null, teamId = "") {
   leaveDraft();
   if (league.status === "active") return league.mode === "takeover" ? clashView(league, teams, w, teamId, me) : matchView(league, teams, w, teamId, me);
   if (league.is_public) { publicRoom(league, teams, myTeam); render.later(); return; }
-  $("app").innerHTML = `<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>
-  <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>Invite friends with this league's link.${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p><button id="invite">Copy invite link</button>${myTeam ? ` <a class="btn alt" href="#chat/${id}">League chat${shell.unread.get(id) ? ` (${shell.unread.get(id)})` : ""}</a>` : ""}${myTeam && !boss ? `<div id="nudge"></div>` : ""}
+  $("app").innerHTML = `${user ? "" : `<p class="eyebrow">You're invited to</p>`}<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>
+  <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>${myTeam ? "Send friends the link, or post a picture they can scan." : "This league is waiting for more people."}${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p>${user ? `<button id="invite">Invite friends</button>` : ""}${myTeam ? ` <a class="btn alt" href="#chat/${id}">League chat${shell.unread.get(id) ? ` (${shell.unread.get(id)})` : ""}</a>` : ""}${myTeam && !boss ? `<div id="nudge"></div>` : ""}
     ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
-    ${!user ? `<a href="#signup">Create an account</a> or <a href="#signin">sign in</a> to join. New to fantasy? <a href="#practice">Try it in one minute</a>.` : ""}
+    ${!user ? `${n < league.max_teams ? `<a class="cta" href="#signup">Join this league</a>` : `<p>This league is full right now.</p>`}<p>It's free. Have an account? <a href="#signin">Sign in</a>. New to fantasy? <a href="#practice">Try it in one minute</a>.</p>` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
     ${boss && teams.some((t) => t.is_bot) ? `<form id="unbot"><button class="plain">Remove robots</button></form>` : ""}
     ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set pace</button></form>` : league.pick_seconds ? `<p class="dim">Pick clock: ${clockText(league.pick_seconds)} per pick</p>` : ""}
@@ -207,10 +207,7 @@ async function leagueView(id, me, w = null, teamId = "") {
   ${league.mode === "takeover" ? marchCard("Practice while you wait") : ""}
   <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}${reportTeam(t)}</h3>`).join("")}${reportLeague(league)}</section>`;
   if ($("nudge")) remindMe($("nudge"), "We'll tell you when the draft starts.");
-  $("invite").onclick = async () => {
-    try { await navigator.clipboard.writeText(location.href); $("invite").textContent = "Link copied"; }
-    catch { prompt("Copy this invite link", location.href); }
-  };
+  if ($("invite")) $("invite").onclick = () => inviteSheet(league, myTeam);
   const act = (fn, args) => async () => { await q(sb.rpc(fn, args)); search = ""; render(); };
   if ($("listed")) $("listed").onchange = async (e) => {
     try { await q(sb.rpc("set_listed", { p_league: id, p_on: e.target.checked })); } catch (err) { e.target.checked = !e.target.checked; say(err.message); }

@@ -4,6 +4,9 @@ const visit = { page: "", day: "", member: "", from: "" };
 
 // What kind of place sent them. Only the kind is kept, never the address.
 function cameFrom() {
+  // The links in Heave's own Instagram and TikTok pages say so, because those apps don't always tell.
+  const told = new URLSearchParams(location.search).get("from");
+  if (told) { history.replaceState(null, "", location.pathname + location.hash); return told in SITES ? told : "other"; }
   let host = "";
   try { host = new URL(document.referrer).hostname; } catch { /* typed it in, or the app didn't say */ }
   const signingIn = /^(accounts\.google|appleid\.apple)\.|\.supabase\.co$/.test(host);
@@ -14,7 +17,7 @@ visit.from = cameFrom();
 
 // Add one to today's totals when someone opens a page. Nothing about who they are is sent.
 async function countVisit(hash) {
-  const at = place(hash), page = hash.includes("=") ? "home" : hash.startsWith("player-") ? "profile" : at.tab || (hash === "takeover" ? hash : at.page) || "other";
+  const at = place(hash), page = hash.includes("=") ? "home" : hash.startsWith("player-") ? "profile" : hash === "practice-takeover" ? "practice" : at.tab || (hash === "takeover" ? hash : at.page) || "other";
   if (visit.page === hash || navigator.webdriver) return;
   visit.page = hash;
   await sb.auth.getSession(); // on a fresh load, wait to know if they're signed in
