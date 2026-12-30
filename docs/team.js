@@ -154,91 +154,6 @@ async function matchView(league, teams, w, teamId, me) {
   if (days[0] <= current && (daily || !cols.some((c) => c.hidden))) gameNight(league, daily ? "daily" : "best5", cols, isoDay(start), isoDay(stop), !!myTeam, me).catch((err) => say(err.message));
 }
 
-// The Players tab: everyone in college basketball, who has them, and adding a free agent.
-const browse = { league: "", text: "", pos: "all", sort: "proj", free: true, limit: 30 };
-async function playersView(id, me) {
-  const [league, teams, spots] = await Promise.all([
-    q(sb.from("leagues").select("*").eq("id", id).single()),
-    q(sb.from("teams").select("*").eq("league_id", id).order("slot")),
-    currentRoster(id),
-  ]);
-  if (league.status !== "active") { location.hash = "league-" + id; return; }
-  const myTeam = teams.find((t) => t.user_id === user?.id), march = league.mode === "takeover", adding = !!myTeam && !march;
-  if (browse.league !== id) Object.assign(browse, { league: id, text: "", pos: "all", sort: "proj", free: adding, limit: 30 });
-  if (carry.drop) browse.free = true;
-  const owner = new Map(spots.map((s) => [Number(s.player_id), teams.find((t) => t.id === s.team_id)]));
-  const [bracket, used, mine] = await Promise.all([
-    march ? q(sb.from("tourney_teams").select("*")) : [],
-    adding ? q(sb.rpc("moves_this_week", { p_team: myTeam.id })) : 0,
-    adding ? q(sb.from("draft_pool").select("*").in("id", spots.filter((s) => s.team_id === myTeam.id).map((s) => s.player_id)).order("proj")) : [],
-  ]);
-  const left = Math.max(0, 2 - used), seeds = new Map(bracket.map((t) => [t.team, t]));
-  let rows = [], colors = new Map(), asked = 0;
-  const load = async () => {
-    const turn = ++asked;
-    let query = sb.from("draft_pool").select("*").order(browse.sort, { ascending: false }).order("id").limit(browse.limit);
-    if (march) query = query.eq("in_tournament", true);
-    if (browse.free && spots.length) query = query.not("id", "in", `(${[...owner.keys()].join(",")})`);
-    if (browse.pos !== "all") query = query.in("position", POSITIONS[browse.pos][1]);
-    if (browse.text) query = query.ilike("name", `%${browse.text}%`);
-    const found = await q(query), more = await teamColors([...found, ...mine]);
-    if (turn !== asked || me !== run) return false;
-    rows = found; colors = more;
-    return true;
-  };
-  const where = (p) => [esc(p.team), esc(spotName(p.position)), seeds.get(p.team)?.seed ? `${Number(seeds.get(p.team).seed)} seed` : "", seeds.get(p.team)?.out_on ? "Knocked out" : ""].filter(Boolean).join(" &middot; ");
-  const list = () => rows.map((p) => {
-    const t = owner.get(Number(p.id)), is = Number(p.id);
-    const end = t ? (t === myTeam ? `<a class="own" href="#squad/${id}">Yours</a>` : adding ? `<a class="own" href="#trades/${id}/${t.id}">Trade</a>` : "")
-      : adding ? `<button type="button" data-add="${is}"${left ? "" : " disabled"}>Add</button>` : "";
-    return `<li>${playerLink(p, is, colors, `<small>${where(p)}</small>${t ? `<small><b>${esc(t.name)}</b></small>` : march ? "" : `<small>Free agent</small>`}`)}<strong>${Number(p[browse.sort]).toFixed(1)}</strong>${end}</li>`;
-  }).join("") || `<li class="dim">No players match.</li>`;
-  if (!(await load())) return;
-
-  const dropping = mine.find((p) => Number(p.id) === carry.drop);
-  $("app").innerHTML = `<h1 class="small">Players</h1>
-  ${dropping ? `<p class="tip">Pick who replaces <b>${esc(dropping.name)}</b>. <button type="button" class="link" id="keep">Cancel</button></p>` : ""}
-  ${adding ? `<p class="dim">${left} of 2 adds left this week. ${league.lineup ? "You can start a new player the next day." : "A new player starts counting the next day."}</p>` : march ? `<p class="dim">Everyone in the tournament. You get new players by winning a weekend.</p>` : ""}
-  <div class="finder"><input id="seek" type="search" placeholder="Search players" aria-label="Search players" value="${esc(browse.text)}" autocomplete="off">
-  <div class="chips">${march ? "" : `<button type="button" class="chip" data-free>Free agents only</button>`}${Object.entries(POSITIONS).map(([k, v]) => `<button type="button" class="chip" data-pos="${k}">${v[0]}</button>`).join("")}</div>
-  <label class="sorter">Sort by <select id="sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}"${k === browse.sort ? " selected" : ""}>${v}</option>`).join("")}</select></label></div>
-  <ul class="people" id="people"></ul><button type="button" class="plain" id="more">Show more</button>`;
-  const paint = () => {
-    $("people").innerHTML = list();
-    $("more").hidden = rows.length < browse.limit;
-    document.querySelectorAll("[data-pos]").forEach((b) => { b.classList.toggle("on", b.dataset.pos === browse.pos); b.setAttribute("aria-pressed", String(b.dataset.pos === browse.pos)); });
-    const free = document.querySelector("[data-free]");
-    if (free) { free.classList.toggle("on", browse.free); free.setAttribute("aria-pressed", String(browse.free)); }
-  };
-  const again = (change) => { Object.assign(browse, { limit: 30 }, change); load().then((ok) => ok && paint(), (err) => say(err.message)); };
-  paint();
-  if ($("keep")) $("keep").onclick = () => { carry.drop = null; $("keep").parentElement.remove(); };
-  $("seek").oninput = (e) => { const text = e.target.value.trim(); clearTimeout(browse.typing); browse.typing = setTimeout(() => again({ text }), 250); };
-  $("sort").onchange = (e) => again({ sort: e.target.value });
-  $("more").onclick = () => again({ limit: browse.limit + 30 });
-  document.querySelector(".chips").onclick = (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    again(b.dataset.pos ? { pos: b.dataset.pos } : { free: !browse.free });
-  };
-  $("people").onclick = (e) => {
-    const add = rows.find((p) => Number(p.id) === Number(e.target.closest("[data-add]")?.dataset.add));
-    if (!add) return;
-    const box = openSheet(`Add ${add.name}`, `<h2>Add ${esc(add.name)}</h2><p>Who are you dropping?</p><form id="swap">${mine.map((p) =>
-      `<label class="choice"><input type="radio" name="drop" value="${Number(p.id)}"${Number(p.id) === carry.drop ? " checked" : ""} required>${badge(p, colors)}<span>${esc(p.name)}<small>${where(p)}</small></span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("")}
-      <p class="note bad" role="alert" hidden></p><button>Add and drop</button></form>`);
-    $("swap").onsubmit = async (ev) => {
-      ev.preventDefault();
-      const form = ev.target, out = mine.find((p) => Number(p.id) === Number(form.elements.drop.value)), go = form.querySelector("button");
-      go.disabled = true;
-      try {
-        await q(sb.rpc("add_drop", { p_league: id, p_add: Number(add.id), p_drop: Number(out.id) }));
-        carry.drop = null; box.close(); location.hash = "squad/" + id;
-        setTimeout(() => say(`You added ${add.name} and dropped ${out.name}.`), 300);
-      } catch (err) { go.disabled = false; const note = form.querySelector(".note"); note.textContent = err.message; note.hidden = false; }
-    };
-  };
-}
-
 function helpView() {
   const card = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
   $("app").innerHTML = `<h1>How to play</h1>
@@ -248,7 +163,7 @@ function helpView() {
   ${card("Finding your way", "<p>Pick a league, and its tabs show up. <b>Matchup</b> is this week's game, player by player. <b>My team</b> is your five for each day. <b>Players</b> is everyone you can look up or add. <b>League</b> has the standings, rosters and trades.</p>")}
   ${card("Draft", "<p>Teams take turns picking 10 players, or 8 in Takeover. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p>")}
   ${card("Scoring", table(["Stat", "Fantasy points"], [["Point", "1"], ["Rebound", "1.2"], ["Assist", "1.5"], ["Steal", "3"], ["Block", "3"], ["Turnover", "-1"]]))}
-  ${card("Starting Five", "<p>Each Monday to Sunday you play one other team. Set a five for each day: 2 guards, 2 forwards or centers, and 1 player of any position. A player locks when their game tips off.</p><p>Each team's first 10 starts of the week count, so nobody wins just by playing more games. A start is one game played by one of your five. Pick one captain a week, who earns 1.5 times.</p><p>If you forget a day, your last five carries over. <b>Fill my week</b> picks your best games for you. Nobody else can see your five for a day until that day comes. Scores update during games, and get a second check the next morning.</p><p>You get 2 add/drops a week. A new player can start the next day.</p>")}
+  ${card("Starting Five", "<p>Each Monday to Sunday you play one other team. Set a five for each day: 2 guards, 2 forwards or centers, and 1 player of any position. A player locks when their game tips off.</p><p>Each team's first 10 starts of the week count, so nobody wins just by playing more games. A start is one game played by one of your five. Pick one captain a week, who earns 1.5 times.</p><p>If you forget a day, your last five carries over. <b>Fill my week</b> picks your best games for you. Nobody else can see your five for a day until that day comes. Scores update during games, and get a second check the next morning.</p><p>You get 2 add/drops a week. A new player can start the next day. On <b>Players</b>, tap anyone for a scouting report: how they're playing, who they face next, and how they compare with your team.</p>")}
   ${card("Playoffs", "<p>The top 4 teams play off in the last two weeks, and the final ends March 14, during conference tournament week. Leagues with 2 or 3 teams go straight to a final. The better record wins a tie.</p>")}
   ${card("Older leagues", "<p>Leagues that started before lineups keep their rules: 8 players, and your best 5 of the week count.</p>")}
   ${card("Trades", "<p>During the season, offer another team 1, 2 or 3 players for the same number of theirs. If they accept, the trade is final and counts from the next day. If a player in an offer leaves their team first, the offer is called off.</p><p>Robots answer right away, based on projections.</p>")}
