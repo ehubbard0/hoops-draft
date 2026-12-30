@@ -124,3 +124,6 @@ Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sq
 ## Before publishing
 
 Run `python scripts/stamp.py`. It adds a fingerprint to each file's address in `docs/index.html`, so nobody is left looking at an old copy. Browsers keep files from heavehoops.app for 4 hours.
+
+## Starting jobs on time
+GitHub can start scheduled jobs hours late, so the database starts them. Deploy `supabase/functions/start-job` with JWT checks off, save a GitHub key as the function secret `GITHUB_KEY` (fine-grained, only this repository and the backups one, Actions read and write), then run `supabase/job-timer.sql`. GitHub's own schedule stays on as a spare. **The key expires**, and GitHub emails you before it does: make a new one and save it over the old one.
