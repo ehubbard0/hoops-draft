@@ -20,6 +20,17 @@ function memberSheet(p, { colors, tiles = [], notes = "", games = [], buttons = 
 }
 const rosterButtons = (id) => `<a class="btn alt" href="#trades/${id}" data-carry="trade">Trade</a><a class="btn alt" href="#players/${id}" data-carry="drop">Drop</a>`;
 
+// The six basic stats under each player. A game shows whole numbers, and a season shows averages.
+const STAT_ROW = [["minutes", "mins", "Min", "minutes"], ["pts", "pts", "Pts", "points"], ["reb", "reb", "Reb", "rebounds"], ["ast", "ast", "Ast", "assists"], ["stl", "stl", "Stl", "steals"], ["blk", "blk", "Blk", "blocks"]];
+const statHead = `<li class="stat-row stat-head" aria-hidden="true"><i></i>${STAT_ROW.map(([, , short]) => `<b>${short}</b>`).join("")}</li>`;
+// `game` is a row from game_stats and `when` says which game it was. Without one, `avg` is their season from scouting.
+function statRow({ game, when, live, avg }) {
+  const list = STAT_ROW.map(([g, a, , word]) => [game ? game[g] : avg?.[a], word]).map(([n, word]) => [n === null || n === undefined ? "-" : game ? Number(n) : Number(n).toFixed(1), word]);
+  if (!game && !avg?.games) return `<p class="stat-row none"><i>Avg</i><span>No games yet this season</span></p>`;
+  return `<p class="stat-row${game ? " real" : ""}" role="img" aria-label="${game ? esc(when) : "Season average"}: ${list.map(([n, word]) => `${n} ${word}`).join(", ")}"><i${live ? ` class="hot"` : ""}>${game ? esc(when) : "Avg"}</i>${list.map(([n]) => `<b>${n}</b>`).join("")}</p>`;
+}
+const seasonStats = (ids) => (ids.length ? q(sb.from("scouting").select("id, missed, games, mins, pts, reb, ast, stl, blk").in("id", ids)) : []);
+
 // Draws the five spots and the bench into `box` and handles the taps: tap a player, then who they trade places with.
 //   five()            the five players starting now
 //   ok(list)          whether a set of starters is allowed
@@ -29,6 +40,7 @@ const rosterButtons = (id) => `<a class="btn alt" href="#trades/${id}" data-carr
 //   swap(comes, sits) put one player in, and take one out unless a spot was open
 //   sit(p)            take one out and leave the spot open, if that's allowed
 //   spots, labels     the starting spots, if they aren't the usual five
+//   stats(p)          their row of stats. With it, each spot also gets a position button that lists who can play there
 //   under(p)          an extra line below a player, like a button
 //   details(p)        opens their card, if it isn't the usual one
 //   still             true for practice players, who have no page to open
@@ -39,11 +51,33 @@ function rosterList(box, o) {
   const locked = (p) => !!o.locked?.(p), on = (p) => o.five().includes(p);
   const allowed = (comes, sits) => !locked(comes) && !(sits && locked(sits)) && o.ok([...o.five().filter((p) => p !== sits), comes]);
   const pairs = (p) => pick && p !== pick && on(p) !== on(pick) && (on(p) ? allowed(pick, p) : allowed(p, pick));
+  // The button on the left of a row: the spot, and a tap to see who else could be in it.
+  const position = (p, spot, at) => (p && locked(p) ? `<span class="pos shut">${icon("lock")}${spot || "Bench"}</span>`
+    : `<button type="button" class="pos" ${p ? `data-spot="${Number(p.id)}"` : `data-open="${at}"`} aria-label="${p ? `${esc(p.name)}, ${spot || "bench"}. ${on(p) ? "See who could start here" : "See who they could replace"}` : `Open spot, ${spot}. See who could start here`}">${icon("swap")}${spot || "Bench"}</button>`);
+  const seats = () => seat(o.five(), spots), plays = (p, i) => !spots[i][1] || !spotKind(p.position) || spotKind(p.position) === spots[i][1];
+  // Who could trade places: for a starter or an open spot, the bench players who fit it. For a bench player, the starters whose spot they fit.
+  const choose = (p, at) => {
+    const now = seats(), starts = !p || on(p), i = p ? now.indexOf(p) : at, spare = o.players().filter((x) => !on(x));
+    const list = starts ? spare.filter((x) => plays(x, i) && allowed(x, p)) : now.filter((x, k) => x && plays(p, k) && allowed(p, x));
+    const free = !starts && o.five().length < spots.length && allowed(p, null);
+    const title = starts ? (spots[i][1] ? `Pick a ${spots[i][0].toLowerCase()}` : "Pick anyone") : `Start ${lastName(p.name)}`;
+    const line = (x) => { const [n, label] = o.value(x); return `<li class="${o.idle?.(x) ? "idle" : ""}"><button type="button" class="spot-row" data-take="${Number(x.id)}">${badge(x, o.colors)}<span><b>${esc(x.name)}</b>${o.captain?.() === x ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(x))}<small>${schoolSpot(x)}</small><small class="when">${o.status(x)}</small></span><strong>${n}<small>${label}</small></strong></button>${o.stats(x)}</li>`; };
+    const box = openSheet(title, `<h2>${esc(title)}</h2><p>${starts ? (list.length ? `Who should ${p ? `start instead of <b>${esc(p.name)}</b>` : "start here"}?` : "Nobody on your bench can start here right now.") : list.length ? "Who should they replace?" : free ? "You have an open spot for them." : "Nobody can trade places with them right now."}</p>
+      ${list.length ? `<ul class="spots choose">${statHead}${list.map(line).join("")}</ul>` : ""}<div class="sheet-buttons">${free ? `<button type="button" data-into>Use the open spot</button>` : ""}${p && starts && o.sit ? `<button type="button" class="plain" data-out>Just bench ${esc(lastName(p.name))}</button>` : ""}</div>`);
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-take],[data-into],[data-out]"); if (!b) return;
+      const x = o.players().find((y) => y.id === Number(b.dataset.take));
+      box.close(); pick = null;
+      if ("out" in b.dataset) return o.sit(p);
+      if ("into" in b.dataset) return o.swap(p, null);
+      return starts ? o.swap(x, p || null) : o.swap(p, x);
+    });
+  };
   const row = (p, spot) => {
     const [n, label] = o.value(p), picked = p === pick, ready = pairs(p);
-    return `<li class="${picked ? "picked" : ready ? "ready" : pick ? "off" : ""}${o.idle?.(p) ? " idle" : ""}"><button type="button" class="spot-row" data-p="${Number(p.id)}" aria-pressed="${picked}">
-      <i class="spot">${spot}</i>${badge(p, o.colors)}<span><b>${esc(p.name)}</b>${o.captain?.() === p ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(p))}<small>${[esc(p.team), esc(spotName(p.position)), o.look?.(p)?.style].filter(Boolean).join(" &middot; ")}</small><small class="when">${o.status(p)}</small></span>
-      ${ready ? `<strong class="go">Swap</strong>` : `<strong>${n}<small>${locked(p) ? o.lockedLabel || "Locked" : label}</small></strong>`}</button>${o.under?.(p) || ""}${picked ? `<div class="row-buttons">
+    return `<li class="${o.stats ? "with-pos " : ""}${picked ? "picked" : ready ? "ready" : pick ? "off" : ""}${o.idle?.(p) ? " idle" : ""}">${o.stats ? position(p, spot) : ""}<button type="button" class="spot-row" data-p="${Number(p.id)}" aria-pressed="${picked}">
+      ${o.stats ? "" : `<i class="spot">${spot}</i>`}${badge(p, o.colors)}<span><b>${esc(p.name)}</b>${o.captain?.() === p ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(p))}<small>${[esc(p.team), esc(spotName(p.position)), !o.stats && o.look?.(p)?.style].filter(Boolean).join(" &middot; ")}</small><small class="when">${o.status(p)}</small></span>
+      ${ready ? `<strong class="go">Swap</strong>` : `<strong>${n}<small>${locked(p) ? o.lockedLabel || "Locked" : label}</small></strong>`}</button>${o.stats?.(p) || ""}${o.under?.(p) || ""}${picked ? `<div class="row-buttons">
       ${!on(p) && o.five().length < spots.length && allowed(p, null) ? `<button type="button" data-do="start">Start</button>` : ""}${on(p) && o.sit ? `<button type="button" class="plain" data-do="sit">Bench</button>` : ""}
       ${o.canCaptain?.(p) ? `<button type="button" class="plain" data-do="captain">Make captain</button>` : ""}<button type="button" class="plain" data-do="more">Details</button></div>` : ""}</li>`;
   };
@@ -52,9 +86,9 @@ function rosterList(box, o) {
     if (pick && !o.players().includes(pick)) pick = null;
     const some = pick && o.players().some(pairs);
     box.innerHTML = `<p class="tip" id="saved" role="status">${pick ? (some ? `Tap who trades places with <b>${esc(lastName(pick.name))}</b>.` : `Nobody can trade places with <b>${esc(lastName(pick.name))}</b> right now.`) : note || o.tip()}</p>
-    <ul class="spots">${seat(five, spots).map((p, i) => { const spot = o.anyone ? i + 1 : labels[i];
-      return p ? row(p, spot) : `<li class="open-spot"><span class="spot-row"><i class="spot">${spot}</i><span class="dim">Open spot</span></span></li>`; }).join("")}</ul>
-    <h2 class="part">Bench</h2><ul class="spots">${bench.map((p) => row(p, "")).join("") || `<li class="dim">${o.empty || "Nobody on the bench."}</li>`}</ul>`;
+    <ul class="spots">${o.stats ? statHead : ""}${seat(five, spots).map((p, i) => { const spot = o.anyone ? i + 1 : labels[i];
+      return p ? row(p, spot) : o.stats ? `<li class="with-pos">${o.shut?.() ? `<span class="pos shut">${icon("lock")}${spot}</span>` : position(null, spot, i)}<span class="spot-row"><span class="dim">Open spot</span></span></li>` : `<li class="open-spot"><span class="spot-row"><i class="spot">${spot}</i><span class="dim">Open spot</span></span></li>`; }).join("")}</ul>
+    <h2 class="part">Bench</h2><ul class="spots">${o.stats && bench.length ? statHead : ""}${bench.map((p) => row(p, "")).join("") || `<li class="dim">${o.empty || "Nobody on the bench."}</li>`}</ul>`;
   };
   const details = (p) => (o.details ? o.details(p) : memberSheet(p, { colors: o.colors, tiles: o.tiles(p), notes: `${o.notes?.(p) || ""}${locked(p) ? `<p class="dim">${o.lockedText || "Locked, because their game has started."}</p>` : ""}`, games: o.games(p), buttons: o.buttons || "", look: o.look?.(p), still: o.still }));
   box.onclick = (e) => {
@@ -64,6 +98,8 @@ function rosterList(box, o) {
       pick = null;
       return what === "start" ? o.swap(was, null) : what === "sit" ? o.sit(was) : o.setCaptain(was);
     }
+    const at = e.target.closest("[data-spot],[data-open]");
+    if (at) { if (pick) { pick = null; paint(); } say(""); return choose(o.players().find((x) => x.id === Number(at.dataset.spot)), Number(at.dataset.open)); }
     const p = b && o.players().find((x) => x.id === Number(b.dataset.p));
     if (!p) return;
     say("");

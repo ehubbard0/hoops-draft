@@ -61,14 +61,15 @@ async function squadView(id, me) {
   // Older leagues have no lineup to set, and neither does a finished season.
   const week = mondayOf(today), ids = spots.filter((s) => s.team_id === team.id).map((s) => s.player_id);
   const players = await q(sb.from("draft_pool").select("*").in("id", ids).order("proj", { ascending: false }).order("id"));
-  const [games, colors] = await Promise.all([
+  const [games, colors, form] = await Promise.all([
     q(sb.from("team_games").select("*").in("team", [...new Set(players.map((p) => p.team))]).gte("game_date", week).lte("game_date", isoDay(day(week) + 6 * DAY)).order("game_date")),
     teamColors(players),
+    seasonStats(ids),
   ]);
   if (me !== run) return;
   const playing = (p) => games.filter((g) => g.team === p.team);
   $("app").innerHTML = `${squadHead(team, league.lineup ? "The season is over, so lineups are locked." : "There's no lineup to set in this league. Your best 5 of the week count.", id)}
-  <ul class="spots" id="squad">${players.map((p) => `<li><button type="button" class="spot-row" data-p="${Number(p.id)}"><i class="spot">${esc(spotName(p.position))}</i>${badge(p, colors)}<span><b>${esc(p.name)}</b><small>${esc(p.team)}</small><small>${!games.length ? "" : playing(p).length ? `${count(playing(p).length, "game")} this week` : "No games this week"}</small></span><strong>${Number(p.proj).toFixed(1)}<small>proj</small></strong></button></li>`).join("")}</ul>`;
+  <ul class="spots" id="squad">${statHead}${players.map((p) => `<li><button type="button" class="spot-row" data-p="${Number(p.id)}"><i class="spot">${esc(spotName(p.position))}</i>${badge(p, colors)}<span><b>${esc(p.name)}</b><small>${esc(p.team)}</small><small>${!games.length ? "" : playing(p).length ? `${count(playing(p).length, "game")} this week` : "No games this week"}</small></span><strong>${Number(p.proj).toFixed(1)}<small>proj</small></strong></button>${statRow({ avg: form.find((x) => Number(x.id) === p.id) })}</li>`).join("")}</ul>`;
   $("squad").onclick = (e) => {
     const p = players.find((x) => x.id === Number(e.target.closest("button")?.dataset.p));
     if (p) memberSheet(p, { colors, tiles: playerTiles(p), games: playing(p), buttons: rosterButtons(id) });
@@ -89,8 +90,10 @@ async function dailyView(league, teams, team, today, me) {
     loadToday(),
     q(sb.from("team_week_scores").select("*").eq("league_id", id)),
   ]);
-  const [looks, games, colors] = await Promise.all([
+  const [looks, form, boxes, games, colors] = await Promise.all([
     playerLooks(all.map((p) => p.id)),
+    seasonStats(all.map((p) => p.id)),
+    all.length ? q(sb.from("game_stats").select("player_id, game_id, game_date, minutes, pts, reb, ast, stl, blk").in("player_id", all.map((p) => p.id)).gte("game_date", from)) : [],
     q(sb.from("team_games").select("*").in("team", [...new Set(all.map((p) => p.team))]).gte("game_date", from).lte("game_date", isoDay(day(mondayOf(until)) + 6 * DAY)).order("game_date")),
     teamColors(all),
   ]);
@@ -136,7 +139,7 @@ async function dailyView(league, teams, team, today, me) {
 
   $("app").innerHTML = `<div class="squad-head">${teamLogo(team, true)}<div><h1 class="small">${esc(team.name)}</h1>${game}</div></div>
   ${teamLinks(team, id)}
-  ${firstTip("squad", "Choose five starters for each day. Tap a player to swap them or make them captain. Not sure? Fill my week picks your best games for you.")}<div id="plan"></div><div id="five"></div>${liveStamp(now)}`;
+  ${firstTip("squad", "Choose five starters for each day. Tap a position to swap someone in, or a player for more. Not sure? Fill my week picks your best games for you.")}<div id="plan"></div><div id="five"></div>${liveStamp(now)}`;
   let paint = () => {}, undo = null, queue = Promise.resolve();
   // The one thing worth doing next: a better week, then a better captain.
   const nextStep = (current) => {
@@ -204,6 +207,8 @@ async function dailyView(league, teams, team, today, me) {
   const lead = (p) => { const wk = monday(), i = captains.findIndex((x) => x.week === wk); undo = null; if (i < 0) captains.push({ week: wk, player_id: p.id }); else captains[i].player_id = p.id; return send(() => q(sb.rpc("set_captain", { p_league: id, p_day: wk, p_player: p.id }))); };
   paint = rosterList($("five"), {
     colors, ok: fits, tip, tiles: playerTiles, buttons: rosterButtons(id), captain, look: (p) => looks.get(p.id),
+    stats: (p) => { const g = boxes.find((x) => x.player_id === p.id && x.game_date === look.day), live = g && look.day === today && now.get(p.team)?.period > 0; return statRow({ game: g, live, when: live ? "Live" : look.day === today ? "Today" : weekday(look.day), avg: form.find((x) => Number(x.id) === p.id) }); },
+    shut: () => !open(look.day),
     players: () => { const d = look.day; return roster(d).sort((a, b) => !!plays(b, d) - !!plays(a, d)); },
     five: () => fiveAt(look.day), locked: (p) => !open(look.day) || lock(p, look.day), idle: (p) => !plays(p, look.day),
     status: (p) => { const s = line(p, look.day); return `${plays(p, look.day) ? gameLine(plays(p, look.day), today, now.get(p.team)) : off(p)}${s?.started && !s.counts ? `, <b class="hot">past your 10</b>` : ""}`; },
