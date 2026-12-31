@@ -156,7 +156,7 @@ async function draftRoom(league, teams, picks, me, desk = null) {
   const take = async (id) => {
     draft.sure = 0;
     $("dr").classList.add("busy");
-    try { await (desk ? desk.take(id) : q(sb.rpc("make_pick", { p_league: league.id, ...(id ? { p_player: id } : {}) }))); search = ""; } catch (err) { shout(err.message); }
+    try { await (desk ? desk.take(id) : q(sb.rpc("make_pick", { p_league: league.id, ...(id ? { p_player: id } : {}) }))); search = ""; if (id) buzz(); } catch (err) { shout(err.message); }
     $("sheet")?.close();
     render();
   };
