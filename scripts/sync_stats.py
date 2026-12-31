@@ -193,9 +193,8 @@ def schedule(check=False):
     if check:
         print(list(rows.values())[:4])
     elif rows:
-        # Games move and get called off, so replace the whole window.
-        db(f"team_games?game_date=gte.{monday}", None, method="DELETE")
-        upsert("team_games", list(rows.values()))
+        # Games move and get called off, so replace the whole window. It happens in one step, so a failed load leaves the old schedule in place.
+        db("rpc/replace_schedule", {"p_from": monday.isoformat(), "p_games": list(rows.values())})
 
 
 def lineups():

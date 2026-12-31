@@ -162,6 +162,9 @@ Run `supabase/speed.sql` after `supabase/owner.sql`. It makes projections quicke
 ## Mock draft
 `#mock` (`docs/mock.js`) runs the real draft room against robots. Everything happens in the browser, so it needs no account and saves nothing to the database.
 
+## Loading the schedule
+Run `supabase/schedule.sql` after `supabase/injuries.sql`. The daily sync's `schedule` step uses it to swap in the next three weeks of games in one step, so a failed load leaves the old schedule in place.
+
 ## Invite links
 `functions/join/[id].js` answers `/join/<league id>` on Cloudflare. It gives texts and social apps the league's name and a picture (`docs/invite.jpg`, or `invite-march.jpg` for Takeover), then sends people to the league. `/instagram` and `/tiktok` (`docs/_redirects`) are the links for Heave's own pages there, so the owner page can count them.
 
