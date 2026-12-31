@@ -85,6 +85,8 @@ Scores during games come from [Highlightly](https://highlightly.net/nba-api/).
 4. Call it once with `{"teams":true}` to match our teams to theirs.
 5. Run `supabase/live-timer.sql`. It checks every minute whether a game with an owned player is on.
 
+Run `supabase/live-pace.sql` after `supabase/lock-in.sql`. It spreads the plan's daily calls over the games until the count starts over at midnight UTC, skips leagues that haven't started, and tells the site when scores are running behind. On a plan of 100 calls a day or fewer it only follows the starters in matchups with a real person. A bigger plan turns that off by itself.
+
 Updates come once a minute if the plan allows it, and further apart when calls are running low. If the live feed stops, the Scores action still loads each game after it ends.
 
 ## Game night

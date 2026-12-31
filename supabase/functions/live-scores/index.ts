@@ -42,10 +42,13 @@ Deno.serve(async (req) => {
       }
       const wanted: number[] = await rpc("live_matches", { p_matches: matches });
       for (let i = 0; i < wanted.length; i += 8) {
+        // The feed allows 12 calls a second.
+        const second = new Promise((r) => setTimeout(r, i + 8 < wanted.length ? 1000 : 0));
         await Promise.all(wanted.slice(i, i + 8).map(async (id) => {
           try { saved[id] = await rpc("live_box", { p_feed: id, p_box: await feed(`/box-score/${id}`) }); }
           catch (e) { errors.push(String(e)); } // one bad game shouldn't stop the rest
         }));
+        await second;
       }
     } catch (e) { errors.push(String(e)); }
     if (errors.length) console.error(errors.join("; "));
