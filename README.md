@@ -123,7 +123,7 @@ Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sq
 Run `supabase/alerts.sql` after `supabase/injuries.sql`, then deploy `functions/remind` again. It adds two reminders with their own switches: a starter reaching 40 fantasy points (once per game, three a day at most, none after 11 PM Eastern) and a 9 AM Eastern update. Season leagues only. It also puts an emoji in front of every reminder (`reminder_emoji`, by the first word of its `ref`). Big games can only be as quick as the live scores, which slow down to save calls on a busy night.
 
 ## Weekly game plan
-`docs/plan.js` is the page behind `#plan/<league>`, for Lock-In leagues. `planMoves` picks the moves from the same numbers My team uses: `est` from `spots_now` and `rideValue`. A pickup only shows if they'd start and add at least a point. A lock-in number is the score where the odds screen turns to "We'd lock it in" (`lockAt`). Run `supabase/game-plan.sql` after `supabase/alerts.sql`, so Monday's 9 AM update opens the plan.
+`docs/plan.js` is the page behind `#plan/<league>`, for Lock-In leagues. `planMoves` picks the moves from the same numbers My team uses: `est` from `spots_now` and `rideValue`. A pickup only shows if they'd start and add at least a point. A lock-in number is the score where the odds screen turns to "We'd lock it in" (`lockAt`). A league's own starters, adds, scoring and last day come from `docs/rules.js`. Run `supabase/game-plan.sql` after `supabase/commissioner.sql`, so Monday's 9 AM update opens the plan.
 
 ## Chat and recap
 
@@ -166,6 +166,11 @@ Run `supabase/speed.sql` after `supabase/owner.sql`. It makes projections quicke
 
 ## Manager view
 Run `supabase/manager.sql` after `supabase/owner.sql`, `supabase/job-timer.sql` and `supabase/live-pace.sql`. Anyone in the `admins` table gets different screens instead of the game (`docs/manager.js`): what needs a look, every league, players and people, how scores are coming in, reports, and the owner page as Numbers. Admins can't join or start a league, and the database refuses it too. A team an admin already has isn't touched, so move or remove those by hand.
+
+## Commissioner tools
+Run `supabase/commissioner.sql` once, after `skip-hurt.sql`, `lock-odds.sql`, `live-pace.sql`, `speed.sql` and `alerts.sql`, and before putting the site's side live. It lets whoever made a Lock-In league change its rules at `#rules/<league>`. `set_rules` is the only way in, and it decides what can still change: scoring and roster spots until the draft starts, the draft time and playoffs until Week 1, and adds, the trade deadline and the name any time. Every change is posted in the league's chat. Public leagues and older leagues keep fixed rules.
+
+A league with its own scoring has seven numbers in `leagues.scoring`, and `league_fp` works out its points from the box scores. Leagues on Heave scoring leave it empty and use the stored `fp`, so they're as quick as before. `league_pool` and `league_scouting` are `draft_pool` and `scouting` in one league's points. On the site, `docs/rules.js` has the same helpers (`pointsIn`, `poolOf`, `spotsOf`). Card levels and big-game alerts use Heave scoring everywhere. A league with a draft time (`drafts_at`) starts by itself, through `public_tick`.
 
 ## Mock draft
 `#mock` (`docs/mock.js`) runs the real draft room against robots. Everything happens in the browser, so it needs no account and saves nothing to the database.

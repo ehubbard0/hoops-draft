@@ -1,8 +1,8 @@
 // Trades between teams. Uses the helpers in app.js, team.js and home.js.
 const tradeIds = (list) => [...new Set(list.flatMap((t) => [...t.give, ...t.get]))];
-async function tradePlayers(ids) {
+async function tradePlayers(ids, league) {
   if (!ids.length) return new Map();
-  return new Map((await q(sb.from("draft_pool").select("*").in("id", ids))).map((p) => [p.id, p]));
+  return new Map((await q(poolOf(league).in("id", ids))).map((p) => [p.id, p]));
 }
 const waitingFor = (teamIds) => (teamIds.length ? q(sb.from("trades").select("id, league_id, to_team").in("to_team", teamIds).eq("status", "pending")) : []);
 const namesOf = (ids, players) => ids.map((id) => esc(players.get(id)?.name || "A player")).join(", ");
@@ -18,7 +18,7 @@ async function tradesView(id, withTeam, me) {
   if (!mine || league.status !== "active" || league.mode !== "season") { location.hash = "league-" + id; return; }
   const others = teams.filter((t) => t !== mine), other = others.find((t) => t.id === withTeam);
   const team = (x) => teams.find((t) => t.id === x);
-  const players = await tradePlayers([...new Set([...spots.map((s) => s.player_id), ...tradeIds(trades)])]);
+  const players = await tradePlayers([...new Set([...spots.map((s) => s.player_id), ...tradeIds(trades)])], league);
   const colors = await teamColors([...players.values()]);
   // In a Lock-In league, a starter's points this week leave with them.
   const [standing, captains] = league.lock_in ? await Promise.all([
@@ -37,23 +37,23 @@ async function tradesView(id, withTeam, me) {
     const incoming = t.to_team === mine.id;
     return `<section class="offer${incoming ? " in" : ""}"><h2>${incoming ? "Offer from" : "You offered"} ${teamTag(team(incoming ? t.from_team : t.to_team))}</h2>
       <div class="versus">${side("You get", incoming ? t.give : t.get)}${side("You give", incoming ? t.get : t.give)}</div>
-      <p class="actions">${incoming ? `<button data-trade="${t.id}" data-do="accept">Accept</button><button class="plain" data-trade="${t.id}" data-do="decline">Decline</button>` : `<button class="plain" data-trade="${t.id}" data-do="cancel">Cancel offer</button>`}</p></section>`;
+      <p class="actions">${incoming ? `${tradesOver(league) ? "" : `<button data-trade="${t.id}" data-do="accept">Accept</button>`}<button class="plain" data-trade="${t.id}" data-do="decline">Decline</button>` : `<button class="plain" data-trade="${t.id}" data-do="cancel">Cancel offer</button>`}</p></section>`;
   };
-  const open = trades.filter((t) => t.status === "pending"), done = trades.filter((t) => t.status === "accepted");
+  const shut = tradesOver(league), open = trades.filter((t) => t.status === "pending"), done = trades.filter((t) => t.status === "accepted");
   const choices = (t, name) => spots.filter((s) => s.team_id === t.id).map((s) => players.get(s.player_id)).filter(Boolean)
     .sort((a, b) => b.proj - a.proj).map((p) => `<label class="choice"><input type="checkbox" name="${name}" value="${Number(p.id)}"${name === "give" && Number(p.id) === carry.trade ? " checked" : ""}>${badge(p, colors)}<span>${esc(p.name)}${hurtTag(p.id)}<small>${esc(p.team)}${p.position ? ` &middot; ${esc(p.position)}` : ""}</small></span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("");
 
   const sending = mine && players.get(carry.trade);
   $("app").innerHTML = `<p class="narrow-only"><a href="#table/${id}">&larr; League</a></p><h1 class="small">Trades</h1>
   ${open.filter((t) => t.to_team === mine.id).map(offer).join("")}${open.filter((t) => t.from_team === mine.id).map(offer).join("")}
-  <section><h2>Offer a trade</h2>${sending && !other ? `<p class="tip">Trading <b>${esc(sending.name)}</b>. Pick a team to trade with.</p>` : ""}<p class="dim">Swap 1, 2 or 3 players each way. ${league.lock_in ? "A trade counts right away. Players who are locked in have to wait until Monday." : league.lineup ? "A starter you trade away stops counting the next day, and you can start the player you get from then on." : "Traded players start counting for their new team the next day."} Trades don't use up your add/drops.</p>
+  ${shut ? `<section><h2>Trades are closed</h2><p>${seasonOver(league) ? "The season is over." : `The last day for trades in this league was ${shortDate(day(league.trades_until))}.`}</p></section>` : `<section><h2>Offer a trade</h2>${sending && !other ? `<p class="tip">Trading <b>${esc(sending.name)}</b>. Pick a team to trade with.</p>` : ""}<p class="dim">Swap 1, 2 or 3 players each way. ${league.lock_in ? "A trade counts right away. Players who are locked in have to wait until Monday." : league.lineup ? "A starter you trade away stops counting the next day, and you can start the player you get from then on." : "Traded players start counting for their new team the next day."} Trades don't use up your adds.${league.trades_until ? ` The last day for trades is ${shortDate(day(league.trades_until))}.` : ""}</p>
   <label class="drop">Trade with<select id="partner"><option value="">Choose a team</option>${others.map((t) => `<option value="${t.id}"${t === other ? " selected" : ""}>${esc(t.name)}${t.is_bot ? " (robot)" : ""}</option>`).join("")}</select></label>
   ${other ? `<form id="offer"><div class="versus"><fieldset><legend>You get</legend>${choices(other, "get")}</fieldset><fieldset><legend>You give</legend>${choices(mine, "give")}</fieldset></div>
     <div class="deal"><span id="deal" role="status"></span><button id="send">Send offer</button></div></form>
-    ${other.is_bot ? `<p class="dim">Robots answer right away. They say yes when the projections don't leave them worse off.${league.lock_in ? " They keep any starter who has already played this week, and count a player who's Out or Inactive as worth nothing to them." : ""}</p>` : ""}` : ""}</section>
+    ${other.is_bot ? `<p class="dim">Robots answer right away. They say yes when the projections don't leave them worse off.${league.lock_in ? " They keep any starter who has already played this week, and count a player who's Out or Inactive as worth nothing to them." : ""}</p>` : ""}` : ""}</section>`}
   ${done.length ? `<section><h2>Completed trades</h2>${done.slice(0, 20).map((t) => tradeLine(t, team, players)).join("")}</section>` : ""}`;
 
-  $("partner").onchange = (e) => { location.hash = `trades/${id}${e.target.value ? "/" + e.target.value : ""}`; };
+  if ($("partner")) $("partner").onchange = (e) => { location.hash = `trades/${id}${e.target.value ? "/" + e.target.value : ""}`; };
   document.querySelectorAll("[data-trade]").forEach((b) => (b.onclick = async () => {
     const t = open.find((x) => x.id === Number(b.dataset.trade)), what = b.dataset.do;
     if (what === "accept" && !confirm(`Trade away ${t.get.map((x) => players.get(x)?.name).join(", ")} for ${t.give.map((x) => players.get(x)?.name).join(", ")}? ${lost(t.get)}This can't be undone.`)) return;

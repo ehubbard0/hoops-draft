@@ -30,15 +30,16 @@ async function chatView(id, me) {
     let last = null;
     list.innerHTML = now.messages.map((m) => {
       const day = chatDay(m.at), t = byId.get(m.team), fresh = !last || chatDay(last.at) !== day;
-      const joined = !fresh && last.week == null && m.week == null && last.team === m.team && last.mine === m.mine && Date.parse(m.at) - Date.parse(last.at) < 3e5;
+      const joined = !fresh && !last.kind && last.week == null && m.week == null && last.team === m.team && last.mine === m.mine && Date.parse(m.at) - Date.parse(last.at) < 3e5;
       last = m;
       const line = fresh ? `<li class="when">${day}</li>` : "";
       if (m.week != null) return `${line}<li><a class="recap-card" href="#recap/${id}/${Number(m.week)}"><b>${esc(m.body)}</b><small>See who won and who starred</small></a></li>`;
+      if (m.kind === "rules") { const [head, ...rest] = m.body.split("\n"); return `${line}<li><div class="sys"><b>${esc(head)}</b>${rest.map((x) => `<p>${esc(x)}</p>`).join("")}<small>${chatTime(m.at)}</small></div></li>`; }
       const who = m.mine ? "You" : t ? esc(t.name) : "Someone who left";
       return `${line}<li class="${m.mine ? "me" : ""}${joined ? " joined" : ""}">${m.mine ? "" : `<i class="who">${joined || !t ? "" : teamLogo(t)}</i>`}<div>${joined ? "" : `<small>${m.mine ? "" : `${who} &middot; `}${chatTime(m.at)}</small>`}<button type="button" class="bubble" data-id="${Number(m.id)}" aria-label="${who}: ${esc(m.body)}">${esc(m.body)}</button></div></li>`;
     }).join("") || `<li class="when">No messages yet. Say hello.</li>`;
     $("hiding").innerHTML = now.hiding ? `<p class="dim">You're hiding ${now.hiding === 1 ? "1 person" : `${now.hiding} people`} here. <button type="button" class="link" id="unhide">Show them again</button></p>` : "";
-    if ($("starters")) $("starters").innerHTML = now.messages.some((m) => m.week == null) ? "" : chips(now.lines.slice(0, 4));
+    if ($("starters")) $("starters").innerHTML = now.messages.some((m) => m.week == null && !m.kind) ? "" : chips(now.lines.slice(0, 4));
     if (!stay) scrollTo(0, document.documentElement.scrollHeight);
   };
   const load = async (first) => {

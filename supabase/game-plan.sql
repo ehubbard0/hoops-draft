@@ -1,13 +1,14 @@
--- The weekly game plan (docs/plan.js): Monday's 9 AM update opens it. Run after alerts.sql. Safe to run again.
--- As in alerts.sql, apart from Mondays.
+-- The weekly game plan (docs/plan.js): Monday's 9 AM update opens it. Run after commissioner.sql. Safe to run again.
+-- As in commissioner.sql, apart from Mondays.
 create or replace function public.morning_words(p_user uuid) returns table (title text, body text, link text) language plpgsql stable security definer set search_path = public as $$
 declare today date := et_now()::date; teams_n int; one uuid; played int; total numeric; star text; high numeric; plays text; n int; m record; move text; spot uuid; go_to uuid; plans int; plan_in uuid;
 begin
   select count(*), min(l.id::text)::uuid into teams_n, one from teams t join leagues l on l.id = t.league_id
-    where t.user_id = p_user and l.status = 'active' and l.mode = 'season' and today between l.starts_on and date '2027-03-15';
+    where t.user_id = p_user and l.status = 'active' and l.mode = 'season' and today between l.starts_on and l.ends_on + 1;
   if teams_n = 0 then return; end if;
   select count(*), sum(x.fp), (array_agg(name_of(x.player_id) order by x.fp desc, x.player_id))[1], max(x.fp) into played, total, star, high
-    from (select distinct s.player_id, s.game_id, s.fp from starts_played(p_user, today - 1) s) x;
+    from (select distinct s.player_id, s.game_id, case when teams_n = 1 then league_fp(l.scoring, g) else s.fp end fp from starts_played(p_user, today - 1) s
+      join leagues l on l.id = s.league_id join game_stats g on g.game_id = s.game_id and g.player_id = s.player_id) x;
   select count(*), string_agg(x.word, ', ' order by i) filter (where i <= 3) into n, plays from (
     select p.name || coalesce(' at ' || short_time(g.starts_at), '') word, row_number() over (order by g.starts_at nulls last, p.id) i
     from (select distinct s.player_id from starters_on(p_user, today) s) s join players p on p.id = s.player_id join team_games g on g.team = p.team and g.game_date = today
@@ -29,7 +30,7 @@ begin
   -- Mondays open the week's game plan. With more than one, Home lists them.
   if extract(isodow from today) = 1 then
     select count(*), min(l.id::text)::uuid into plans, plan_in from teams t join leagues l on l.id = t.league_id
-      where t.user_id = p_user and l.status = 'active' and l.mode = 'season' and l.lock_in and today between l.starts_on and date '2027-03-14';
+      where t.user_id = p_user and l.status = 'active' and l.mode = 'season' and l.lock_in and today between l.starts_on and l.ends_on;
     if plans > 0 then
       return query select case when plans = 1 then 'Your game plan for the week is ready' else 'Your game plans for the week are ready' end,
         concat_ws(' ', 'See who to start, your captain and any pickup worth making.',

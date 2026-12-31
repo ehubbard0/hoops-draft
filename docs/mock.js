@@ -113,7 +113,7 @@ function mockSetup() {
 }
 
 // The best seven that fit the spots: 3 guards, 3 forwards or centers, and 1 more.
-const mockFive = (picks) => [...picks].sort((a, b) => b.players.proj - a.players.proj).reduce((five, p) => (fitsSeven([...five, p].map((x) => x.players)) ? [...five, p] : five), []);
+const mockFive = (picks) => [...picks].sort((a, b) => b.players.proj - a.players.proj).reduce((five, p) => (fitsSpots([...five, p].map((x) => x.players)) ? [...five, p] : five), []);
 
 async function mockRecap(me) {
   const n = mock.teams.length, mine = mock.teams[mock.me], squad = (t) => mock.picks.filter((p) => p.team_id === t.id), roster = squad(mine);

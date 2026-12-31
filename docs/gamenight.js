@@ -12,19 +12,20 @@ function tally(rule, crew) {
   return (rule === "best5" ? each.sort((a, b) => b - a).slice(0, 5) : each).reduce((n, x) => n + x, 0);
 }
 
+// `scale` is how big this league's points run next to the usual ones.
 // Play out the rest of the week many times. The seed is fixed, so the same scores always give the same odds.
 // Each player has `done` (final scores), `live` ({ fp, left, on }), `ahead` (games to come) and `proj`.
-function playOut(rule, sides, times = 3000) {
+function playOut(rule, sides, times = 3000, scale = 1) {
   let seed = 7;
   const random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const bell = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
   // From this season's box scores: a player's games swing by about twice the square root of their average.
-  const game = (proj, left) => proj * left + 2.05 * Math.sqrt(Math.max(proj, 1) * left) * bell();
+  const game = (proj, left) => proj * left + 2.05 * scale * Math.sqrt(Math.max(proj / scale, 1) * left) * bell();
   const open = sides.some((s) => s.some((c) => !c.sealed && (c.live.length || c.ahead)));
   const sum = [0, 0]; let wins = 0;
   if (!open) times = 1;
   for (let i = 0; i < times; i++) {
-    const [a, b] = sides.map((crew) => rule === "lock" ? crew.reduce((n, c) => n + lockedScore(c, game, random) * (c.captain ? 1.5 : 1), 0) : tally(rule, crew.map((c) => ({ captain: c.captain, games: [...c.done,
+    const [a, b] = sides.map((crew) => rule === "lock" ? crew.reduce((n, c) => n + lockedScore(c, game, random, scale) * (c.captain ? 1.5 : 1), 0) : tally(rule, crew.map((c) => ({ captain: c.captain, games: [...c.done,
       ...c.live.map((g) => (g.on || random() < 0.5 ? g.fp + game(c.proj, g.left) : 0)),
       ...Array.from({ length: c.ahead }, () => (random() < 0.96 ? Math.max(0, game(c.proj, 1)) : 0))] }))));
     sum[0] += a; sum[1] += b; wins += a > b ? 1 : a === b ? 0.5 : 0;
@@ -34,11 +35,11 @@ function playOut(rule, sides, times = 3000) {
 }
 
 // One starter's week in a Lock-In league, if they're locked at the right time. `now` is the score they have, and `sealed` means it's locked.
-function lockedScore(c, game, random) {
+function lockedScore(c, game, random, scale) {
   let score = c.now;
   if (c.sealed) return score || 0;
   for (const g of c.live) score = Math.max(0, g.fp + game(c.proj, g.left));
-  for (let k = c.ahead; k > 0 && !(score !== null && score >= rideValue(c.proj, k)); k--) if (random() < 0.96) score = Math.max(0, game(c.proj, 1));
+  for (let k = c.ahead; k > 0 && !(score !== null && score >= rideValue(c.proj, k, scale)); k--) if (random() < 0.96) score = Math.max(0, game(c.proj, 1));
   return score || 0;
 }
 
@@ -48,16 +49,17 @@ const gameLeft = (g) => Math.min(1, Math.max(0, (g.period === 1 ? 1200 + (g.cloc
 // Everything the odds and the feed are worked out from, and the plan for each player's week.
 // Each side is { team, total, crew }, with crew as { id, p, captain, from, to }. In daily leagues, `on` has the days a player's game counts.
 async function weekPlans(league, rule, sides, start, stop) {
-  const crews = sides.map((s) => s.crew), all = crews.flat(), ids = [...new Set(all.map((c) => c.id))], today = easternDay();
+  const crews = sides.map((s) => s.crew), all = crews.flat(), ids = [...new Set(all.map((c) => c.id))], today = easternDay(), known = (id) => (league.scoring ? `${league.id} ${league.scoring} ${id}` : id);
   if (!ids.length) return null;
-  const need = ids.filter((id) => !night.proj.has(id));
+  const need = ids.filter((id) => !night.proj.has(known(id)));
   const [games, stats, moments, proj] = await Promise.all([
     q(sb.from("team_games").select("game_id, team, game_date, starts_at").in("team", [...new Set(all.map((c) => c.p.team))]).gte("game_date", start).lte("game_date", stop)),
-    q(sb.from("game_stats").select("game_id, player_id, game_date, fp").in("player_id", ids).gte("game_date", start).lte("game_date", stop)),
+    q(sb.from("game_stats").select(`game_id, player_id, game_date, ${LINE}`).in("player_id", ids).gte("game_date", start).lte("game_date", stop)),
     q(sb.from("moments").select("*").in("player_id", ids).gte("game_date", start).lte("game_date", stop).order("id")),
-    need.length ? q(sb.from("player_projections").select("*").in("player_id", need)) : [],
+    !need.length ? [] : league.scoring ? q(poolOf(league, "player_id:id, proj").in("id", need)) : q(sb.from("player_projections").select("*").in("player_id", need)),
   ]);
-  for (const p of proj) night.proj.set(p.player_id, Number(p.proj));
+  if (league.scoring) for (const x of [...stats, ...moments]) x.fp = pointsIn(league, x);
+  for (const p of proj) night.proj.set(known(p.player_id), Number(p.proj));
   const gameIds = [...new Set(games.map((g) => g.game_id))], momentIds = moments.map((m) => m.id);
   const [now, finals, reactions] = await Promise.all([
     gameIds.length ? q(sb.from("live_games").select("*").in("game_id", gameIds)) : [],
@@ -68,7 +70,7 @@ async function weekPlans(league, rule, sides, start, stop) {
   const counts = (c, date) => (c.on ? c.on.has(date) : date >= c.from && (!c.to || date < c.to));
 
   const plans = crews.map((crew) => crew.map((c) => {
-    const out = { id: c.id, captain: c.captain, proj: night.proj.get(c.id) || 0, done: [], live: [], ahead: 0 }, seen = new Set();
+    const out = { id: c.id, captain: c.captain, proj: night.proj.get(known(c.id)) || 0, done: [], live: [], ahead: 0 }, seen = new Set();
     const lines = stats.filter((s) => s.player_id === c.id && counts(c, s.game_date));
     const running = (id, startsAt) => { const g = status.get(id); return g && !over.has(id) && g.period > 0 && !/^finished|postpone|cancel|abandon/i.test(g.state) && Date.now() - new Date(startsAt) < 4 * 36e5 ? g : null; };
     for (const g of games.filter((x) => x.team === c.p.team && counts(c, x.game_date))) {
@@ -100,7 +102,7 @@ async function gameNight(league, rule, sides, start, stop, mine, me) {
   const week = await weekPlans(league, rule, sides, start, stop);
   if (!week || me !== run) return;
   const { plans, stats, games, moments, reactions } = week;
-  if (sides.length === 2) { night.odds = playOut(rule, plans); paintOdds(sides); }
+  if (sides.length === 2) { night.odds = playOut(rule, plans, 3000, scaleOf(league)); paintOdds(sides); }
   night.feed = feedHtml(league, rule, sides, stats, games, moments, reactions, mine);
   const box = $("moments");
   if (!box) return;

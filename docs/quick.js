@@ -2,14 +2,14 @@
 // Every read goes through `q` in app.js, which asks here first. Drafts, lobbies and chat always wait for the real answer.
 const quick = { kept: new Map(), asking: new Map(), turn: 0, saving: 0, changed: false, late: false, touching: 0, who: "", timer: null, ahead: new Set() };
 const FRESH = 10e3, OLDEST = 864e5; // an answer this new isn't asked for again, and one a day old isn't shown
-const QUICK_RPCS = new Set(["spots_now", "day_check", "lock_check", "moves_this_week", "inactive_players", "public_next", "chat_unread", "live_behind"]);
+const QUICK_RPCS = new Set(["spots_now", "day_check", "lock_check", "moves_this_week", "inactive_players", "public_next", "chat_unread", "live_behind", "league_pool", "league_scouting"]);
 // These change nothing on a page, so what we have stays good. Any other call to the database makes the next page wait for fresh answers.
 const QUIET_RPCS = new Set(["chat", "draft_clock", "my_reminders", "is_admin", "open_reports", "open_chat_reports", "owner_stats", "manager_home", "manager_scores", "manager_leagues", "manager_league", "manager_people", "manager_players", "manager_get_scores", "shared_collection", "is_locked", "save_push", "drop_push"]);
 const QUICK_TABS = new Set(["matchup", "team", "players", "table", "trades", "recap"]);
 const NEVER = new Set(["picks", "draft_queues"]);
 
 const quickPage = (hash = location.hash.slice(1) || "home") => {
-  if (document.body.classList.contains("drafting")) return false;
+  if (document.body.classList.contains("drafting") || hash.startsWith("rules/")) return false; // half-made changes there stay put
   const at = place(hash);
   return at.page === "home" || QUICK_TABS.has(at.tab) || hash.startsWith("player-") || at.page === "collection";
 };

@@ -71,10 +71,11 @@ async function leagueHome(league, teams, s, myTeam) {
   ${pairs.length && !s.over ? `<section><h2>This week's games</h2><div class="minis">${pairs.map((m) => miniMatch(`#match/${id}/${now}/${(m[0] || m[1]).id}`, m[0] || m[1], m[0] ? m[1] : null, (t) => s.pts(t, now), m[2])).join("")}</div></section>` : ""}
   ${s.w ? `<a class="recap-row" href="#recap/${id}"><span><b>${weekName(s, Math.min(s.w, s.total) - 1)} recap</b><small>Who won, who starred and who sat the wrong player</small></span>${icon("next")}</a>` : ""}
   ${leaders.length ? `<section><h2>Top players</h2><p class="dim">Points earned for their team here this season.</p><ol class="stars">${leaders.map((x) => { const p = people.get(x.player_id); return `<li>${playerLink(p, x.player_id, colors, `<small>${schoolSpot(p)}</small><small>${esc(teams.find((t) => t.id === x.team_id)?.name)}, ${count(x.games, "game")}</small>`)}<strong>${x.points.toFixed(1)}</strong></li>`; }).join("")}</ol></section>` : ""}
-  <details class="fold rules"><summary>How this league works</summary><ul>${leagueRules(league, teams, s, cut).map((x) => `<li>${x}</li>`).join("")}</ul><p><a class="pill" href="#help">How to play</a></p>${reportLeague(league)}</details>`;
+  <details class="fold rules"><summary>How this league works</summary><ul>${leagueRules(league, teams, s, cut).map((x) => `<li>${x}</li>`).join("")}</ul><p><a class="pill" href="#help">How to play</a></p>${reportLeague(league)}</details>${league.owner === user?.id && !league.is_public ? `<a class="recap-row" href="#rules/${id}"><span><b>Run the league</b><small>Pickups, trades, and who's in it</small></span>${icon("next")}</a>` : ""}`;
 }
 function leagueRules(l, teams, s, cut) {
   const boss = teams.find((t) => t.user_id && t.user_id === l.owner);
+  if (customizable(l)) return [...lockInRules(l, teams.length, s.rounds ? cut : 0), boss ? `${esc(boss.name)} runs this league.` : ""].filter(Boolean);
   return [
     `${teams.length} teams, ${l.roster_size} players each.`,
     ...(l.lock_in ? ["Start 3 guards, 3 forwards or centers, and 1 of any position.", "One game from each starter counts: the one you lock in, or the last one they played.", "Your captain's score is worth 1.5 times.", "4 adds a week. Dropped players wait a day for claims.", "One IR spot, for someone who missed their team's last two games."] : l.lineup ? [`Pick five starters a day. Your first ${STARTS} starts each week count.`, "Your captain earns 1.5 times the points."] : ["Your best 5 players each week count."]),

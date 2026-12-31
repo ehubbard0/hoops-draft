@@ -1,36 +1,37 @@
 // The weekly game plan for Lock-In leagues: the moves worth making, who plays when, and the scores worth locking in.
-// Uses the helpers in app.js, team.js, lineup.js, lockin.js and scout.js. The numbers are the same ones My team uses.
+// Uses the helpers in app.js, team.js, lineup.js, lockin.js, rules.js and scout.js. The numbers are the same ones My team uses.
 // The moves, in the order to make them. Everyone is { id, position, proj, est, starting, stays, leads, begun, ir }:
 //   stays  can't be benched (locked, or has points or a game going)     leads  is captain now     begun  their first game has started
 // `free` is free agents, best first, `adds` how many are left this week, and `room` the open roster spots.
-function planMoves(team, free, adds, room) {
+// `fits` says whether a list can start together, and `scale` how big this league's points run next to the usual ones.
+function planMoves(team, free, adds, room, fits, scale = 1) {
   const mine = team.filter((p) => !p.ir), was = mine.find((p) => p.leads);
   let seven = mine.filter((p) => p.starting), captain = was;
   const boost = (p) => (p === captain ? 1.5 : 1), without = (list, p) => list.filter((x) => x !== p), moves = [];
   // The best place for someone: an open spot, or instead of the starter they beat by the most.
-  const place = (comes) => [null, ...seven.filter((p) => !p.stays)].filter((sits) => fitsSeven([...without(seven, sits), comes]))
+  const place = (comes) => [null, ...seven.filter((p) => !p.stays)].filter((sits) => fits([...without(seven, sits), comes]))
     .map((sits) => ({ comes, sits, gain: comes.est * boost(comes) - (sits ? sits.est * boost(sits) : 0) })).sort((a, b) => b.gain - a.gain)[0];
   const best = (list) => list.map(place).filter(Boolean).sort((a, b) => b.gain - a.gain || b.comes.proj - a.comes.proj)[0];
 
   const starts = [], before = seven;
   // Whether each swap fits once the ones above it are made.
-  const inOrder = (steps) => { let five = before; return steps.every((m) => m.kind === "captain" || fitsSeven(five = [...without(five, m.sits), m.comes])); };
-  for (let i = 0; i < 7; i++) {
+  const inOrder = (steps) => { let five = before; return steps.every((m) => m.kind === "captain" || fits(five = [...without(five, m.sits), m.comes])); };
+  for (let i = 0; i < 9; i++) {
     const m = best(mine.filter((p) => !seven.includes(p) && p.est > 0));
-    if (!m || m.gain < 0.05) break;
+    if (!m || m.gain < 0.05 * scale) break;
     starts.push({ kind: "start", ...m }); seven = [...without(seven, m.sits), m.comes];
   }
-  if (starts.reduce((n, m) => n + m.gain, 0) >= 1) moves.push(...starts); else seven = before; // tiny gains aren't worth a tap
+  if (starts.reduce((n, m) => n + m.gain, 0) >= scale) moves.push(...starts); else seven = before; // tiny gains aren't worth a tap
 
   const extra = (p) => (p && seven.includes(p) ? p.est / 2 : 0);
   const lead = was?.begun ? null : seven.filter((p) => p !== was && !p.begun).sort((a, b) => extra(b) - extra(a))[0];
-  if (lead && extra(lead) - extra(was) >= 2) { moves.push({ kind: "captain", comes: lead, sits: was, gain: extra(lead) - extra(was) }); captain = lead; }
+  if (lead && extra(lead) - extra(was) >= 2 * scale) { moves.push({ kind: "captain", comes: lead, sits: was, gain: extra(lead) - extra(was) }); captain = lead; }
 
   // One pickup, and only if they'd start. It never costs a better player: whoever leaves projects about the same or lower.
   const near = adds > 0 ? free.map(place).filter(Boolean).sort((a, b) => b.gain - a.gain || b.comes.proj - a.comes.proj) : [], most = near[0]?.gain || 0;
   for (const m of near) {
-    if (m.gain < 1) break;
-    const keeps = [...without(seven, m.sits)], drop = room > 0 ? null : mine.filter((p) => !keeps.includes(p) && !p.stays && p !== captain && p.proj <= m.comes.proj + 1).sort((a, b) => a.proj - b.proj)[0];
+    if (m.gain < scale) break;
+    const keeps = [...without(seven, m.sits)], drop = room > 0 ? null : mine.filter((p) => !keeps.includes(p) && !p.stays && p !== captain && p.proj <= m.comes.proj + scale).sort((a, b) => a.proj - b.proj)[0];
     if (room < 1 && !drop) continue;
     // If they'd take over from someone we just moved in, skip that move.
     let steps = [...moves, { kind: "add", ...m, drop }];
@@ -53,8 +54,9 @@ async function planView(id, me) {
   const [league, teams] = await leagueFirst(id), today = easternDay();
   if (me !== run) return;
   const team = teams.find((t) => t.user_id === user?.id);
-  if (!team || league.status !== "active" || !league.lock_in || today > lastDay) { location.replace("#" + (team && league.status === "active" ? "squad/" : "league-") + id); return; }
+  if (!team || league.status !== "active" || !league.lock_in || today > lastDayOf(league)) { location.replace("#" + (team && league.status === "active" ? "squad/" : "league-") + id); return; }
   knowLeague(league, team);
+  const scale = scaleOf(league), fits = (list) => fitsSpots(list, league), ends = lastDayOf(league);
   const monday = mondayOf(league.starts_on > today ? league.starts_on : today), days = weekDays(monday);
   const [spots, captains, totals, used, held, claims, now] = await Promise.all([
     q(sb.rpc("spots_now", { p_league: id })),
@@ -65,7 +67,7 @@ async function planView(id, me) {
     q(sb.from("on_claims").select("*").eq("league_id", id)),
     loadToday(),
   ]);
-  const standing = spots.filter((s) => s.team_id === team.id), board = () => sb.from("scouting").select("*");
+  const standing = spots.filter((s) => s.team_id === team.id), board = () => scoutingOf(league);
   const taken = `(${[...held.map((s) => s.player_id), ...claims.map((c) => c.player_id), 0].join(",")})`;
   const open = () => board().not("id", "in", taken).eq("missed", 0).gte("games", 5).order("proj", { ascending: false }).order("id");
   // Three games can lift someone a little above their projection, so those get a list of their own.
@@ -86,9 +88,9 @@ async function planView(id, me) {
     const s = spot(p);
     return { ...full(p, s.togo), est: Number(s.est), starting: s.starting, ir: s.ir, stays: s.locked || (s.starting && (s.fp !== null || s.playing)), leads: s.player_id === leaderOf(team), begun: plays(p).some(over) };
   });
-  const others = free.map((p) => { const left = togo(p).length; return { ...full(p, left), est: rideValue(Number(p.proj), left) }; }).filter((p) => p.left_now);
-  const adds = Math.max(0, 4 - used), back = roster.find((p) => p.ir && healthy(p)), room = league.roster_size - roster.filter((p) => !p.ir).length;
-  const { moves, seven, captain, now: before, then, most } = planMoves(roster, others, back ? 0 : adds, room);
+  const others = free.map((p) => { const left = togo(p).length; return { ...full(p, left), est: rideValue(Number(p.proj), left, scale) }; }).filter((p) => p.left_now);
+  const weekly = addsOf(league, monday), fresh = addsOf(league, nextMonday(monday)), adds = today >= ends ? 0 : Math.max(0, weekly - used), back = roster.find((p) => p.ir && healthy(p)), room = league.roster_size - roster.filter((p) => !p.ir).length;
+  const { moves, seven, captain, now: before, then, most } = planMoves(roster, others, back ? 0 : adds, room, fits, scale);
   const [colors, eases] = await Promise.all([
     teamColors([...roster, ...moves.map((m) => m.comes)]),
     q(sb.from("matchups").select("*").in("team", [...new Set(seven.flatMap(plays).map((g) => g.opponent))])),
@@ -117,7 +119,7 @@ async function planView(id, me) {
     return `${short(a)} projects for ${a.proj.toFixed(1)} points a game, next to ${b.proj.toFixed(1)} for ${short(b)}.`;
   };
   // Some swaps only fit after the ones above them.
-  const five = roster.filter((p) => p.starting), ready = (m) => m.kind !== "start" || fitsSeven([...five.filter((p) => p !== m.sits), m.comes]);
+  const five = roster.filter((p) => p.starting), ready = (m) => m.kind !== "start" || fits([...five.filter((p) => p !== m.sits), m.comes]);
   const step = (m, i) => {
     const a = m.comes, b = m.sits, go = (text) => (ready(m) ? `<button type="button" class="${i ? "plain" : "cta"}" data-move="${i}">${text}</button>` : `<small>Make the moves above first.</small>`);
     const [title, body, button] = m.kind === "start" ? [b ? `Start ${short(a)} over ${short(b)}` : `Start ${short(a)}`, `<p>${why(m)}</p>${b ? swap(who(b, `${tries(b)}`, true), who(a, tries(a))) : ""}`, go(`Start ${short(a)}`)]
@@ -127,17 +129,18 @@ async function planView(id, me) {
   };
   const checked = (d) => `<section class="gp-step done"><i>${icon("check")}</i><h2><span>${DID[d.kind](esc(lastName(d.name).replace(/^\S\. /, "")))}</span>${d.kind === "add" ? "" : `<em>+${Number(d.gain).toFixed(1)}</em>`}</h2></section>`;
   const noAdd = moves.some((m) => m.kind === "add") ? "" : back ? [`${short(back)} is healthy again`, `Bring them back from injured reserve on <a href="#squad/${id}">My team</a> before you add anyone.`]
-    : !adds ? ["No pickups left", "You've used all 4 adds this week. You get 4 more on Monday."]
-    : ["No pickup needed", most > 0.05 ? `The best free agent would add about ${most.toFixed(1)} points ${wk}. Save your adds.` : `No free agent would beat your starters ${wk}. Save your adds.`];
+    : today >= ends ? ["No more pickups", "The season ends today."]
+    : !adds ? [weekly ? "No pickups left" : `No pickups ${wk}`, `${weekly ? `You've used ${weekly === 1 ? "your 1 add" : `all ${weekly} adds`} ${wk}.` : fresh ? `This league has no adds ${wk}.` : "This league keeps the teams it drafted."}${fresh && nextMonday(monday) <= ends ? ` You get ${fresh}${weekly ? " more" : ""} ${early ? "the Monday after" : "on Monday"}.` : ""}`]
+    : ["No pickup needed", most > 0.05 * scale ? `The best free agent would add about ${most.toFixed(1)} points ${wk}. Save your adds.` : `No free agent would beat your starters ${wk}. Save your adds.`];
 
   // One line for each starter: the score worth locking in after their next game, or where they stand now.
   const lockNote = (p) => {
-    const x = spot(p), k = p === captain ? 1.5 : 1, fp = x?.fp == null ? null : (Number(x.fp) * k).toFixed(1), more = today >= BRACKETS && new Date(day(today)).getUTCDay() !== 0 ? 1 : 0;
+    const x = spot(p), k = p === captain ? 1.5 : 1, fp = x?.fp == null ? null : (Number(x.fp) * k).toFixed(1), more = today >= BRACKETS && today < ends && new Date(day(today)).getUTCDay() !== 0 ? 1 : 0;
     if (x?.locked) return [fp, "Locked in"];
     if (x?.playing) return [fp ?? "Live", "Playing now"];
     const left = fp === null ? Math.max(p.left_now - 1, more) : p.left_now || more;
-    if (fp !== null) return left ? [`${lockAt(rideValue(p.proj, left), k)}+`, `Has ${fp}`] : [fp, "Final"];
-    return !p.left_now ? ["-", "No games"] : left ? [`${lockAt(rideValue(p.proj, left), k)}+`, ""] : ["1 game", "Whatever they score"];
+    if (fp !== null) return left ? [`${lockAt(rideValue(p.proj, left, scale), k, scale)}+`, `Has ${fp}`] : [fp, "Final"];
+    return !p.left_now ? ["-", "No games"] : left ? [`${lockAt(rideValue(p.proj, left, scale), k, scale)}+`, ""] : ["1 game", "Whatever they score"];
   };
   const ahead = (p) => (spot(p)?.locked ? plays(p).filter(over) : plays(p)), on = (d) => seven.map((p) => [p, ahead(p).find((g) => g.game_date === d)]).filter((x) => x[1]).sort((a, b) => ((a[1].starts_at || "9") < (b[1].starts_at || "9") ? -1 : 1));
   const ease = (p, g) => { const x = eases.filter((e) => e.team === g.opponent && (!spotKind(p.position) || e.grp === spotKind(p.position))); return x.length ? x.reduce((n, e) => n + Number(e.ease), 0) / x.length : null; };
@@ -159,8 +162,8 @@ async function planView(id, me) {
   $("gp-week").onclick = (e) => { const b = e.target.closest("[data-on]"); if (!b) return; show = b.dataset.on; $("gp-week").innerHTML = week(); $("gp-week").querySelector("[aria-pressed=true]").focus({ preventScroll: true }); };
   const pickup = () => {
     const m = moves.find((x) => x.kind === "add"), stuck = new Set(roster.filter((p) => p.ir || spot(p).locked).map((p) => p.id));
-    setEarly(league);
-    return [m, { league, teams, mine: roster.slice().sort((a, b) => (b === m.drop) - (a === m.drop) || a.proj - b.proj), myTeam: team, owner: new Map(held.map((x) => [Number(x.player_id), teams.find((t) => t.id === x.team_id)])), adding: true, left: adds, adds: 4, waits: new Map(), stuck, room, colors,
+    setEarly(league); browse.scale = scale;
+    return [m, { league, teams, mine: roster.slice().sort((a, b) => (b === m.drop) - (a === m.drop) || a.proj - b.proj), myTeam: team, owner: new Map(held.map((x) => [Number(x.player_id), teams.find((t) => t.id === x.team_id)])), adding: true, left: adds, adds: weekly, fresh, waits: new Map(), stuck, room, colors,
       lost: (p) => pointsLost(standing, [p.id], () => p.name, (x) => (x === leaderOf(team) ? 1.5 : 1)), where: schoolSpot, done: () => { did(m); return render(); } }];
   };
   const app = $("app").querySelector(".gp-cols");
