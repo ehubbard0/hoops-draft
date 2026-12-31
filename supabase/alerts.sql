@@ -108,7 +108,7 @@ begin
     case when played > 1 and teams_n = 1 then 'Last night: ' || round(total, 1)::float8 || ' fantasy points' when played > 0 then 'Last night: ' || star || ' had ' || round(high, 1)::float8
       when n > 0 then case n when 1 then 'One of your starters plays today' else n || ' of your starters play today' end else 'One move to make today' end,
     concat_ws(' ', case when played > 1 and teams_n = 1 then star || ' led with ' || round(high, 1)::float8 || '.' when played > 1 then played || ' of your starters played.' end,
-      case when n > 0 then 'Today (Eastern time): ' || plays || '.' end, 'Your move: ' || move),
+      'Your move: ' || move, case when n > 0 then 'Today (Eastern time): ' || plays || '.' end), -- the move first, because phones cut long ones short
     coalesce('squad/' || coalesce(go_to, case when teams_n = 1 then one end), 'home');
 end $$;
 create function public.morning_updates() returns void language plpgsql security definer set search_path = public as $$
