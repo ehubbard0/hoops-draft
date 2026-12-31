@@ -2,6 +2,8 @@
 // The rules live in supabase/lock-in.sql.
 const SEVEN = [["Guard", "G"], ["Guard", "G"], ["Guard", "G"], ["Forward or center", "B"], ["Forward or center", "B"], ["Forward or center", "B"], ["Any position", ""]];
 const SEVEN_LABELS = ["G", "G", "G", "F/C", "F/C", "F/C", "Any"];
+// Conference tournaments: a team's next game isn't on the schedule until it wins this one, so there can always be one more.
+const BRACKETS = "2027-03-01";
 const fitsSeven = (list) => list.length <= 7 && ["G", "B"].every((k) => list.filter((p) => spotKind(p.position) === k).length <= 4);
 
 // What a spot is worth with this many games to come, if you lock at the right time. Mirrors ride_value in the database.
@@ -96,7 +98,8 @@ async function lockView(league, teams, team, today, me) {
   const boost = (p) => (p === leader() ? 1.5 : 1), one = (x) => Number(x).toFixed(1);
   const plays = (p) => games.filter((g) => g.team === p.team), over = (g) => tippedOff(g, today, now.get(g.team));
   const begun = (p) => plays(p).some(over), next = (p) => plays(p).find((g) => !over(g));
-  const wait = (p) => rideValue(Number(p.proj), spot(p).togo), canLock = (p) => spot(p).ready && spot(p).togo > 0;
+  const mayPlay = (p) => !spot(p).togo && today >= BRACKETS && today < lastDay && new Date(day(today)).getUTCDay() !== 0;
+  const wait = (p) => rideValue(Number(p.proj), spot(p).togo || (mayPlay(p) ? 1 : 0)), canLock = (p) => spot(p).ready && (spot(p).togo > 0 || mayPlay(p));
   const canLead = (p) => !spot(p).ir && p !== leader() && !begun(p) && !(leader() && begun(leader()));
   const missed = (p) => { const x = form.find((f) => Number(f.id) === p.id); return x?.games ? x.missed : 0; };
 
@@ -109,21 +112,31 @@ async function lockView(league, teams, team, today, me) {
   // The one thing worth doing next: lock a good score, then a better seven, then a captain.
   const nextStep = () => {
     const step = (title, text, button) => `<div class="next-step"><p><b>${title}</b><span>${text}</span></p><span class="actions">${button}</span></div>`;
-    const keep = starters().filter((p) => canLock(p) && fp(p) >= wait(p)).sort((a, b) => (spot(a).next_at < spot(b).next_at ? -1 : 1))[0];
-    if (keep) return step(`Lock in ${name(keep)}'s ${one(fp(keep) * boost(keep))}?`, `That beats what we'd expect if you wait. They play again ${whenNext(spot(keep).next_at)}.`, slideLock(one(fp(keep) * boost(keep)), `data-lock="${Number(keep.id)}"`, "cta"));
+    const keep = starters().filter((p) => canLock(p) && fp(p) >= wait(p)).sort((a, b) => ((spot(a).next_at || "9") < (spot(b).next_at || "9") ? -1 : 1))[0];
+    if (keep) return step(`Lock in ${name(keep)}'s ${one(fp(keep) * boost(keep))}?`, `That beats what we'd expect if you wait. ${spot(keep).togo ? `They play again ${whenNext(spot(keep).next_at)}.` : "If their team plays again this week, that game would replace it."}`, slideLock(one(fp(keep) * boost(keep)), `data-lock="${Number(keep.id)}"`, "cta"));
     const best = bestSeven(), gain = worth(best) - worth(starters()), comes = best.filter((p) => !spot(p).starting);
     if (gain >= 1 && comes.length) return step(`+${gain.toFixed(1)} projected points`, `Start ${comes.slice(0, 2).map(name).join(comes.length > 2 ? ", " : " and ")}${comes.length > 2 ? ` and ${comes.length - 2} more` : ""}.`, `<button type="button" class="cta" id="fill">Fill my starters</button>`);
+    // Spots nobody on the team can fill, like a third big when there are only two.
+    const five = starters(), spare = roster().filter((p) => !spot(p).starting), room = 7 - five.length;
+    if (room > 0 && !spare.some((p) => fitsSeven([...five, p]))) {
+      const full = ["G", "B"].find((k) => five.filter((p) => spotKind(p.position) === k).length === 4), need = full === "G" ? ["forward or center", "f"] : full === "B" ? ["guard", "g"] : ["player", "all"];
+      return step(`You have ${count(room, "open spot")}`, `Nobody on your bench can fill ${room === 1 ? "it" : "them"}. Add a ${need[0]} to start all 7.`, `<a class="cta" href="#players/${id}" data-find="${need[1]}">Find a ${need[0]}</a>`);
+    }
+    // A low score that's final, and someone healthy who could take that spot and likely beat it.
+    const risky = five.filter((p) => !spot(p).locked && !spot(p).playing && fp(p) !== null && !spot(p).togo && !mayPlay(p)).flatMap((sits) => spare.filter((p) => spot(p).togo > 0 && !isInactive(p.id) && hurtNow(p.id)?.status !== "out" && fitsSeven([...five.filter((x) => x !== sits), p]))
+      .map((comes) => ({ sits, comes, more: Number(spot(comes).est) * boost(comes) - fp(sits) * boost(sits) }))).sort((a, b) => b.more - a.more)[0];
+    if (risky && risky.more >= 5) return step(`${name(risky.sits)} is done with ${one(fp(risky.sits) * boost(risky.sits))}`, `${name(risky.comes)} could take that spot, and projects for about ${risky.more.toFixed(1)} more. You'd give up the score you have.`, `<button type="button" class="cta" data-in="${Number(risky.comes.id)}" data-out-for="${Number(risky.sits.id)}">Swap them</button>`);
     const extra = (p) => (p && spot(p).starting ? Number(spot(p).est) / 2 : 0), lead = starters().filter(canLead).sort((a, b) => extra(b) - extra(a))[0], more = extra(lead) - extra(leader());
     if (lead && more >= 2) return step(leader() ? `${name(lead)} would make a better captain` : `Make ${name(lead)} your captain`, `About ${more.toFixed(1)} more points this week.`, `<button type="button" class="cta" data-lead="${Number(lead.id)}">Make captain</button>`);
     const going = starters().filter((p) => canLock(p)), soon = starters().map((p) => spot(p)).filter((s) => !s.locked && s.togo).sort((a, b) => (a.next_at < b.next_at ? -1 : 1))[0];
-    return `<div class="next-step set"><p><b>You're set for now</b><span>${going.length ? "Your scores so far are worth waiting on." : "Nothing to fix."}${soon ? ` Your next game is ${whenNext(soon.next_at)}.` : " No more games count until Monday."}</span></p></div>`;
+    return `<div class="next-step set"><p><b>You're set for now</b><span>${going.length ? "Your scores so far are worth waiting on." : "Nothing to fix."}${soon ? ` Your next game is ${whenNext(soon.next_at)}.` : starters().some((p) => !spot(p).locked && mayPlay(p)) ? " More games get added as teams win their conference tournament games." : " No more games count until Monday."}</span></p></div>`;
   };
 
   const status = (p) => {
     const s = spot(p), g = next(p), last = scores.find((x) => x.player_id === p.id && x.game_id === s.game_id), then = g ? `${soonAt(s.next_at || g.starts_at || g.game_date)} ${g.site === "away" ? "at" : "vs"} ${esc(g.opponent)}` : "";
     if (s.locked) return `Locked in${last ? ` from ${weekday(last.game_date, "long")}` : ""}`;
     if (s.playing) { const g = plays(p).filter(over).at(-1); return `${gameLine(g, today, now.get(p.team))}${s.starting ? "" : ". Doesn't count from the bench"}`; }
-    if (s.starting && fp(p) !== null) return s.togo ? `Played ${last ? weekday(last.game_date) : ""}. Next: ${then}` : "Final. This score counts";
+    if (s.starting && fp(p) !== null) return s.togo ? `Played ${last ? weekday(last.game_date) : ""}. Next: ${then}` : mayPlay(p) ? "Final. Counts unless they play again" : "Final. This score counts";
     if (!s.togo) return "No games left this week";
     return `${then}${s.togo > 1 ? `, then ${s.togo - 1} more` : ""}`;
   };
@@ -131,7 +144,7 @@ async function lockView(league, teams, team, today, me) {
   const under = (p) => {
     if (!canLock(p)) return isInactive(p.id) && !spot(p).locked ? `<p class="lock-line"><span class="hot">Missed the last ${Math.max(2, missed(p))} games</span>${reserve() ? "" : `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>`}</p>` : "";
     const gap = (wait(p) - fp(p)) * boost(p);
-    return `<p class="lock-line can-lock">${slideLock(one(fp(p) * boost(p)), `data-lock="${Number(p.id)}"`, gap > 0 ? "plain" : "")}<span>${gap > 0 ? `Waiting could add about ${gap.toFixed(1)}` : "A good one to keep"}</span></p>`;
+    return `<p class="lock-line can-lock">${slideLock(one(fp(p) * boost(p)), `data-lock="${Number(p.id)}"`, gap > 0 ? "plain" : "")}<span>${gap > 0 ? `${mayPlay(p) ? "If they play again, that" : "Waiting"} could add about ${gap.toFixed(1)}` : "A good one to keep"}</span></p>`;
   };
 
   // The game behind a player's score, or their latest one this week. Before they play, their season.
@@ -183,7 +196,7 @@ async function lockView(league, teams, team, today, me) {
   };
   const lock = (p) => {
     const s = spot(p), more = s.togo;
-    askSure(`Lock in ${lastName(p.name)}'s ${one(fp(p) * boost(p))}?`, `<p>This can't be undone. ${name(p)} stays in your starters until Monday, and ${more === 1 ? "their next game" : `their next ${more} games`} won't count.</p><p class="dim">${fp(p) >= wait(p) ? "We'd lock this one in." : `We'd wait. Another game is worth about ${((wait(p) - fp(p)) * boost(p)).toFixed(1)} more, but it's a gamble.`} You have until ${whenNext(s.next_at)}.</p>`, "Lock it in", () => {
+    askSure(`Lock in ${lastName(p.name)}'s ${one(fp(p) * boost(p))}?`, `<p>This can't be undone. ${name(p)} stays in your starters until Monday, and ${!more ? "any more games this week" : more === 1 ? "their next game" : `their next ${more} games`} won't count.</p><p class="dim">${fp(p) >= wait(p) ? "We'd lock this one in." : `We'd wait. ${more ? "Another game is" : "If they play again, that's"} worth about ${((wait(p) - fp(p)) * boost(p)).toFixed(1)} more, but it's a gamble.`} ${more ? `You have until ${whenNext(s.next_at)}.` : "If their team plays again, you have until that game starts."}</p>`, "Lock it in", () => {
       const game = s.game_id;
       Object.assign(s, { locked: true, ready: false });
       send(() => q(sb.rpc("lock_score", { p_league: id, p_player: p.id, p_game: game })), `Locked in. ${name(p)}'s ${one(fp(p) * boost(p))} is safe.`);
@@ -198,9 +211,11 @@ async function lockView(league, teams, team, today, me) {
     box.addEventListener("click", tap);
   };
   function tap(e) {
+    const seek = e.target.closest("[data-find]"); if (seek) { Object.assign(browse, { league: id, text: "", pos: seek.dataset.find, sort: "proj", down: true, only: "all", free: true, limit: 30 }); return; }
     const b = e.target.closest("button"); if (!b) return;
     const who = (k) => find(Number(b.dataset[k]));
     if (b.dataset.lock) return lock(who("lock"));
+    if (b.dataset.in) return swap(who("in"), who("outFor"));
     if (b.dataset.lead) return lead(who("lead"));
     if (b.id === "fill") return send(() => q(sb.rpc("fill_seven", { p_league: id })));
     if (b.dataset.who) return details(who("who"));
@@ -218,6 +233,7 @@ async function lockView(league, teams, team, today, me) {
   paint = rosterList($("five"), {
     colors, spots: SEVEN, labels: SEVEN_LABELS, ok: fitsSeven, under, details, captain: leader, look: (p) => looks.get(p.id), stats,
     players: () => roster().sort((a, b) => !!spot(b).togo - !!spot(a).togo), five: starters, locked: (p) => spot(p).locked,
+    finder: `<a class="btn" href="#players/${id}">Find players</a>`,
     tip: () => "Tap a position to swap, or a player for more.",
     idle: (p) => !spot(p).togo && !spot(p).playing && fp(p) === null, status,
     value: (p) => (fp(p) !== null ? [one(fp(p) * boost(p)), spot(p).togo || spot(p).playing ? "so far" : "final"] : spot(p).togo || spot(p).playing ? [one(p.proj * boost(p)), "proj"] : ["-", ""]),
