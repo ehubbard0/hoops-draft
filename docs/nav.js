@@ -28,7 +28,7 @@ function navStart() {
   // Next door in the bar slides that way. Going back, or home, comes from the left. Everything else comes from the right.
   const way = bar && a >= 0 && b >= 0 ? Math.sign(b - a) : back || /^(#home)?$/.test(hash) ? -1 : 1;
   nav.to = { y: old ? nav.spots.get(nav.n) || 0 : bar && left === hash ? kept : 0, way, still: swipe.busy || ownSlide || (old && !tapped) };
-  nav.hash = hash; ownSlide = false;
+  nav.hash = hash; nav.tap = null; ownSlide = false;
   clearTimeout(nav.waiting);
   nav.waiting = setTimeout(() => $("app").classList.add("waiting"), 120); // a page we don't have yet: show that the tap worked
 }
@@ -41,7 +41,7 @@ function navShow() {
   app.classList.remove("waiting");
   nav.y = to.y; scrollTo(0, to.y);
   if (to.y && scrollY < to.y - 2) growTo(to.y);
-  if (to.still || calm || document.body.matches(".walk-in,.drafting") || app.querySelector(".rise")) return;
+  if (to.still || calm || document.body.matches(".drafting") || (document.body.matches(".walk-in") && app.querySelector(".face-top")) || app.querySelector(".rise")) return;
   const x = matchMedia("(min-width:960px)").matches ? 0 : to.way * 36; // computers only fade
   app.animate([{ opacity: 0.15, transform: x ? `translateX(${x}px)` : "none" }, { opacity: 1, transform: "none" }], { duration: 170, easing: "cubic-bezier(.2,.8,.3,1)" });
 }
