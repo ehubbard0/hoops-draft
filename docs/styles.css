@@ -579,3 +579,20 @@ button.slide.cta{--knob:var(--go)}
 .plot{position:relative;height:122px;margin-top:6px;border-bottom:1px solid var(--edge)}.plot i{position:absolute;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#868c98}.plot .over{background:var(--ink)}.plot .zone{position:absolute;inset:26px 0 0 auto;background:var(--raise)}.plot .mark{position:absolute;top:26px;bottom:0;border-left:2px dashed var(--ink)}.plot .mark b{position:absolute;bottom:100%;transform:translateX(-50%)}
 .axis{position:relative;height:20px;color:var(--dim);font-size:13px}.axis span{position:absolute;transform:translateX(-50%)}
 .odds-lean{margin:16px 0 6px;font-size:17px}.odds-lean+.dim{margin:0;font-size:14px}
+/* The weekly game plan */
+.gp-sub{margin:4px 0 0;color:var(--dim)}.gp-sub b{color:var(--ink)}
+.gp-total{display:flex;align-items:flex-end;gap:14px;margin:14px 0 18px}.gp-total strong{font:800 60px/.95 var(--head);font-stretch:75%;letter-spacing:-.02em}.gp-total span{color:var(--dim);font-size:15px;line-height:1.35;min-width:0;overflow-wrap:anywhere}.gp-total span b{color:var(--ink)}
+section.gp-step{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 12px;padding:16px;margin:0 0 10px}.gp-step.now{background:linear-gradient(135deg,#363a43,#1d2026 75%)}
+.gp-step>i{grid-row:1/span 2;width:34px;height:34px;border-radius:50%;border:1px solid var(--edge);display:grid;place-items:center;font:800 17px var(--head)}.gp-step>i svg{width:20px;height:20px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.gp-step h2{display:flex;justify-content:space-between;gap:10px;margin:5px 0 0;font-size:18px;line-height:1.3}.gp-step h2 span{min-width:0;overflow-wrap:anywhere}.gp-step h2 em{flex:none;font-style:normal;font-stretch:85%}
+.gp-step p{margin:0;color:var(--dim);font-size:15px}.gp-do{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.gp-do button{margin:0;padding:9px 20px;font-size:16px;min-height:44px}.gp-do small{color:var(--dim)}
+.gp-swap{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:8px;align-items:center;margin-top:12px}.gp-swap>svg{width:22px;fill:none;stroke:var(--dim);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.gp-who{display:flex;gap:10px;align-items:center;min-width:0}.gp-who>span:last-child{min-width:0;overflow-wrap:break-word}.gp-who b{font-size:15px;line-height:1.25}.gp-who small{display:block;color:var(--dim);font-size:13px}.gp-who .badge{flex:none;width:38px;height:39px}.gp-who.out{opacity:.62}
+.gp-none{margin:4px 0 0;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r);color:var(--dim);font-size:15px}.gp-none b{display:block;color:var(--ink);font-size:16px}.gp-none a{color:var(--ink)}
+.gp-say{margin:-4px 0 8px;color:var(--dim);font-size:15px}
+.gp-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:8px}.gp-week button{margin:0;padding:8px 0 6px;min-height:58px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--dim);font:400 13px/1.3 var(--head);text-align:center}.gp-week b{display:block;font:800 26px/1.1 var(--head);font-stretch:75%;color:var(--ink)}.gp-week .none b{color:var(--edge)}.gp-week [aria-pressed=true]{background:var(--raise);border-color:var(--ink);color:var(--ink)}
+.gp-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}.gp-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;min-height:56px}.gp-list li+li{border-top:1px solid var(--line)}.gp-list time{flex:none;font-size:15px}
+.gp-nums strong{flex:none;font:800 28px/1 var(--head);font-stretch:75%;text-align:right}.gp-nums strong small{display:block;margin-top:2px;font:400 12px/1.3 var(--head);font-stretch:100%;color:var(--dim)}
+.plan-line{margin:0 0 4px}
+@media(max-width:480px){.gp-swap{margin-left:-46px}}
+@media(min-width:900px){.gp-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;align-items:start}.gp-cols .part:first-child{margin-top:0}}

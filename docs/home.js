@@ -78,6 +78,9 @@ async function loadLeagues() {
       if (worth.length === 1) need(`Lock in ${esc(lastName(worth[0].name))}'s ${Number(worth[0].fp).toFixed(1)}? They play again ${whenNext(worth[0].next_at)}`, `squad/${l.id}`, "Decide");
       else if (worth.length) need(`${worth.length} scores worth locking in. The first runs out ${whenNext(worth[0].next_at)}`, `squad/${l.id}`, "Decide");
       if (spare) need(`${esc(lastName(spare.name))} could fill a spot in your starters`, `squad/${l.id}`, "Set it");
+      // Monday and Tuesday, until they've opened it.
+      const wk0 = isoDay(s.first + s.w * WEEK);
+      if (l.lock_in && !s.over && today >= wk0 && today <= isoDay(day(wk0) + DAY) && !recall(planSeen(l.id, wk0))) need(`Your ${planName(s).toLowerCase()} is ready`, `plan/${l.id}`, "See it");
       if (idle.includes(t.id)) need("A starter is off today, and your bench plays", `squad/${l.id}`, "Set it");
     }
     const waiting = offers.filter((o) => o.to_team === t.id).length;

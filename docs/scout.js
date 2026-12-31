@@ -18,6 +18,7 @@ const plusDays = (n) => new Date(day(etToday()) + n * 864e5).toISOString().slice
 // A pickup counts from tomorrow, so on a Sunday the first week they can help is next week.
 // Before a league's first week, only the games in that week count, so this week is skipped the same way.
 let early = false;
+const setEarly = (league) => { early = league.mode !== "takeover" && league.starts_on > etToday() && new Date(day(etToday())).getUTCDay() !== 0; };
 const weekWords = () => (early || new Date(day(etToday())).getUTCDay() === 0 ? ["next week", "the week after"] : ["this week", "next week"]);
 const one = (x) => (x == null ? "-" : Number(x).toFixed(1));
 const signed = (x) => (x == null ? "-" : `${x > 0 ? "+" : ""}${Number(x).toFixed(1)}`);
@@ -138,7 +139,7 @@ function addSheet(add, o, pick = carry.drop) {
     go.disabled = true;
     try {
       await q(sb.rpc(until ? "claim_player" : "add_drop", { p_league: o.league.id, p_add: Number(add.id), p_drop: out ? Number(out.id) : null }));
-      carry.drop = null; box.close(); location.hash = "squad/" + o.league.id;
+      carry.drop = null; box.close(); if (o.done) await o.done(); else location.hash = "squad/" + o.league.id;
       setTimeout(() => say(until ? `Your claim for ${add.name} is in.` : `You added ${add.name}${out ? ` and dropped ${out.name}` : ""}.`), 300);
     } catch (err) { go.disabled = false; const note = form.querySelector(".bad"); note.textContent = err.message; note.hidden = false; }
   };
@@ -152,7 +153,7 @@ async function playersView(id, me) {
   ]);
   if (league.status !== "active") { location.hash = "league-" + id; return; }
   const myTeam = teams.find((t) => t.user_id === user?.id), march = league.mode === "takeover", over = !march && etToday() >= "2027-03-14", adding = !!myTeam && !march && !over;
-  early = !march && league.starts_on > etToday() && new Date(day(etToday())).getUTCDay() !== 0;
+  setEarly(league);
   if (browse.league !== id) Object.assign(browse, { league: id, text: "", pos: "all", sort: "proj", down: true, only: "all", free: adding, limit: 30 });
   if (carry.drop) browse.free = true;
   const owner = new Map(spots.map((s) => [Number(s.player_id), teams.find((t) => t.id === s.team_id)])), board = () => sb.from("scouting").select("*");

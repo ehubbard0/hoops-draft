@@ -122,6 +122,9 @@ Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sq
 ## Player alerts
 Run `supabase/alerts.sql` after `supabase/injuries.sql`, then deploy `functions/remind` again. It adds two reminders with their own switches: a starter reaching 40 fantasy points (once per game, three a day at most, none after 11 PM Eastern) and a 9 AM Eastern update. Season leagues only. It also puts an emoji in front of every reminder (`reminder_emoji`, by the first word of its `ref`). Big games can only be as quick as the live scores, which slow down to save calls on a busy night.
 
+## Weekly game plan
+`docs/plan.js` is the page behind `#plan/<league>`, for Lock-In leagues. `planMoves` picks the moves from the same numbers My team uses: `est` from `spots_now` and `rideValue`. A pickup only shows if they'd start and add at least a point. A lock-in number is the score where the odds screen turns to "We'd lock it in" (`lockAt`). Run `supabase/game-plan.sql` after `supabase/alerts.sql`, so Monday's 9 AM update opens the plan.
+
 ## Chat and recap
 
 `supabase/chat.sql` (run after `reminders.sql`) holds league chat. Only people in a league can read it, and nothing reads the table directly. Leagues that strangers can join only get ready-made lines. Reported messages show up at `#reports`. A recap link is posted each Monday at 10 AM Eastern; the recap page (`docs/chat.js`) works itself out from the scores.

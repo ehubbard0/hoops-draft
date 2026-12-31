@@ -288,6 +288,7 @@ async function render() {
     else if (head === "team") await mine(() => teamView(id, me));
     else if (head === "match" || head === "clash") await leagueView(id, me, Number(a), b);
     else if (hash.startsWith("league-")) await leagueView(hash.slice(7), me);
+    else if (head === "plan") await mine(() => planView(id, me));
     else if (tab === "team") await mine(() => squadView(id, me));
     else if (tab === "players") await playersView(id, me);
     else if (tab === "table") await tableView(id, me, a, b);
