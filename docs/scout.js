@@ -83,7 +83,7 @@ async function scoutReport(p, o) {
   const [games, ahead, was] = await Promise.all([
     q(sb.from("game_stats").select("*").eq("player_id", id).lt("game_date", etToday()).order("game_date", { ascending: false }).order("game_id", { ascending: false }).limit(10)),
     q(sb.from("team_games").select("*").eq("team", p.team).gte("game_date", etToday()).order("game_date").limit(6)),
-    q(sb.from("roster_spots").select("team_id, to_date").eq("league_id", o.league.id).eq("player_id", id).not("to_date", "is", null).order("to_date", { ascending: false }).limit(1)),
+    q(sb.from("roster_spots").select("team_id, to_date, left_at").eq("league_id", o.league.id).eq("player_id", id).not("to_date", "is", null).order("to_date", { ascending: false }).limit(1)),
     loadSigns([id]),
   ]);
   const eases = ahead.length ? await q(sb.from("matchups").select("*").in("team", [...new Set(ahead.map((g) => g.opponent))])) : [];
@@ -98,7 +98,7 @@ async function scoutReport(p, o) {
   const buttons = yours ? rosterButtons(o.league.id) : holder ? (o.adding ? `<a class="btn" href="#trades/${o.league.id}/${holder.id}">Trade for ${esc(lastName(p.name))}</a>` : "") : o.adding ? `<button type="button" id="report-add"${o.left ? "" : " disabled"}>${o.waits.has(id) ? "Claim" : "Add"} ${esc(lastName(p.name))}</button>` : "";
   const box = openSheet(p.name, `<div class="hero">${cardSpot(p, o.colors)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position)), p.style].filter(Boolean).join(" &middot; ")}${formTag(p)}</p>${hurtLine(id)}</div></div>${signBig(id, p.team)}
   ${up >= 3 ? `<p class="verdict">Would help your team</p>` : ""}
-  ${holder ? `<p>${yours ? "On your team." : `On <b>${esc(holder.name)}</b>.`}</p>` : before ? `<p class="dim">Dropped by ${esc(before.name)} on ${shortDate(day(was[0].to_date) - 864e5)}.</p>` : ""}
+  ${holder ? `<p>${yours ? "On your team." : `On <b>${esc(holder.name)}</b>.`}</p>` : before ? `<p class="dim">Dropped by ${esc(before.name)} on ${was[0].left_at ? new Date(was[0].left_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : shortDate(day(was[0].to_date) - 864e5)}.</p>` : ""}
   ${good.length || bad.length ? `<ul class="why">${good.map((x) => `<li class="yes">${x}</li>`).join("")}${bad.map((x) => `<li class="no">${x}</li>`).join("")}</ul>` : ""}
   ${buttons ? `<div class="sheet-buttons">${buttons}</div>${!holder && o.adding && !o.left ? `<p class="dim">You've used all ${o.adds} adds this week. You get ${o.adds} more on Monday.</p>` : ""}` : ""}
   <div class="tiles">${tiles.map(([label, value]) => `<div><b>${value}</b>${label}</div>`).join("")}</div>
@@ -128,7 +128,7 @@ function addSheet(add, o, pick = carry.drop) {
     `<label class="choice"><input type="radio" name="drop" value="${Number(p.id)}"${Number(p.id) === pick ? " checked" : ""} required>${badge(p, o.colors)}<span>${esc(p.name)}${formTag(p)}${hurtTag(p.id)}<small>${o.where(p)}</small><small>${away(p) || `${count(p.left_now, "game")} ${now === "this week" ? "left this week" : now}`}</small></span><b>${one(p.proj)}</b></label>`).join("")}
     <div class="settle"><p id="swap-words" role="status" hidden></p><p class="note bad" role="alert" hidden></p><button>${until ? "Put in the claim" : o.room > 0 ? "Add" : "Add and drop"}</button></div></form>`);
   const form = $("swap"), chosen = () => o.mine.find((p) => Number(p.id) === Number(form.elements.drop.value));
-  const words = () => { const out = chosen(); $("swap-words").hidden = !out; if (out) $("swap-words").innerHTML = swapWords(add, out); };
+  const words = () => { const out = chosen(); $("swap-words").hidden = !out; if (out) $("swap-words").innerHTML = `${o.lost(out) ? `<b class="hot">${esc(o.lost(out))}</b> ` : ""}${swapWords(add, out)}`; };
   form.onchange = words; words();
   form.onsubmit = async (ev) => {
     ev.preventDefault();
@@ -161,10 +161,11 @@ async function playersView(id, me) {
   ]);
   const lock = !!league.lock_in && adding, adds = league.lock_in ? 4 : 2;
   // Players someone just dropped wait a day for claims. Locked in players can't be dropped, and one on IR doesn't take up room.
-  const [waiting, claims, locks] = lock ? await Promise.all([
+  const [waiting, claims, locks, standing, captains] = lock ? await Promise.all([
     q(sb.from("on_claims").select("*").eq("league_id", id)), claimList(myTeam.id),
     q(sb.from("locks").select("player_id").eq("team_id", myTeam.id).eq("week", mondayOf(etToday()))),
-  ]) : [[], [], []];
+    q(sb.rpc("spots_now", { p_league: id })), q(sb.from("captains").select("week, player_id").eq("team_id", myTeam.id).lte("week", mondayOf(etToday())).order("week", { ascending: false }).limit(1)),
+  ]) : [[], [], [], [], []];
   // Pickups can play the same day here, so a game later today counts too. The scouting numbers start tomorrow.
   const tonight = lock && weekWords()[0] === "this week" ? await loadToday() : new Map();
   const withToday = (list) => list.map((p) => {
@@ -174,6 +175,8 @@ async function playersView(id, me) {
   mine = withToday(mine);
   const waits = new Map(waiting.map((x) => [Number(x.player_id), x.until])), held = spots.filter((s) => s.team_id === myTeam?.id);
   const stuck = new Set([...locks.map((x) => Number(x.player_id)), ...held.filter((s) => s.ir).map((s) => Number(s.player_id))]);
+  // What dropping a starter who has already played costs.
+  const lost = (p) => pointsLost(standing, [Number(p.id)], () => p.name, (x) => (x === Number(captains[0]?.player_id) ? 1.5 : 1));
   const room = lock ? league.roster_size - held.filter((s) => !s.ir).length : 0;
   const left = Math.max(0, adds - used), seeds = new Map(bracket.map((t) => [t.team, t])), [now, next] = weekWords();
   // Four different reasons to add someone, and the best free agent for each.
@@ -211,7 +214,7 @@ async function playersView(id, me) {
     ${rows.map((p) => `<tr><td>${playerLink(p, p.id, colors, `${formTag(p)}<small>${where(p)}</small>${holds(p)}${away(p) ? `<small class="warn">${away(p)}</small>` : ""}`)}</td>${adding ? `<td>${end(p)}</td>` : ""}${march ? "" : `<td>${p.left_now}</td>`}${Object.keys(BOARD).filter((k) => !march || !k.startsWith("out")).map((k) => `<td${k === browse.sort ? ' class="by"' : ""}>${shown(p, k)}</td>`).join("")}</tr>`).join("")}</table></div>${rows.length ? "" : `<p class="dim">No players match.</p>`}`;
   if (!(await load())) return;
 
-  const dropping = mine.find((p) => Number(p.id) === carry.drop), o = { league, teams, mine, myTeam, owner, adding, left, adds, waits, stuck, room, where, get colors() { return colors; } };
+  const dropping = mine.find((p) => Number(p.id) === carry.drop), o = { league, teams, mine, myTeam, owner, adding, left, adds, waits, stuck, room, lost, where, get colors() { return colors; } };
   $("app").innerHTML = `<h1 class="small">Players</h1>
   ${dropping ? `<p class="tip">Pick who replaces <b>${esc(dropping.name)}</b>. <button type="button" class="link" id="keep">Cancel</button></p>` : ""}
   ${adding ? `<p class="dim">${left} of ${adds} adds left this week. ${lock ? `New players can start right away.${room > 0 ? ` You have room for ${room} more.` : ""}` : league.lineup ? "You can start a new player the next day." : "A new player starts counting the next day."}</p>` : march ? `<p class="dim">Everyone in the tournament. You get new players by winning a weekend.</p>` : ""}

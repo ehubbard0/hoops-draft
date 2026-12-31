@@ -69,9 +69,14 @@ function askSure(title, text, yes, act, no = "Not yet", go = false) {
   const box = openSheet(title, `<h2>${esc(title)}</h2>${text}<div class="sheet-buttons"><button type="button" ${go ? `class="cta" ` : ""}data-yes>${yes}</button><button type="button" class="plain" data-no>${no}</button></div>`);
   box.addEventListener("click", (e) => { if (!e.target.closest("[data-yes],[data-no]")) return; box.close(); if (e.target.closest("[data-yes]")) act(); });
 }
-// Pick one player from a list.
-function askWho(title, text, list, colors, yes, act) {
-  const box = openSheet(title, `<h2>${esc(title)}</h2><p>${text}</p><form id="who">${list.map((p) => `<label class="choice"><input type="radio" name="who" value="${Number(p.id)}" required>${badge(p, colors)}<span>${esc(p.name)}${hurtTag(p.id)}<small>${schoolSpot(p)}</small></span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("")}<div class="settle"><button>${yes}</button></div></form>`);
+// Points that go away if these starters leave, in a sentence. `standing` is spots_now, `names` gives a player's name, and `boost` their captain bonus.
+function pointsLost(standing, ids, names, boost = () => 1) {
+  const gone = standing.filter((s) => ids.includes(Number(s.player_id)) && s.starting && !s.locked && (s.fp !== null || s.playing));
+  return gone.map((s) => { const name = lastName(names(Number(s.player_id))); return s.fp === null ? `${name}'s game has started, and it won't count for you.` : `You'd lose ${name}'s ${(Number(s.fp) * boost(Number(s.player_id))).toFixed(1)} points this week.`; }).join(" ");
+}
+// Pick one player from a list. `note` adds a line under a name.
+function askWho(title, text, list, colors, yes, act, note = () => "") {
+  const box = openSheet(title, `<h2>${esc(title)}</h2><p>${text}</p><form id="who">${list.map((p) => `<label class="choice"><input type="radio" name="who" value="${Number(p.id)}" required>${badge(p, colors)}<span>${esc(p.name)}${hurtTag(p.id)}<small>${schoolSpot(p)}</small>${note(p) ? `<small>${esc(note(p))}</small>` : ""}</span><b>${Number(p.proj).toFixed(1)}</b></label>`).join("")}<div class="settle"><button>${yes}</button></div></form>`);
   $("who").onsubmit = (e) => { e.preventDefault(); const id = Number($("who").elements.who.value); box.close(); act(id); };
 }
 
@@ -192,14 +197,15 @@ async function lockView(league, teams, team, today, me) {
     return queue;
   };
   const swap = (comes, sits) => {
-    const act = () => {
+    // Only say we're sure if we asked. If their game began after this page loaded, the database stops it and the page catches up.
+    const act = (sure) => {
       if (sits) Object.assign(spot(sits), { starting: false, fp: null, ready: false });
       if (comes) Object.assign(spot(comes), { starting: true, fp: null });
-      send(() => q(sb.rpc("swap_spot", { p_league: id, p_in: comes?.id ?? null, p_out: sits?.id ?? null, p_sure: true })));
+      send(() => q(sb.rpc("swap_spot", { p_league: id, p_in: comes?.id ?? null, p_out: sits?.id ?? null, p_sure: sure })));
     };
-    if (!sits || (fp(sits) === null && !spot(sits).playing)) return act();
+    if (!sits || (fp(sits) === null && !spot(sits).playing)) return act(false);
     const sunday = new Date(day(today)).getUTCDay() === 0;
-    askSure(`Bench ${lastName(sits.name)}?`, `<p>${fp(sits) === null ? "Their game has started, and it won't count if you bench them." : `You'd lose their <b>${one(fp(sits) * boost(sits))}</b> points this week.`}</p>${sunday ? "<p>Want to keep the points? Wait until Monday to swap.</p>" : canLock(sits) ? "<p>Want to keep the points? Lock them in instead.</p>" : ""}`, "Bench them", act, "Keep starting");
+    askSure(`Bench ${lastName(sits.name)}?`, `<p>${fp(sits) === null ? "Their game has started, and it won't count if you bench them." : `You'd lose their <b>${one(fp(sits) * boost(sits))}</b> points this week.`}</p>${sunday ? "<p>Want to keep the points? Wait until Monday to swap.</p>" : canLock(sits) ? "<p>Want to keep the points? Lock them in instead.</p>" : ""}`, "Bench them", () => act(true), "Keep starting");
     draw();
   };
   const lock = (p) => {
@@ -228,6 +234,7 @@ async function lockView(league, teams, team, today, me) {
     spotFor.outerHTML = list.length ? `${seasonDots(list, score)}<p>${over ? `They've beaten ${one(score)} in <b>${over} of ${count(list.length, "other game")}</b>.` : `They haven't beaten ${one(score)} in <b>${count(list.length, "other game")}</b>.`} Their usual game is about ${usual}.</p>` : `<p>${past ? "This is their first game this season." : "Their other games didn't load."} Their usual game is about ${usual}.</p>`;
   };
   const lead = (p) => { const i = captains.findIndex((x) => x.week === monday); if (i < 0) captains.push({ week: monday, player_id: p.id }); else captains[i].player_id = p.id; send(() => q(sb.rpc("set_captain", { p_league: id, p_day: monday, p_player: p.id }))); };
+  const leaving = (p) => pointsLost(standing, [p.id], () => p.name, () => boost(p));
   const redo = async (change) => { try { await q(change); await render(); } catch (err) { say(err.message); } };
   const details = (p) => {
     const s = spot(p), box = memberSheet(p, { colors, tiles: playerTiles(p), look: looks.get(p.id), games: plays(p), notes: s.locked ? `<p class="dim">Locked in until Monday, so they can't be benched, dropped or traded.</p>` : "",
@@ -244,11 +251,12 @@ async function lockView(league, teams, team, today, me) {
     if (b.dataset.who) return details(who("who"));
     if (b.dataset.ir) {
       const p = who("ir"), go = () => redo(sb.rpc("move_ir", { p_league: id, p_player: p.id, p_on: true }));
-      return spot(p).starting && fp(p) !== null ? askSure(`Move ${lastName(p.name)} to IR?`, `<p>You'd lose their <b>${one(fp(p) * boost(p))}</b> points this week.</p>`, "Move to IR", go) : go();
+      const lost = leaving(p);
+      return lost ? askSure(`Move ${lastName(p.name)} to IR?`, `<p>${esc(lost)}</p>`, "Move to IR", go) : go();
     }
     if (b.dataset.back) {
       const p = who("back"), back = (drop) => redo(sb.rpc("move_ir", { p_league: id, p_player: p.id, p_on: false, p_drop: drop }));
-      return roster().length < league.roster_size ? back(null) : askWho(`Bring back ${lastName(p.name)}`, "Your team is full. Who are you dropping?", roster().filter((x) => !spot(x).locked), colors, "Bring back and drop", back);
+      return roster().length < league.roster_size ? back(null) : askWho(`Bring back ${lastName(p.name)}`, "Your team is full. Who are you dropping?", roster().filter((x) => !spot(x).locked), colors, "Bring back and drop", back, leaving);
     }
     if (b.dataset.cut) { const p = who("cut"); return askSure(`Drop ${lastName(p.name)}?`, "<p>They leave your team, and other teams can claim them.</p>", "Drop them", () => redo(sb.rpc("add_drop", { p_league: id, p_add: null, p_drop: p.id })), "Keep them"); }
   }
