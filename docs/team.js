@@ -7,7 +7,10 @@ const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const mondayOf = (date) => isoDay(day(date) - ((new Date(day(date)).getUTCDay() + 6) % 7) * DAY);
 
 // What a player's team is doing today: tip-off time, or how far along the game is.
-const loadToday = async () => new Map((await q(sb.from("today_games").select("*").eq("final", false))).map((g) => [g.team, g]));
+async function loadToday() {
+  const [games, behind] = await Promise.all([q(sb.from("today_games").select("*").eq("final", false)), q(sb.rpc("live_behind")).catch(() => false)]);
+  return Object.assign(new Map(games.map((g) => [g.team, g])), { behind });
+}
 function todayNote(g) {
   if (!g?.starts_at) return g ? "Plays today" : "";
   const start = new Date(g.starts_at);
@@ -25,7 +28,9 @@ function gameClock({ state, period, clock }) {
 // "Updated 7:42 PM", so people know how fresh the live scores are.
 const liveStamp = (today) => {
   const last = Math.max(0, ...[...today.values()].filter((g) => g.period > 0).map((g) => new Date(g.checked_at).getTime()));
-  return last ? `<p class="dim">Live scores updated ${new Date(last).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</p>` : "";
+  const at = last ? new Date(last).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  if (today.behind) return `<p class="dim behind" role="status">Scores are running behind.${at ? ` Last update ${at}.` : ""} Final scores still come in after each game.</p>`;
+  return at ? `<p class="dim">Live scores updated ${at}.</p>` : "";
 };
 // Pick up new scores while the page is open, unless someone is in the middle of something.
 function refreshSoon(today) {
