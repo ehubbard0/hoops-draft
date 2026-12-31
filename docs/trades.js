@@ -50,7 +50,7 @@ async function tradesView(id, withTeam, me) {
   <label class="drop">Trade with<select id="partner"><option value="">Choose a team</option>${others.map((t) => `<option value="${t.id}"${t === other ? " selected" : ""}>${esc(t.name)}${t.is_bot ? " (robot)" : ""}</option>`).join("")}</select></label>
   ${other ? `<form id="offer"><div class="versus"><fieldset><legend>You get</legend>${choices(other, "get")}</fieldset><fieldset><legend>You give</legend>${choices(mine, "give")}</fieldset></div>
     <div class="deal"><span id="deal" role="status"></span><button id="send">Send offer</button></div></form>
-    ${other.is_bot ? `<p class="dim">Robots answer right away. They say yes when the projections don't leave them worse off.${league.lock_in ? " They keep any starter who has already played this week." : ""}</p>` : ""}` : ""}</section>
+    ${other.is_bot ? `<p class="dim">Robots answer right away. They say yes when the projections don't leave them worse off.${league.lock_in ? " They keep any starter who has already played this week, and count a player who's Out or Inactive as worth nothing to them." : ""}</p>` : ""}` : ""}</section>
   ${done.length ? `<section><h2>Completed trades</h2>${done.slice(0, 20).map((t) => tradeLine(t, team, players)).join("")}</section>` : ""}`;
 
   $("partner").onchange = (e) => { location.hash = `trades/${id}${e.target.value ? "/" + e.target.value : ""}`; };
