@@ -40,7 +40,7 @@ async function loadLeagues() {
   const ids = mine.map((t) => t.league_id), today = easternDay();
   const [teams, scores, results, offers, locks] = ids.length ? await Promise.all([
     q(sb.from("teams").select("*").in("league_id", ids).order("slot")),
-    q(sb.from("team_week_scores").select("*").in("league_id", ids)),
+    Promise.all(ids.map((id) => q(sb.from("team_week_scores").select("*").eq("league_id", id)))).then((x) => x.flat()), // one league at a time, or the database adds up every league
     q(sb.from("takeovers").select("*").in("league_id", ids)),
     waitingFor(mine.map((t) => t.id)),
     mine.some((t) => t.leagues.lock_in) ? q(sb.rpc("lock_check")) : [],
