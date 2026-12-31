@@ -1,6 +1,8 @@
 // Movement: a shot to take while Heave loads, and a matchup's opening. This file runs first, so it can't use the others.
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches; // people who turned animations off get none of it
 
+const buzz = () => navigator.vibrate?.(30); // a light tap on phones that allow it. iPhones don't let websites do this
+
 // While the first page loads, the ball slides along and a tap shoots it. It never holds the page back: the page replaces it.
 function shootAround(box) {
   box.innerHTML = `<button type="button" class="shoot" aria-label="Shoot the ball"><svg viewBox="0 0 320 300" aria-hidden="true">

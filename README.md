@@ -117,6 +117,9 @@ Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sq
 
 `supabase/reminders.sql` (run after `safety.sql`) decides who to remind each minute, and `supabase/functions/remind` sends it. Deploy the function with JWT checks off; it only answers the database's own password. It makes its signing keys the first time it runs, and they stay in the database. Browsers show reminders through `docs/sw.js`. iPhones need Heave on the Home Screen first.
 
+## Player alerts
+Run `supabase/alerts.sql` after `supabase/injuries.sql`, then deploy `functions/remind` again. It adds two reminders with their own switches: a starter reaching 40 fantasy points (once per game, three a day at most, none after 11 PM Eastern) and a 9 AM Eastern update. Season leagues only. It also puts an emoji in front of every reminder (`reminder_emoji`, by the first word of its `ref`). Big games can only be as quick as the live scores, which slow down to save calls on a busy night.
+
 ## Chat and recap
 
 `supabase/chat.sql` (run after `reminders.sql`) holds league chat. Only people in a league can read it, and nothing reads the table directly. Leagues that strangers can join only get ready-made lines. Reported messages show up at `#reports`. A recap link is posted each Monday at 10 AM Eastern; the recap page (`docs/chat.js`) works itself out from the scores.
@@ -147,6 +150,10 @@ Run `supabase/injuries.sql` after `supabase/collection.sql`. Admins mark players
 
 ## Owner page
 Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
+
+Run `supabase/speed.sql` after `supabase/owner.sql`. It makes projections quicker to look up, with the same answers.
+
+`docs/quick.js` keeps the last answers from the database, so pages open right away and then update if something changed. Every read goes through `q` in `docs/app.js`. A new database function that only reads should be added to `QUICK_RPCS`; any other call makes the next page wait for fresh answers. `docs/nav.js` slides pages in and remembers how far down each one was.
 
 ## Mock draft
 `#mock` (`docs/mock.js`) runs the real draft room against robots. Everything happens in the browser, so it needs no account and saves nothing to the database.
