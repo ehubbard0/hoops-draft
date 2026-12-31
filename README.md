@@ -152,6 +152,8 @@ Run `supabase/injuries.sql` after `supabase/collection.sql`. Admins mark players
 
 Then run `supabase/lock-in-fixes.sql`, which corrects several functions from `lock-in.sql` and repairs any starting seven that breaks the position rules.
 
+Then run `supabase/skip-hurt.sql`, after `supabase/injuries.sql`. It makes the advice, Fill my starters and robots in Lock-In leagues pass over anyone marked Out or Inactive.
+
 ## Owner page
 Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
 
