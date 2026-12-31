@@ -46,7 +46,7 @@ function slideEnd(done) {
   s.bar.classList.remove("sliding");
   s.bar.style.removeProperty("--at");
   if (!done || !s.bar.isConnected) return;
-  navigator.vibrate?.(30);
+  buzz();
   s.bar.dispatchEvent(new Event("slid", { bubbles: true }));
 }
 addEventListener("touchstart", (e) => {

@@ -96,6 +96,8 @@ Run `supabase/daily.sql` after `supabase/moments.sql`. In lineup leagues, a row 
 ## Lock-In leagues
 Run `supabase/lock-in.sql` after `supabase/job-timer.sql`. Every new season league then uses it (`leagues.lock_in`), and leagues already playing keep the rules they started with. Teams draft 11 players, start 7 (3 guards, 3 forwards or centers, 1 of any position) and have one extra IR spot. One game from each starter counts a week: the one the manager locks in, or the last one they played. `stints` holds when each player was a starter, `locks` the locked games, and `spots_now` where every spot stands. Teams get 4 adds a week, and a dropped player waits a day for claims, which go to the team that has waited longest since its last one. Robots lock their scores each morning, and reminders go out before a good score runs out. The screens are in `docs/lockin.js`, and `rideValue` there must match `ride_value` in the database.
 
+Then run `supabase/lock-odds.sql`, which tunes `ride_value` to this season's games. The lock or wait odds are worked out on the page (`beatChance` in `docs/lockin.js`) and shown in tenths, because that's how exact they are.
+
 ## Trading cards
 `docs/card.js` draws each player's card on a canvas, so the player page and the shared picture are the same. It uses the jersey from `kit` in `docs/app.js`, the style and form from `player_looks`, and the best game from the game log. No database changes.
 
@@ -114,6 +116,9 @@ Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sq
 ## Reminders
 
 `supabase/reminders.sql` (run after `safety.sql`) decides who to remind each minute, and `supabase/functions/remind` sends it. Deploy the function with JWT checks off; it only answers the database's own password. It makes its signing keys the first time it runs, and they stay in the database. Browsers show reminders through `docs/sw.js`. iPhones need Heave on the Home Screen first.
+
+## Player alerts
+Run `supabase/alerts.sql` after `supabase/injuries.sql`, then deploy `functions/remind` again. It adds two reminders with their own switches: a starter reaching 40 fantasy points (once per game, three a day at most, none after 11 PM Eastern) and a 9 AM Eastern update. Season leagues only. It also puts an emoji in front of every reminder (`reminder_emoji`, by the first word of its `ref`). Big games can only be as quick as the live scores, which slow down to save calls on a busy night.
 
 ## Chat and recap
 
@@ -147,6 +152,10 @@ Then run `supabase/lock-in-fixes.sql`, which corrects several functions from `lo
 
 ## Owner page
 Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
+
+Run `supabase/speed.sql` after `supabase/owner.sql`. It makes projections quicker to look up, with the same answers.
+
+`docs/quick.js` keeps the last answers from the database, so pages open right away and then update if something changed. Every read goes through `q` in `docs/app.js`. A new database function that only reads should be added to `QUICK_RPCS`; any other call makes the next page wait for fresh answers. `docs/nav.js` slides pages in and remembers how far down each one was.
 
 ## Mock draft
 `#mock` (`docs/mock.js`) runs the real draft room against robots. Everything happens in the browser, so it needs no account and saves nothing to the database.
