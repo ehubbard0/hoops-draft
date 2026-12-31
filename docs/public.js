@@ -5,7 +5,7 @@ const clockTime = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric",
 const draftTime = (at) => `${draftDay(at)} at ${clockTime(at)}`;
 function draftDay(at) {
   const d = new Date(at), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
-  return days === 0 ? (d.getHours() >= 17 ? "tonight" : "today") : days === 1 ? (d.getHours() >= 17 ? "tomorrow night" : "tomorrow") : d.toLocaleDateString([], { weekday: "long" });
+  return days === 0 ? (d.getHours() >= 17 ? "tonight" : "today") : days === 1 ? (d.getHours() >= 17 ? "tomorrow night" : "tomorrow") : d.toLocaleDateString("en-US", days > 6 ? { weekday: "long", month: "short", day: "numeric" } : { weekday: "long" });
 }
 const peopleIn = (n) => (n ? `${n} ${n === 1 ? "person is" : "people are"} in so far.` : "Be the first one in.");
 
@@ -25,13 +25,7 @@ function publicRoom(league, teams, myTeam) {
   ${myTeam ? `<div id="nudge"></div><div class="ctas"><button type="button" class="plain" id="remind">Add to my calendar</button><button type="button" class="plain" id="invite">Invite friends</button></div><p class="plain-links"><a href="#chat/${league.id}">League chat</a><a href="#mock">Practice with a mock draft</a></p>` : user ? `<form id="join"><input name="team" placeholder="Your team name" aria-label="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : `<a class="cta" href="#signup">Create an account to join</a>`}</section>
   <section><h2>Teams (${people} of ${league.max_teams})</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a class="pill small" href="#team/${t.id}">Customize</a>` : ""}${reportTeam(t)}</h3>`).join("")}${people < league.max_teams ? `<p class="dim">Robots take the ${count(league.max_teams - people, "empty spot")} if nobody else joins.</p>` : ""}</section>
   <section><h2>Good to know</h2><ul class="adds"><li>If you miss the draft, Heave picks good players for you.</li><li>Your first week starts the Monday after the draft.</li><li>Trades have to be close in projected points.</li><li>If you don't open Heave for two weeks, a robot takes over your team.</li></ul>${myTeam ? `<button type="button" class="plain" id="leave">Leave this league</button>` : ""}</section>`;
-  const paint = () => {
-    const el = $("until"); if (!el) return clearInterval(draft.tick);
-    const s = (new Date(league.drafts_at) - Date.now()) / 1000;
-    el.textContent = s > 0 ? clockText(s) : "Any second now";
-  };
-  paint();
-  clearInterval(draft.tick); draft.tick = setInterval(paint, 1000);
+  countTo(league.drafts_at);
   if (myTeam) {
     $("invite").onclick = () => inviteSheet(league);
     remindMe($("nudge"), "We'll remind you 15 minutes before.");
@@ -42,6 +36,16 @@ function publicRoom(league, teams, myTeam) {
     };
   }
   onSubmit("join", async (v) => { await q(sb.rpc("join_league", { p_league: league.id, p_team: v.team })); forgetShell(); render(); });
+}
+
+// Count down to a draft, second by second. Days away, the hours are enough.
+function countTo(at) {
+  const paint = () => {
+    const el = $("until"); if (!el) return clearInterval(draft.tick);
+    const s = (new Date(at) - Date.now()) / 1000, days = Math.floor(s / 86400);
+    el.textContent = s <= 0 ? "Any second now" : days ? `${count(days, "day")}, ${count(Math.floor((s % 86400) / 3600), "hour")}` : clockText(s);
+  };
+  clearInterval(draft.tick); draft.tick = setInterval(paint, 1000); paint();
 }
 
 // A calendar event for the draft, with a reminder 10 minutes before.

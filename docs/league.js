@@ -43,6 +43,13 @@ function streak(s, t) {
   return `<span class="${last}">${STREAK[last]} ${n}</span>`;
 }
 
+// My place after each week as a line, once there are two weeks to connect.
+function climbLine(places, size) {
+  if (places.length < 2) return "";
+  const path = places.map((n, i) => `${i ? "L" : "M"}${(4 + 192 * i / (places.length - 1)).toFixed(1)} ${(6 + 48 * (n - 1) / Math.max(1, size - 1)).toFixed(1)}`).join("");
+  return `<div class="climb"><svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg><p><span>Week 1: ${nth(places[0])}</span><span>Week ${places.length}: ${nth(places.at(-1))}</span></p></div>`;
+}
+
 async function leagueHome(league, teams, s, myTeam) {
   const id = league.id, now = Math.min(s.w, s.total - 1), offers = shell.offers.filter((o) => o.league_id === id).length, cut = s.rounds === 2 ? 4 : 2;
   const rows = await q(sb.from("player_week_scores").select("team_id, player_id, points, games").eq("league_id", id));
@@ -58,7 +65,7 @@ async function leagueHome(league, teams, s, myTeam) {
     const edge = s.seeds[cut - 1], behind = edge ? s.rec.get(edge.id).w - r.w : 0;
     const chase = !s.rounds || s.w >= s.regular || !s.w ? "" : place <= cut ? "You're in a playoff spot right now." : behind > 0 ? `You're ${count(behind, "win")} behind the last playoff spot.` : "You're tied for the last playoff spot, but behind on points.";
     const a = s.pts(myTeam, now), b = foe ? s.pts(foe, now) : 0;
-    mine = `<section class="spot"><h2>Your team</h2><div class="tiles three"><div><b>${s.w ? nth(place) : "-"}</b>of ${teams.length} teams</div><div><b>${recordText(r)}</b>record</div><div><b>${streak(s, myTeam)}</b>streak</div></div>
+    mine = `<section class="spot"><h2>Your team</h2><div class="tiles three"><div><b>${s.w ? nth(place) : "-"}</b>of ${teams.length} teams</div><div><b>${recordText(r)}</b>record</div><div><b>${streak(s, myTeam)}</b>streak</div></div>${climbLine(climb(s, teams, myTeam), teams.length)}
       ${chase ? `<p>${chase}</p>` : ""}<p>${foe ? `This week: ${a === b ? "tied" : a > b ? "winning" : "losing"} ${a.toFixed(1)} to ${b.toFixed(1)} against <b>${esc(foe.name)}</b>. <a href="#league-${id}">See the matchup</a>` : pair ? "You have this week off." : ""}</p></section>`;
   }
   const line = (t, i) => `<tr class="${t === myTeam ? "me" : ""}${s.rounds && i === cut - 1 && i < teams.length - 1 ? " cut" : ""}"><td><a href="#table/${id}/schedule/${t.id}"><span class="seed${s.rounds && i < cut ? " in" : ""}">${i + 1}</span>${teamTag(t)}</a></td><td>${recordText(s.rec.get(t.id))}</td><td class="run">${streak(s, t)}</td><td>${s.w || s.pts(t, 0) ? s.all(t).toFixed(1) : "-"}</td></tr>`;
@@ -71,10 +78,11 @@ async function leagueHome(league, teams, s, myTeam) {
   ${pairs.length && !s.over ? `<section><h2>This week's games</h2><div class="minis">${pairs.map((m) => miniMatch(`#match/${id}/${now}/${(m[0] || m[1]).id}`, m[0] || m[1], m[0] ? m[1] : null, (t) => s.pts(t, now), m[2])).join("")}</div></section>` : ""}
   ${s.w ? `<a class="recap-row" href="#recap/${id}"><span><b>${weekName(s, Math.min(s.w, s.total) - 1)} recap</b><small>Who won, who starred and who sat the wrong player</small></span>${icon("next")}</a>` : ""}
   ${leaders.length ? `<section><h2>Top players</h2><p class="dim">Points earned for their team here this season.</p><ol class="stars">${leaders.map((x) => { const p = people.get(x.player_id); return `<li>${playerLink(p, x.player_id, colors, `<small>${schoolSpot(p)}</small><small>${esc(teams.find((t) => t.id === x.team_id)?.name)}, ${count(x.games, "game")}</small>`)}<strong>${x.points.toFixed(1)}</strong></li>`; }).join("")}</ol></section>` : ""}
-  <details class="fold rules"><summary>How this league works</summary><ul>${leagueRules(league, teams, s, cut).map((x) => `<li>${x}</li>`).join("")}</ul><p><a class="pill" href="#help">How to play</a></p>${reportLeague(league)}</details>`;
+  <details class="fold rules"><summary>How this league works</summary><ul>${leagueRules(league, teams, s, cut).map((x) => `<li>${x}</li>`).join("")}</ul><p><a class="pill" href="#help">How to play</a></p>${reportLeague(league)}</details>${league.owner === user?.id && !league.is_public ? `<a class="recap-row" href="#rules/${id}"><span><b>Run the league</b><small>Pickups, trades, and who's in it</small></span>${icon("next")}</a>` : ""}`;
 }
 function leagueRules(l, teams, s, cut) {
   const boss = teams.find((t) => t.user_id && t.user_id === l.owner);
+  if (customizable(l)) return [...lockInRules(l, teams.length, s.rounds ? cut : 0), boss ? `${esc(boss.name)} runs this league.` : ""].filter(Boolean);
   return [
     `${teams.length} teams, ${l.roster_size} players each.`,
     ...(l.lock_in ? ["Start 3 guards, 3 forwards or centers, and 1 of any position.", "One game from each starter counts: the one you lock in, or the last one they played.", "Your captain's score is worth 1.5 times.", "4 adds a week. Dropped players wait a day for claims.", "One IR spot, for someone who missed their team's last two games."] : l.lineup ? [`Pick five starters a day. Your first ${STARTS} starts each week count.`, "Your captain earns 1.5 times the points."] : ["Your best 5 players each week count."]),
