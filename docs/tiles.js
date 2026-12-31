@@ -48,7 +48,7 @@ function scoreTile(c) {
   const { a, b, x, y, when, under } = c.game, [glowA, litA, glowB, litB] = matchLights(a, b);
   const side = (t, n, note) => `<span><i>${teamLogo(t)}<b>${esc(t.name)}${note && !/^0-0/.test(note) ? `<small>${note}</small>` : ""}</b></i><strong>${n.toFixed(1)}</strong></span>`;
   return `<a class="tile t-score w4" href="#league-${c.team.league_id}" style="--glow:${glowA};--lit:${litA};--glow2:${glowB};--lit2:${litB}"><span class="tile-top"><b>${esc(c.team.leagues.name)}</b><small>${when}</small></span><span class="sides">${side(a, x, under[0])}${side(b, y, under[1])}</span>
-  ${x + y ? `<span class="odds-bar" aria-hidden="true"><i style="width:${(100 * x / (x + y)).toFixed(1)}%"></i></span>` : ""}<span class="t-odds" id="chance">${chanceHtml()}</span>
+  ${x + y ? `<span class="odds-bar" aria-hidden="true"><i style="width:${(100 * x / (x + y)).toFixed(1)}%"></i></span>` : ""}${easternDay() < c.game.from ? "" : `<span class="t-odds" id="chance">${chanceHtml()}</span>`}
   <span class="tile-top"><b>${upDown(c)}</b><small>${gameTime(c.game)}</small></span></a>`;
 }
 // The same odds as the Matchup page.
