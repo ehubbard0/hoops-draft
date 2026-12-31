@@ -11,7 +11,14 @@ const sb = cfg.url && cfg.key ? supabase.createClient(cfg.url, cfg.key) : null;
 let user = null, search = "", timer = null, run = 0, lastPage = "home";
 
 function say(text) { $("msg").textContent = text || ""; $("msg").hidden = !text; if (text) $("msg").scrollIntoView({ block: "nearest" }); }
-async function q(promise) { const { data, error } = await promise; if (error) throw error; return data; }
+// Reads may answer from what we already have (see quick.js). Changes always go to the database.
+async function q(promise) {
+  const kind = quickKind(promise);
+  if (kind === "read") return quickRead(promise);
+  const { data, error } = await (kind === "change" ? quickChange(promise) : promise);
+  if (error) throw error;
+  return data;
+}
 function table(head, rows) {
   return `<div class="scroll"><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows
     .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
@@ -255,6 +262,8 @@ async function render() {
   paintShell(hash);
   refreshShell(hash);
   countVisit(hash).catch(() => {});
+  const { league: inside } = place(hash);
+  if (inside && !hurt.at) leagueFirst(inside).catch(() => {}); // the first page asks for its league while the injury list loads
   await hurtReady();
   if (me !== run) return;
   const { tab } = place(hash);
@@ -288,14 +297,15 @@ async function render() {
     else if (hash.startsWith("player-")) await playerView(Number(hash.slice(7)), me);
     else if (hash in MODES) await lobby(hash, me);
     else await homeView(me);
-  } catch (err) { say(err.message); }
+  } catch (err) { if (me === run) say(err.message); }
+  if (me === run) { navShow(); quickAhead(); }
 }
 render.later = () => { timer = setTimeout(() => (document.activeElement?.tagName === "INPUT" || $("sheet") ? render.later() : render()), 8000); };
 
 addEventListener("hashchange", (e) => {
   say("");
   $("sheet")?.close();
-  scrollTo(0, 0);
+  navStart();
   const { tab } = place(location.hash.slice(1));
   if (tab !== "players") carry.drop = null;
   if (tab !== "trades") carry.trade = null;
@@ -309,10 +319,13 @@ if (sb) sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") setTimeout(() => (location.hash = "newpassword"), 0);
   const next = session?.user || null, changed = next?.id !== user?.id;
   user = next;
+  if (changed) quickFor(user?.id || "");
   if (changed) Object.assign(shell, { mine: null, cards: null, busy: null, offers: [], unread: new Map(), at: 0 });
   if (user) setTimeout(() => { afterSignIn(); stillHere(); }, 0);
   if (changed) setTimeout(render, 0);
 });
+user = lastUser();
+quickLoad(user?.id || "");
 render();
 // If the first page never arrives, say so instead of loading forever.
 setTimeout(() => {
