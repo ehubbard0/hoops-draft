@@ -596,6 +596,23 @@ body.manager main{max-width:1040px}#top .tag{margin-left:-14px}.desk-back{paddin
   #five .spots .spot-row{padding:12px 12px 12px 0}#five .spots .spot-row:has(.from){grid-template-columns:44px minmax(0,1fr) auto;gap:12px}#five .spots .spot-row .badge{width:44px;height:45px}
   #five .spots .spot-row:has(.from)>span>b{font-size:17px}#five .spots .from{font-size:14px}#five .spots .spot-row .when{font-size:13px}#five .spots .spot-row>strong:not(.go){font:800 26px/1 var(--head);font-stretch:75%}#five .spots .spot-row>strong small{margin-top:4px;font-stretch:100%}
   #five .picked .stat-row{grid-template-columns:repeat(6,minmax(0,1fr));padding:4px 12px 12px 52px}#five .picked .stat-row i{grid-column:1/-1;text-align:left;margin-bottom:4px}#five .picked .stat-row b::before{content:attr(data-stat);display:block;font:400 12px/1.4 var(--head);font-stretch:100%;color:var(--dim)}}
+/* My team on a phone, above the list: one line for the plan, one for how many are locked in, and no tip once they've made a swap. */
+#plan .brief{display:none}
+@media(max-width:639px){#plan .wide,#plan .plan-next p>b,#plan .pips~span .wide{display:none}#plan span.brief{display:inline}#plan p.brief{display:block;color:var(--ink)}
+  #plan .plan-next{flex-wrap:nowrap;gap:12px;margin:10px 0 2px;padding:6px 6px 6px 14px;border-radius:14px}#plan .plan-next p{flex:1 1 0;min-width:0;line-height:1.25}#plan .plan-next p span{margin:0;color:var(--ink);font-size:15px}#plan .plan-next p span b{display:inline;font-size:15px}#plan .plan-next .actions a{min-height:44px;padding:6px 14px;align-content:center;font-size:15px;white-space:nowrap}
+  #plan .starts{margin:0}.squad-head+.team-links{margin:12px 0 10px}
+  #saved.quiet{display:none}#saved.quiet:is(.asking,.note){display:block;position:fixed;z-index:4;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));translate:-50% 0;width:max-content;max-width:calc(100vw - 32px);margin:0;background:var(--ink);color:var(--on);font-weight:600;pointer-events:none}
+  #saved.quiet.note{animation:note-out .3s 2.5s both}}
+@keyframes note-out{to{opacity:0;visibility:hidden}}
+/* A locked-in score: a lighter row, and the points on a white plate with a closed lock. A fresh lock snaps shut in half a second. */
+.spots .sealed{position:relative;background:linear-gradient(90deg,#4a4f5a,#363a43)}.sealed .pos.shut,.sealed .spot-row small{color:var(--ink)}
+#five .spots .sealed .spot-row>strong:not(.go){padding:7px 10px 6px;border-radius:10px;background:var(--ink);color:var(--on);text-align:center}#five .spots .sealed .spot-row>strong:not(.go) small{color:var(--on);font-weight:700}
+.sealed .pos.shut svg{width:24px;height:24px;stroke-width:3}
+.snap::before{content:"";position:absolute;inset:0;background:var(--ink);transform-origin:right;animation:seal-wipe .5s var(--since) both cubic-bezier(.3,0,.2,1);pointer-events:none}
+#five .snap .spot-row>strong{animation:seal-plate .5s var(--since) both}.snap .pos.shut svg{animation:seal-lock .5s var(--since) both}
+@keyframes seal-wipe{0%{clip-path:inset(0 100% 0 0)}45%{clip-path:inset(0)}100%{clip-path:inset(0 0 0 100%)}}
+@keyframes seal-plate{0%,45%{scale:.6;opacity:0}75%{scale:1.18;opacity:1}100%{scale:1}}
+@keyframes seal-lock{0%,45%{translate:0 -10px;opacity:0}80%{translate:0 2px;opacity:1}100%{translate:0}}
 /* Send feedback, the first-week question, and the manager's list */
 #sheet>#words{display:grid;gap:14px;margin-top:14px}#words>*{margin:0}#words .more{display:grid;gap:6px;font-weight:600}#words>button{justify-self:start}
 .picks button.row{width:100%;border:0;background:none;font:inherit;text-align:left}

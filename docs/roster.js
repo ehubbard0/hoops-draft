@@ -35,6 +35,9 @@ function statRow({ game, when, live, avg }) {
 }
 const seasonStats = (ids) => (ids.length ? q(sb.from("scouting").select("id, missed, games, mins, pts, reb, ast, stl, blk").in("id", ids)) : []);
 
+// How long the snap of a fresh lock lasts, in ms. The list redraws while it saves, so the snap picks up where it was.
+const SNAP = 500;
+
 // Draws the five spots and the bench into `box` and handles the taps: tap a player, then who they trade places with.
 //   five()            the five players starting now
 //   ok(list)          whether a set of starters is allowed
@@ -48,6 +51,8 @@ const seasonStats = (ids) => (ids.length ? q(sb.from("scouting").select("id, mis
 //   stats(p)          their row of stats. With it, each spot also gets a position button that lists who can play there
 //   under(p)          an extra line below a player, like a button
 //   details(p)        opens their card, if it isn't the usual one
+//   sealed(p)         a locked-in score, so the row stands out. Returns how long ago it was locked in ms, or null if it isn't
+//   quiet()           true once they know the page: on a phone the tip at the top goes away, and notes float above the bottom bar
 //   finder            a link to free agents, for an open spot nobody can fill
 //   still             true for practice players, who have no page to open
 //   setCaptain(p), canCaptain(p), captain()   only in games with a captain
@@ -81,8 +86,8 @@ function rosterList(box, o) {
     });
   };
   const row = (p, spot) => {
-    const [n, label] = o.value(p), picked = p === pick, ready = pairs(p);
-    return `<li class="${o.stats ? "with-pos " : ""}${picked ? "picked" : ready ? "ready" : pick ? "off" : ""}${o.idle?.(p) ? " idle" : ""}">${o.stats ? position(p, spot) : ""}<button type="button" class="spot-row" data-p="${Number(p.id)}" aria-pressed="${picked}">
+    const [n, label] = o.value(p), picked = p === pick, ready = pairs(p), since = o.sealed?.(p) ?? null, snap = since !== null && since < SNAP;
+    return `<li class="${o.stats ? "with-pos " : ""}${picked ? "picked" : ready ? "ready" : pick ? "off" : ""}${o.idle?.(p) ? " idle" : ""}${since !== null ? " sealed" : ""}${snap ? " snap" : ""}"${snap ? ` style="--since:-${Math.round(since)}ms"` : ""}>${o.stats ? position(p, spot) : ""}<button type="button" class="spot-row" data-p="${Number(p.id)}" aria-pressed="${picked}">
       ${o.stats ? "" : `<i class="spot">${spot}</i>`}${badge({ ...p, form: o.look?.(p)?.form }, o.colors)}<span><b>${esc(p.name)}</b>${o.captain?.() === p ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(p))}${o.still ? "" : hurtTag(p.id)}${fromLine(p, !o.stats && o.look?.(p)?.style)}<small class="when">${o.brief ? `<span class="wide">${o.status(p)}</span><span class="brief">${picked ? o.status(p) : o.brief(p)}</span>` : o.status(p)}</small></span>
       ${ready ? `<strong class="go">Swap</strong>` : `<strong>${n}<small>${locked(p) ? o.lockedLabel || "Locked" : label}</small></strong>`}</button>${o.stats?.(p) || ""}${o.under?.(p) || ""}${picked ? `<div class="row-buttons">
       ${!on(p) && o.five().length < spots.length && allowed(p, null) ? `<button type="button" data-do="start">Start</button>` : ""}${on(p) && o.sit ? `<button type="button" class="plain" data-do="sit">Bench</button>` : ""}
@@ -92,7 +97,7 @@ function rosterList(box, o) {
     const five = o.five(), bench = o.players().filter((p) => !five.includes(p));
     if (pick && !o.players().includes(pick)) pick = null;
     const some = pick && o.players().some(pairs);
-    box.innerHTML = `<p class="tip" id="saved" role="status">${pick ? (some ? `Tap who trades places with <b>${esc(lastName(pick.name))}</b>.` : `Nobody can trade places with <b>${esc(lastName(pick.name))}</b> right now.`) : note || o.tip()}</p>
+    box.innerHTML = `<p class="tip${o.quiet?.() ? ` quiet${pick ? " asking" : note ? " note" : ""}` : ""}" id="saved" role="status">${pick ? (some ? `Tap who trades places with <b>${esc(lastName(pick.name))}</b>.` : `Nobody can trade places with <b>${esc(lastName(pick.name))}</b> right now.`) : note || o.tip()}</p>
     <ul class="spots">${o.stats ? statHead : ""}${seat(five, spots).map((p, i) => { const spot = o.anyone ? i + 1 : labels[i];
       return p ? row(p, spot) : o.stats ? `<li class="with-pos">${o.shut?.() ? `<span class="pos shut">${icon("lock")}${spot}</span>` : position(null, spot, i)}<span class="spot-row"><span class="dim">Open spot</span></span></li>` : `<li class="open-spot"><span class="spot-row"><i class="spot">${spot}</i><span class="dim">Open spot</span></span></li>`; }).join("")}</ul>
     <h2 class="part">Bench</h2><ul class="spots">${o.stats && bench.length ? statHead : ""}${bench.map((p) => row(p, "")).join("") || `<li class="dim">${o.empty || "Nobody on the bench."}</li>`}</ul>`;

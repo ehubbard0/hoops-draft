@@ -161,11 +161,11 @@ async function lockView(league, teams, team, today, me) {
   const weekPlan = () => planName(season(league, teams, totals));
   let plan = null;
   const planLine = () => {
-    const box = (text, go) => `<div class="next-step plan-next${go ? "" : " set"}"><p><b>${weekPlan()}</b><span>${text}</span></p><span class="actions"><a class="${go ? "cta" : "btn alt"}" href="#plan/${id}">See the plan</a></span></div>`;
+    const box = (text, go, short = text, all = "See the plan") => `<div class="next-step plan-next${go ? "" : " set"}"><p><b>${weekPlan()}</b><span class="wide">${text}</span><span class="brief">${short}</span></p><span class="actions"><a class="${go ? "cta" : "btn alt"}" href="#plan/${id}"><span class="wide">See the plan</span><span class="brief">${all}</span></a></span></div>`;
     if (!plan) return box("Checking for moves...");
     if (plan === "none") return box("Who to start, your captain and scores worth locking in.");
-    const n = plan.moves.length;
-    return n ? box(`${n > 1 ? `${n} things to do. First: ` : "Next: "}${lowerFirst(planWords(plan, plan.moves[0]).title)}`, true) : box(roster().some(canLock) ? "Nothing to do. Your scores so far are worth waiting on." : "Nothing to do right now.");
+    const n = plan.moves.length, first = n && lowerFirst(planWords(plan, plan.moves[0]).title);
+    return n ? box(`${n > 1 ? `${n} things to do. First: ` : "Next: "}${first}`, true, `<b>Next:</b> ${first}`, n > 1 ? `See all ${n}` : "See the plan") : box(roster().some(canLock) ? "Nothing to do. Your scores so far are worth waiting on." : "Nothing to do right now.");
   };
   let asked = 0;
   const askPlan = async () => {
@@ -202,11 +202,12 @@ async function lockView(league, teams, team, today, me) {
 
   const top = () => {
     const told = $("plan").querySelector(".starts")?.open, five = starters(), safe = five.filter((p) => spot(p).locked).length, has = five.filter((p) => !spot(p).locked && fp(p) !== null).length, left = five.filter((p) => fp(p) === null && (spot(p).togo || spot(p).playing)).length;
+    const more = `${has ? `, ${has} with a score` : ""}${left ? `, ${left} yet to play` : ""}`;
     const plan = season(league, teams, totals), foe = plan.over ? null : plan.pairs(plan.w)?.find((m) => m.includes(team))?.slice(0, 2).find((x) => x && x !== team);
     $("score").innerHTML = league.starts_on > today ? `Your first week starts ${shortDate(day(league.starts_on))}.` : foe ? `<a class="team-game" href="#league-${id}"><b>${plan.pts(team, plan.w).toFixed(1)}</b> to ${plan.pts(foe, plan.w).toFixed(1)} vs ${esc(foe.name)}</a>` : "No opponent this week.";
         $("plan").innerHTML = `${planLine()}
-    <details class="starts"${told ? " open" : ""}><summary><span class="pips" aria-hidden="true">${Array.from({ length: size }, (_, i) => `<i class="${i < safe ? "used" : i < safe + has ? "set" : ""}"></i>`).join("")}</span><span><b>${safe} of ${size}</b> locked in${has ? `, ${has} with a score` : ""}${left ? `, ${left} yet to play` : ""}</span><i class="why-mark" aria-label="How does locking work?">?</i></summary>
-    <p>One game from each starter counts this week. After a game, lock the score in to keep it, or wait for their next game. Once that game tips off, the old score is gone. If you never lock, their last game counts. Benching someone who played gives up their score.</p></details>`;
+    <details class="starts"${told ? " open" : ""}><summary><span class="pips" aria-hidden="true">${Array.from({ length: size }, (_, i) => `<i class="${i < safe ? "used" : i < safe + has ? "set" : ""}"></i>`).join("")}</span><span><b>${safe} of ${size}</b> locked in<span class="wide">${more}</span></span><i class="why-mark" aria-label="How does locking work?">?</i></summary>
+    ${more ? `<p class="brief">${esc(more.slice(2))}.</p>` : ""}<p>One game from each starter counts this week. After a game, lock the score in to keep it, or wait for their next game. Once that game tips off, the old score is gone. If you never lock, their last game counts. Benching someone who played gives up their score.</p></details>`;
   };
   $("app").innerHTML = `<div class="squad-head">${teamLogo(team, true)}<div><h1 class="small">${esc(team.name)}</h1><p id="score"></p></div></div>
   ${teamLinks(team, id)}
@@ -230,6 +231,7 @@ async function lockView(league, teams, team, today, me) {
     return queue;
   };
   const swap = (comes, sits) => {
+    remember("swapped");
     // Only say we're sure if we asked. If their game began after this page loaded, the database stops it and the page catches up.
     const act = (sure) => {
       if (sits) Object.assign(spot(sits), { starting: false, fp: null, ready: false });
@@ -242,8 +244,10 @@ async function lockView(league, teams, team, today, me) {
     draw();
   };
   const facts = (p) => ({ league, scale, fp: fp(p), k: boost(p), left: left(p), togo: spot(p).togo, next_at: spot(p).next_at, game_id: spot(p).game_id, next: next(p) });
+  const fresh = new Map(); // scores locked in just now, and when
   const lock = (p) => lockSheet(p, facts(p), (points) => {
     const s = spot(p), game = s.game_id;
+    if (!calm) fresh.set(p.id, Date.now());
     Object.assign(s, { locked: true, ready: false });
     send(() => q(sb.rpc("lock_score", { p_league: id, p_player: p.id, p_game: game })), `Locked in. ${name(p)}'s ${points} is safe.`);
   });
@@ -275,7 +279,8 @@ async function lockView(league, teams, team, today, me) {
   }
   paint = rosterList($("five"), {
     colors, spots: spotsOf(league), labels: labelsOf(league), ok: fits, under, details, captain: leader, look: (p) => looks.get(p.id), stats,
-    players: () => roster().sort((a, b) => !!spot(b).togo - !!spot(a).togo), five: starters, locked: (p) => spot(p).locked,
+    players: () => roster().sort((a, b) => !!spot(b).togo - !!spot(a).togo), five: starters, locked: (p) => spot(p).locked, quiet: () => recall("swapped"),
+    sealed: (p) => (spot(p).locked ? Date.now() - (fresh.get(p.id) || 0) : null),
     finder: `<a class="btn" href="#players/${id}">Find players</a>`,
     tip: () => "Tap a position to swap, or a player for more.",
     idle: (p) => !spot(p).togo && !spot(p).playing && fp(p) === null, status, brief,
