@@ -85,7 +85,7 @@ async function draftRoom(league, teams, picks, me, desk = null) {
     : `<p class="dim">Tap a star to line up players you want. If your clock runs out, you get the first one left.</p>`}`;
 
   const count = (k) => mine.filter((p) => POSITIONS[k][1].includes(p.players.position)).length;
-  const teamHtml = `<h2>My team <small>${mine.length}/${league.roster_size}</small></h2><p class="dim">Guards ${count("g")}, forwards ${count("f")}, centers ${count("c")}.${league.lock_in ? ` You start ${spotWords(league)}.` : league.lineup ? " Each day you start 2 guards, 2 forwards or centers, and 1 of any position." : " Each weekend you start 5, at any position."}</p>
+  const teamHtml = `<h2>My team <small>${mine.length}/${league.roster_size}</small></h2><p class="dim">Guards ${count("g")}, forwards ${count("f")}, centers ${count("c")}.${league.mode === "season" ? ` You start ${spotWords(league)}.` : " Each weekend you start 5, at any position."}</p>
     <ol class="squad">${Array.from({ length: league.roster_size }, (_, i) => (mine[i] ? `<li>${who(mine[i].players, Number(mine[i].player_id), where(mine[i].players))}</li>` : `<li class="open"><span>${i + 1}</span>Open spot</li>`)).join("")}</ol>`;
 
   const board = `<div class="scroll"><table class="wall"><tr><th>Rd</th>${teams.map((t) => `<th class="${t === myTeam ? "me" : ""}">${teamTag(t)}</th>`).join("")}</tr>${Array.from({ length: league.roster_size }, (_, r) =>

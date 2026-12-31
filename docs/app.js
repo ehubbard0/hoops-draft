@@ -4,8 +4,8 @@ const MODES = {
   season: ["Lock-In", "Draft 11 players and start 7. One game from each starter counts, and you choose when to lock it in. Face a new team every week. Playoffs end March 14, during conference tournament week."],
   takeover: ["Takeover", "The March game. 8 teams draft 8 tournament players each. Beat a friend over a weekend and you take their players, and they join your side."],
 };
-// Leagues made before lineups keep the rules they started with.
-const rules = (l) => (l.lock_in ? ["Lock-In", `Draft ${l.roster_size} players and start ${starterCount(l)}. One game from each starter counts, and you choose when to lock it in. Face a new team every week. The season ends ${shortDate(day(lastDayOf(l)))}.`] : l.mode === "season" && !l.lineup ? ["Season Draft", "Draft 8 players. Each Monday to Sunday, your best 5 count. Weekly matchups through March 14."] : l.mode === "season" ? ["Starting Five", "Draft 10 players. Set your five each day, and your first 10 starts of the week count."] : MODES[l.mode]);
+// What a league is called and how it works. Season leagues can have their own sizes and dates.
+const rules = (l) => (l.mode === "season" ? ["Lock-In", `Draft ${l.roster_size} players and start ${starterCount(l)}. One game from each starter counts, and you choose when to lock it in. Face a new team every week. The season ends ${shortDate(day(lastDayOf(l)))}.`] : MODES[l.mode]);
 const cfg = window.CONFIG || {};
 const sb = cfg.url && cfg.key ? supabase.createClient(cfg.url, cfg.key) : null;
 let user = null, search = "", timer = null, run = 0, lastPage = "home";
@@ -142,13 +142,13 @@ function matchups(teams, w) {
 }
 const day = (s) => Date.parse(s + "T12:00:00Z");
 
-// Records so far, the week being played, and who plays whom. Lineup leagues end with playoffs:
+// Records so far, the week being played, and who plays whom. Seasons end with playoffs:
 // the top 4 over two weeks, or just the top 2 in a small league, a short season or a league that picked that.
 function season(league, teams, scores) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const WEEK = 7 * 864e5, first = day(league.starts_on), end = day(lastDayOf(league));
   const total = Math.max(0, Math.floor((end - first) / WEEK) + 1);
-  const rounds = !league.lineup || total < 2 ? 0 : teams.length >= 4 && total >= 3 && playoffTeams(league) === 4 ? 2 : 1, regular = total - rounds;
+  const rounds = total < 2 ? 0 : teams.length >= 4 && total >= 3 && playoffTeams(league) === 4 ? 2 : 1, regular = total - rounds;
   const pts = (t, w) => Number(scores.find((s) => s.team_id === t.id && day(s.week) === first + w * WEEK)?.points || 0);
   const all = (t) => scores.filter((s) => s.team_id === t.id && day(s.week) < first + regular * WEEK).reduce((n, s) => n + Number(s.points), 0);
   const rec = new Map(teams.map((t) => [t.id, { w: 0, l: 0, t: 0 }]));
@@ -162,7 +162,7 @@ function season(league, teams, scores) {
       rec.get(b.id)[d < 0 ? "w" : d > 0 ? "l" : "t"]++;
     }
   }
-  const seeds = teams.slice().sort((a, b) => rec.get(b.id).w - rec.get(a.id).w || (league.lineup ? rec.get(b.id).t - rec.get(a.id).t : 0) || all(b) - all(a));
+  const seeds = teams.slice().sort((a, b) => rec.get(b.id).w - rec.get(a.id).w || rec.get(b.id).t - rec.get(a.id).t || all(b) - all(a));
   // The better seed comes first and wins a tie.
   const ranked = (list) => list.sort((a, b) => seeds.indexOf(a) - seeds.indexOf(b));
   const winner = ([a, b], k) => (pts(b, k) > pts(a, k) ? b : a);

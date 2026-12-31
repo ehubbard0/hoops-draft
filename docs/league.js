@@ -78,7 +78,7 @@ function leagueRules(l, teams, s, cut) {
   if (customizable(l)) return [...lockInRules(l, teams.length, s.rounds ? cut : 0), boss ? `${esc(boss.name)} runs this league.` : ""].filter(Boolean);
   return [
     `${teams.length} teams, ${l.roster_size} players each.`,
-    ...(l.lock_in ? ["Start 3 guards, 3 forwards or centers, and 1 of any position.", "One game from each starter counts: the one you lock in, or the last one they played.", "Your captain's score is worth 1.5 times.", "4 adds a week. Dropped players wait a day for claims.", "One IR spot, for someone who missed their team's last two games."] : l.lineup ? [`Pick five starters a day. Your first ${STARTS} starts each week count.`, "Your captain earns 1.5 times the points."] : ["Your best 5 players each week count."]),
+    "Start 3 guards, 3 forwards or centers, and 1 of any position.", "One game from each starter counts: the one you lock in, or the last one they played.", "Your captain's score is worth 1.5 times.", "4 adds a week. Dropped players wait a day for claims.", "One IR spot, for someone who missed their team's last two games.",
     "Weeks run Monday to Sunday. The team with more points wins.",
     s.rounds ? `The top ${cut} play for the title, ending ${shortDate(s.end)}.` : `The season ends ${shortDate(s.end)}.`,
     l.is_public ? "Heave runs this league. Trades have to be close in value." : boss ? `${esc(boss.name)} runs this league.` : "",

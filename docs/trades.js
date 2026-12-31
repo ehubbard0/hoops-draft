@@ -20,11 +20,11 @@ async function tradesView(id, withTeam, me) {
   const team = (x) => teams.find((t) => t.id === x);
   const players = await tradePlayers([...new Set([...spots.map((s) => s.player_id), ...tradeIds(trades)])], league);
   const colors = await teamColors([...players.values()]);
-  // In a Lock-In league, a starter's points this week leave with them.
-  const [standing, captains] = league.lock_in ? await Promise.all([
+  // A starter's points this week leave with them.
+  const [standing, captains] = await Promise.all([
     q(sb.rpc("spots_now", { p_league: id })),
     q(sb.from("captains").select("week, player_id").eq("team_id", mine.id).lte("week", mondayOf(easternDay())).order("week", { ascending: false }).limit(1)),
-  ]) : [[], []];
+  ]);
   const lost = (ids) => { const text = pointsLost(standing.filter((s) => s.team_id === mine.id), ids.map(Number), (x) => players.get(x)?.name || "", (x) => (x === Number(captains[0]?.player_id) ? 1.5 : 1)); return text && `${text} `; };
   if (me !== run) return;
 
@@ -46,11 +46,11 @@ async function tradesView(id, withTeam, me) {
   const sending = mine && players.get(carry.trade);
   $("app").innerHTML = `<p class="narrow-only"><a href="#table/${id}">&larr; League</a></p><h1 class="small">Trades</h1>
   ${open.filter((t) => t.to_team === mine.id).map(offer).join("")}${open.filter((t) => t.from_team === mine.id).map(offer).join("")}
-  ${shut ? `<section><h2>Trades are closed</h2><p>${seasonOver(league) ? "The season is over." : `The last day for trades in this league was ${shortDate(day(league.trades_until))}.`}</p></section>` : `<section><h2>Offer a trade</h2>${sending && !other ? `<p class="tip">Trading <b>${esc(sending.name)}</b>. Pick a team to trade with.</p>` : ""}<p class="dim">Swap 1, 2 or 3 players each way. ${league.lock_in ? "A trade counts right away. Players who are locked in have to wait until Monday." : league.lineup ? "A starter you trade away stops counting the next day, and you can start the player you get from then on." : "Traded players start counting for their new team the next day."} Trades don't use up your adds.${league.trades_until ? ` The last day for trades is ${shortDate(day(league.trades_until))}.` : ""}</p>
+  ${shut ? `<section><h2>Trades are closed</h2><p>${seasonOver(league) ? "The season is over." : `The last day for trades in this league was ${shortDate(day(league.trades_until))}.`}</p></section>` : `<section><h2>Offer a trade</h2>${sending && !other ? `<p class="tip">Trading <b>${esc(sending.name)}</b>. Pick a team to trade with.</p>` : ""}<p class="dim">Swap 1, 2 or 3 players each way. A trade counts right away. Players who are locked in have to wait until Monday. Trades don't use up your adds.${league.trades_until ? ` The last day for trades is ${shortDate(day(league.trades_until))}.` : ""}</p>
   <label class="drop">Trade with<select id="partner"><option value="">Choose a team</option>${others.map((t) => `<option value="${t.id}"${t === other ? " selected" : ""}>${esc(t.name)}${t.is_bot ? " (robot)" : ""}</option>`).join("")}</select></label>
   ${other ? `<form id="offer"><div class="versus"><fieldset><legend>You get</legend>${choices(other, "get")}</fieldset><fieldset><legend>You give</legend>${choices(mine, "give")}</fieldset></div>
     <div class="deal"><span id="deal" role="status"></span><button id="send">Send offer</button></div></form>
-    ${other.is_bot ? `<p class="dim">Robots answer right away. They say yes when the projections don't leave them worse off.${league.lock_in ? " They keep any starter who has already played this week, and count a player who's Out or Inactive as worth nothing to them." : ""}</p>` : ""}` : ""}</section>`}
+    ${other.is_bot ? `<p class="dim">Robots answer right away. They say yes when the projections don't leave them worse off. They keep any starter who has already played this week, and count a player who's Out or Inactive as worth nothing to them.</p>` : ""}` : ""}</section>`}
   ${done.length ? `<section><h2>Completed trades</h2>${done.slice(0, 20).map((t) => tradeLine(t, team, players)).join("")}</section>` : ""}`;
 
   if ($("partner")) $("partner").onchange = (e) => { location.hash = `trades/${id}${e.target.value ? "/" + e.target.value : ""}`; };

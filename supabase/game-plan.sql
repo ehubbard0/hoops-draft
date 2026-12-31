@@ -1,7 +1,7 @@
 -- The weekly game plan (docs/plan.js): Monday's 9 AM update opens it. Run after commissioner.sql. Safe to run again.
 -- As in commissioner.sql, apart from Mondays.
 create or replace function public.morning_words(p_user uuid) returns table (title text, body text, link text) language plpgsql stable security definer set search_path = public as $$
-declare today date := et_now()::date; teams_n int; one uuid; played int; total numeric; star text; high numeric; plays text; n int; m record; move text; spot uuid; go_to uuid; plans int; plan_in uuid;
+declare today date := et_now()::date; teams_n int; one uuid; played int; total numeric; star text; high numeric; plays text; n int; m record; move text; go_to uuid; plans int; plan_in uuid;
 begin
   select count(*), min(l.id::text)::uuid into teams_n, one from teams t join leagues l on l.id = t.league_id
     where t.user_id = p_user and l.status = 'active' and l.mode = 'season' and today between l.starts_on and l.ends_on + 1;
@@ -14,18 +14,13 @@ begin
     from (select distinct s.player_id from starters_on(p_user, today) s) s join players p on p.id = s.player_id join team_games g on g.team = p.team and g.game_date = today
       left join live_games v on v.game_id = g.game_id where coalesce(v.state, '') !~* 'postpone|cancel|abandon') x;
   if n > 3 then plays := plays || ' and ' || n - 3 || ' more'; end if;
-  -- the most urgent thing Lock-In would nudge about, or an open spot in an older league
+  -- the most urgent thing to nudge about
   select k.*, l.id league, l.name league_name into m from lock_needs(p_user) k join teams t on t.id = k.team_id join leagues l on l.id = t.league_id
     where k.next_at > now() order by k.next_at, k.kind, k.player_id limit 1;
   if found then
     go_to := m.league;
     move := case m.kind when 'lock' then 'lock in ' || m.name || '''s ' || round(m.fp, 1)::float8 || ' before ' || short_time(m.next_at) || ' Eastern' else 'start ' || m.name || ', who''s on your bench' end
       || case when teams_n > 1 then ', in ' || m.league_name else '' end || '.';
-  else
-    select o into spot from open_spots(p_user) o order by o limit 1;
-    if spot is not null then
-      select l.id, 'you have room for one more starter today' || case when teams_n > 1 then ' in ' || l.name else '' end || '.' into go_to, move from teams t join leagues l on l.id = t.league_id where t.id = spot;
-    end if;
   end if;
   -- Mondays open the week's game plan. With more than one, Home lists them.
   if extract(isodow from today) = 1 then
@@ -34,7 +29,6 @@ begin
     if plans > 0 then
       return query select case when plans = 1 then 'Your game plan for the week is ready' else 'Your game plans for the week are ready' end,
         concat_ws(' ', 'See who to start, your captain and any pickup worth making.',
-          case when move is not null and not exists (select from leagues where id = go_to and lock_in) then 'Also, ' || move end,
           case when n > 0 then 'Today (Eastern time): ' || plays || '.' end),
         case when plans = 1 then 'plan/' || plan_in else 'home' end;
       return;

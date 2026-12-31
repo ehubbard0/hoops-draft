@@ -86,7 +86,7 @@ async function mockView(me) {
   await loadMock();
   if (me !== run) return;
   if (mockDone()) { leaveDraft(); return mockRecap(me); }
-  await draftRoom({ id: "mock", name: "Mock draft", mode: "season", lineup: true, lock_in: true, roster_size: MOCK_ROUNDS, pick_number: mock.picks.length }, mock.teams, mock.picks, me, mockDesk());
+  await draftRoom({ id: "mock", name: "Mock draft", mode: "season", roster_size: MOCK_ROUNDS, pick_number: mock.picks.length }, mock.teams, mock.picks, me, mockDesk());
 }
 
 function mockSetup() {
