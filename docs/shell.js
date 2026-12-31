@@ -14,6 +14,9 @@ const ICONS = {
   down: '<path d="M6 9.5l6 6 6-6"/>',
   check: '<path d="M5 12.5l5 5 9-11"/>',
   next: '<path d="M9 5l7 7-7 7"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  flag: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>',
+  chart: '<path d="M5 20v-7M12 20V5M19 20v-11"/>',
   edit: '<path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/>',
   lock: '<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -54,6 +57,8 @@ function leagueLogo(l) {
 }
 
 function paintShell(hash) {
+  if (isManager()) return paintDesk(hash);
+  document.body.classList.remove("manager");
   const at = place(hash), mine = shell.mine || [];
   shell.last = at;
   pageLights();
@@ -117,6 +122,7 @@ function paintShell(hash) {
 
 // Bring the menus up to date in the background, at most once a minute.
 async function refreshShell(hash) {
+  if (isManager()) return refreshDesk();
   const who = user?.id, id = place(hash).league, jobs = [];
   if (who && (!shell.mine || Date.now() - shell.at > 60000)) {
     shell.at = Date.now();

@@ -596,3 +596,11 @@ section.gp-step{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 12
 .plan-line{margin:0 0 4px}
 @media(max-width:480px){.gp-swap{margin-left:-46px}}
 @media(min-width:900px){.gp-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;align-items:start}.gp-cols .part:first-child{margin-top:0}}
+
+/* The manager view: lists of rows, wider than the game's pages */
+body.manager main{max-width:1040px}#top .tag{margin-left:-14px}.desk-back{padding:10px 0;font-weight:600}
+.menu-head .tag{font-weight:600}
+.desk-list>a{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 14px;border:1px solid var(--line);border-top-width:0;background:var(--card);color:var(--ink);text-decoration:none}.desk-list>a:first-child{border-top-width:1px;border-radius:var(--r) var(--r) 0 0}.desk-list>a:last-child{border-radius:0 0 var(--r) var(--r)}.desk-list>a:only-child{border-radius:var(--r)}.desk-list>a:hover{background:var(--raise)}
+.desk-list span{min-width:0;overflow-wrap:anywhere}.desk-list>a>span:nth-child(2){flex:1}.desk-list :is(b,small){display:block;line-height:1.35}.desk-list small,.desk-teams small{color:var(--dim);font-size:14px}.desk-list>a>svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--dim);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.desk-facts{text-align:right}.desk-find input{flex:1 1 240px;min-width:0}.desk-teams .teamtag small{display:block;font-weight:400}.manager .needs>a>span:first-child{display:none}.manager .chips [aria-pressed=true]{background:var(--ink);color:var(--on)}
+@media(max-width:699px){.desk-list>a{flex-wrap:wrap;position:relative;padding-right:40px}.desk-facts{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:0 10px;padding-left:54px;text-align:left}.desk-facts b{font-size:14px;line-height:1.5!important}.desk-list>a>svg{position:absolute;right:12px;top:26px}}

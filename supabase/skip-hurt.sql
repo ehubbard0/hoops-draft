@@ -89,3 +89,20 @@ begin
   end loop;
   return made;
 end $$;
+
+-- As in lock-in-fixes.sql, except in Lock-In leagues a hurt player is worth nothing to a robot that's offered one.
+-- Its own hurt players still cost full price, so nobody gets an injured star for a bench player.
+create or replace function public.bot_accepts(p_team uuid, p_gain bigint[], p_lose bigint[]) returns boolean
+language sql stable security definer set search_path = public as $$
+  with size as (select case when l.lock_in then 7 else 5 end n from teams t join leagues l on l.id = t.league_id where t.id = p_team),
+  now_on as (select player_id from roster_spots where team_id = p_team and to_date is null),
+  d as (select id, proj, case when (select n from size) = 7 and id in (select sitting_out()) then 0 else proj end worth, id in (select player_id from now_on) mine,
+      id = any(p_gain) gain, id = any(p_lose) lose
+    from draft_pool where id = any(p_gain) or id in (select player_id from now_on))
+  -- In a Lock-In league, a starter's points leave with them, so a robot keeps anyone who has played this week.
+  select not exists (select 1 from teams t join leagues l on l.id = t.league_id and l.lock_in cross join lateral spots_now(l.id) s
+      where t.id = p_team and s.team_id = p_team and s.player_id = any(p_lose) and s.starting and (s.fp is not null or s.playing))
+    and (select sum(worth) from d where gain) >= (select sum(proj) from d where lose)
+    and (select sum(worth) from (select worth from d where not lose order by worth desc limit (select n from size)) a)
+     >= (select sum(worth) from (select worth from d where mine order by worth desc limit (select n from size)) b)
+$$;
