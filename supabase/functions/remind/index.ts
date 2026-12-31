@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { makeKeys, seal, signature } from "./push.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const LASTS: Record<string, number> = { draft: 1200, lineup: 5400, trades: 86400, hello: 300 }; // seconds a phone that's off can still get it
+const LASTS: Record<string, number> = { draft: 1200, lineup: 5400, trades: 86400, big: 3600, morning: 14400, hello: 300 }; // seconds a phone that's off can still get it
 
 async function rpc(name: string, args: Record<string, unknown>) {
   const { data, error } = await sb.rpc(name, args);

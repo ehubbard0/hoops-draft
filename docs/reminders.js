@@ -1,5 +1,7 @@
 // Reminders on this phone or computer. The database decides what to send; see supabase/reminders.sql.
 const REMINDERS = {
+  big: ["Big games", "When one of your starters hits 40 fantasy points, three a day at most"],
+  morning: ["Morning update", "At 9 AM Eastern: last night, who plays today and one move to make"],
   draft: ["Drafts", "15 minutes before a public draft, when a friends' draft starts, and when it's your pick in a slow one"],
   lineup: ["Your starters", "When a score is worth locking in, when you have a spot to fill, and when a claim goes through"],
   trades: ["Trade offers", "When another team sends you one"],
@@ -59,7 +61,7 @@ async function reminderBox(box) {
   const choices = on || others ? `<div class="picks">${Object.entries(REMINDERS).map(([k, [name, what]]) => `<label class="check"><input type="checkbox" data-remind="${k}"${mine[k] ? " checked" : ""}><span><b>${name}</b><small>${what}</small></span></label>`).join("")}</div>` : "";
   box.innerHTML = `<h2>Reminders</h2>${on ? `<p>On for this ${isApple || /Android/.test(navigator.userAgent) ? "device" : "browser"}.</p>`
     : needsHomeScreen() ? HOME_SCREEN : !canPush() ? `<p>This browser can't show reminders. Chrome, Edge, Firefox and Safari can.</p>`
-    : `<p>Get a nudge before your draft, when you have an open spot, and when someone offers a trade.</p>`}
+    : `<p>Hear about your players' big games, and get a nudge before your draft or when you have an open spot.</p>`}
     ${others > 0 ? `<p class="dim">Also on for ${count(others, "other device")}.</p>` : ""}${choices}<p class="note bad" role="alert" hidden></p>
     ${on ? `<button type="button" class="plain" data-push="off">Turn off here</button>` : canPush() && !needsHomeScreen() ? `<button type="button" data-push="on">Turn on reminders</button>` : ""}`;
   const note = box.querySelector(".note"), fail = (err) => { note.textContent = err.message; note.hidden = false; };
