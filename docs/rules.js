@@ -39,11 +39,11 @@ const irSpots = (l) => l?.ir_spots ?? 1;
 const lastDayOf = (l) => l?.ends_on || lastDay;
 const playoffTeams = (l) => l?.playoff_teams ?? 4;
 // Adds a week. A change made during the season starts on a Monday, so ask about a certain day to see past it.
-const addsOf = (l, on = easternDay()) => (!l.lock_in ? 2 : l.next_adds_on && l.next_adds_on <= on ? l.next_adds : l.weekly_adds ?? 4);
+const addsOf = (l, on = easternDay()) => (l.next_adds_on && l.next_adds_on <= on ? l.next_adds : l.weekly_adds ?? 4);
 const nextMonday = (from = easternDay()) => isoDay(day(mondayOf(from)) + 7 * DAY);
 const seasonOver = (l) => l.mode === "season" && easternDay() > lastDayOf(l);
 const tradesOver = (l) => seasonOver(l) || (!!l.trades_until && easternDay() > l.trades_until);
-const customizable = (l) => l.mode === "season" && !!l.lock_in && !l.is_public;
+const customizable = (l) => l.mode === "season" && !l.is_public;
 const scoringWords = (l) => { const s = scoringOf(l), style = styleOf(s); return style ? style[0] : "Its own numbers"; };
 const signedStat = (n) => String(n).replace("-", "&minus;");
 

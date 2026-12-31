@@ -5,9 +5,8 @@ const SOON = 2 * 36e5; // the countdown shows this long before a tip-off
 // My starters with a game today, in tip-off order, and who plays next.
 async function myDay(cards, main) {
   const today = easternDay(), active = cards.filter((c) => c.team.leagues.status === "active").map((c) => c.team), ids = active.map((t) => t.id);
-  const [spots, lineups, sevens] = await Promise.all([
+  const [spots, sevens] = await Promise.all([
     q(sb.from("roster_spots").select("team_id, player_id, from_date, to_date, players!roster_spots_player_id_fkey(name, team, position, jersey)").in("team_id", ids).is("to_date", null).order("id")),
-    q(sb.from("lineups").select("team_id, week, starters").in("team_id", ids).lte("week", today).order("week", { ascending: false }).limit(200)),
     active.some((t) => t.leagues.lock_in) ? q(sb.from("stints").select("team_id, player_id").in("team_id", ids).is("left_at", null)) : [],
   ]);
   const schools = [...new Set(spots.map((s) => s.players.team))], players = [...new Set(spots.map((s) => s.player_id))];
@@ -20,10 +19,10 @@ async function myDay(cards, main) {
   ]);
   const list = [], seen = new Set();
   for (const team of active) {
-    const own = spots.filter((s) => s.team_id === team.id), five = team.leagues.lock_in ? sevens.filter((x) => x.team_id === team.id).map((x) => x.player_id) : fiveOn(lineups.filter((x) => x.team_id === team.id), own, today);
+    const own = spots.filter((s) => s.team_id === team.id), seven = sevens.filter((x) => x.team_id === team.id).map((x) => x.player_id);
     for (const s of own) {
       const g = games.find((x) => x.team === s.players.team);
-      if (!g || (team.leagues.mode === "season" && team.leagues.lineup && !five.includes(s.player_id)) || seen.has(s.player_id) || s.from_date > today || /postpone|cancel|abandon/i.test(g.state || "")) continue;
+      if (!g || (team.leagues.mode === "season" && !seven.includes(s.player_id)) || seen.has(s.player_id) || s.from_date > today || /postpone|cancel|abandon/i.test(g.state || "")) continue;
       seen.add(s.player_id); // in two leagues, a player shows once
       const at = g.starts_at ? Date.parse(g.starts_at) : null, stat = stats.find((x) => x.player_id === s.player_id);
       const over = g.final || /^finished/i.test(g.state || "") || (at && Date.now() > at + 4 * 36e5);
@@ -59,24 +58,22 @@ const nextDay = (d) => (d === isoDay(Date.parse(easternDay() + "T12:00:00Z") + D
 
 // What the odds need: both rosters and this week's points and games. Season leagues only.
 async function myWeek(main) {
-  const l = main.team.leagues, { a: own, b: foe, from, to } = main.game, id = l.id, ids = [own.id, foe.id], daily = l.lineup && !l.lock_in;
+  const l = main.team.leagues, { a: own, b: foe, from } = main.game, id = l.id, ids = [own.id, foe.id];
   if (l.mode !== "season" || easternDay() < from) return null;
-  const [spots, points, lines, captains, lineups, standing] = await Promise.all([
+  const [spots, points, lines, captains, standing] = await Promise.all([
     q(sb.from("roster_spots").select("*, players!roster_spots_player_id_fkey(id, name, team, position, jersey)").in("team_id", ids).order("id")),
     q(sb.from("player_week_scores").select("*").eq("league_id", id).in("team_id", ids).eq("week", from)),
-    l.lineup ? q(sb.from("day_scores").select("*").eq("league_id", id).in("team_id", ids).eq("week", from)) : [],
-    l.lineup ? q(sb.from("captains").select("*").in("team_id", ids).lte("week", from)) : [],
-    daily ? q(sb.from("lineups").select("*").in("team_id", ids).lte("week", to).order("week", { ascending: false }).limit(200)) : [],
-    l.lock_in ? q(sb.rpc("spots_now", { p_league: id })) : [],
+    q(sb.from("day_scores").select("*").eq("league_id", id).in("team_id", ids).eq("week", from)),
+    q(sb.from("captains").select("*").in("team_id", ids).lte("week", from)),
+    q(sb.rpc("spots_now", { p_league: id })),
   ]);
-  const games = daily ? await q(sb.from("team_games").select("*").in("team", [...new Set(spots.filter((s) => !s.to_date || s.to_date > from).map((s) => s.players.team))]).gte("game_date", from).lte("game_date", to).order("starts_at")) : [];
-  return { spots, points, lines, captains, lineups, standing, games };
+  return { spots, points, lines, captains, standing };
 }
 
 // Works out the odds the way the Matchup page does, then puts them on the scoreboard.
 async function weekOdds(main, week, me) {
-  const l = main.team.leagues, { a, b, from, to, w } = main.game, today = easternDay(), daily = l.lineup && !l.lock_in;
-  if (today < from) return;
+  const l = main.team.leagues, { a, b, from, to, w } = main.game;
+  if (easternDay() < from) return;
   nightKey(`${l.id}-${w}-${[a.id, b.id]}`);
   $("chance").innerHTML = chanceHtml();
   const crew = (t) => {
@@ -86,16 +83,9 @@ async function weekOdds(main, week, me) {
       rows.set(s.player_id, { id: s.player_id, from: s.from_date, to: s.to_date, p: s.players, position: s.players.position, points: Number(score?.points || 0), games: score?.games || 0, note: "" });
     }
     const list = [...rows.values()].sort((x, y) => y.points - x.points);
-    if (l.lock_in) return lockColumn(l, t, list, of(week.standing), lines, leader, 0, true);
-    if (!daily) return { team: t, crew: list };
-    for (const x of list) { x.captain = x.id === leader; x.on = new Set(lines.filter((s) => s.player_id === x.id && s.counts).map((s) => s.game_date)); }
-    // Today's starters who haven't played yet, up to the 10 that count.
-    const tonight = fiveOn(of(week.lineups), all, today), plays = (x) => week.games.find((g) => g.team === x.p.team && g.game_date === today && today >= x.from && (!x.to || today < x.to));
-    list.filter((x) => tonight.includes(x.id) && plays(x) && !lines.some((s) => s.player_id === x.id && s.game_date === today)).sort((x, y) => ((plays(x).starts_at || "") < (plays(y).starts_at || "") ? -1 : 1))
-      .slice(0, Math.max(0, STARTS - lines.filter((s) => s.counts).length)).forEach((x) => x.on.add(today));
-    return { team: t, crew: list };
+    return lockColumn(l, t, list, of(week.standing), lines, leader, 0, true);
   };
-  const rule = l.lock_in ? "lock" : daily ? "daily" : "best5", plan = await weekPlans(l, rule, [crew(a), crew(b)], from, to);
+  const rule = "lock", plan = await weekPlans(l, rule, [crew(a), crew(b)], from, to);
   if (!plan || me !== run || !$("chance")) return;
   night.odds = playOut(rule, plan.plans, 3000, scaleOf(l));
   $("chance").innerHTML = chanceHtml();

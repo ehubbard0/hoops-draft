@@ -38,14 +38,13 @@ async function loadLeagues() {
   const who = user.id;
   const mine = sortTeams(await q(sb.from("teams").select("*, leagues(*)").eq("user_id", user.id)));
   const ids = mine.map((t) => t.league_id), today = easternDay();
-  const [teams, scores, results, offers, idle, locks] = ids.length ? await Promise.all([
+  const [teams, scores, results, offers, locks] = ids.length ? await Promise.all([
     q(sb.from("teams").select("*").in("league_id", ids).order("slot")),
     q(sb.from("team_week_scores").select("*").in("league_id", ids)),
     q(sb.from("takeovers").select("*").in("league_id", ids)),
     waitingFor(mine.map((t) => t.id)),
-    q(sb.rpc("day_check")),
     mine.some((t) => t.leagues.lock_in) ? q(sb.rpc("lock_check")) : [],
-  ]) : [[], [], [], [], [], []];
+  ]) : [[], [], [], [], []];
   const cards = mine.map((t) => {
     let so = null;
     const l = t.leagues, all = teams.filter((x) => x.league_id === l.id), own = all.find((x) => x.id === t.id) || t, needs = [];
@@ -81,7 +80,6 @@ async function loadLeagues() {
       // Monday and Tuesday, until they've opened it.
       const wk0 = isoDay(s.first + s.w * WEEK);
       if (l.lock_in && !s.over && today >= wk0 && today <= isoDay(day(wk0) + DAY) && !recall(planSeen(l.id, wk0))) need(`Your ${planName(s).toLowerCase()} is ready`, `plan/${l.id}`, "See it");
-      if (idle.includes(t.id)) need("A starter is off today, and your bench plays", `squad/${l.id}`, "Set it");
     }
     const waiting = offers.filter((o) => o.to_team === t.id).length;
     if (waiting) needs.unshift({ league: l, text: waiting === 1 ? "You have a trade offer" : `You have ${waiting} trade offers`, href: `trades/${l.id}`, button: "Look" });
