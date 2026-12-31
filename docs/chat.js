@@ -184,7 +184,7 @@ async function recapView(id, k, me) {
 
   $("app").innerHTML = `<div class="week-head"><h1>${title} recap</h1><p>${shortDate(start)} to ${shortDate(start + 6 * DAY)}</p><div class="arrows">${nav(k - 1, "&larr;", "Recap before")}${nav(k + 1, "&rarr;", "Recap after")}</div></div>
   <section class="recap-top">${head}</section>
-  <section><h2>Results</h2><div class="minis">${pairs.map((m) => miniMatch(`#match/${id}/${k}/${m.a.id}`, m.a, m.b, pts, m.label)).join("") || `<p class="dim">No games this week.</p>`}</div></section>
+  <section><h2>Results</h2><div class="week-games">${pairs.map((m) => miniMatch(`#match/${id}/${k}/${m.a.id}`, m.a, m.b, pts, m.label)).join("") || `<p class="dim">No games this week.</p>`}</div></section>
   ${best.length ? `<section><h2>Stars of the week</h2><ol class="stars">${best.slice(0, 3).map((x) => { const p = people.get(x.player_id); return `<li>${playerLink(p, x.player_id, colors, `<small>${schoolSpot(p)}</small><small>${esc(team(x.team_id).name)}, ${count(x.games, "game")}</small>`)}<strong>${x.fp.toFixed(1)}</strong></li>`; }).join("")}</ol></section>` : ""}
   ${facts.length ? `<section><h2>The talk of the league</h2><dl class="facts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></section>` : ""}
   ${standing || foe ? `<section><h2>Where things stand</h2>${standing ? `<p>${standing} <a href="#table/${id}">See the standings</a></p>` : ""}${foe ? `<p>Next up: you play <b>${esc(foe.name)}</b> in ${plan.regular > k + 1 ? `Week ${k + 2}` : `the ${weekName(plan, k + 1).toLowerCase()}`}.</p>` : ""}</section>` : ""}

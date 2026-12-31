@@ -181,7 +181,7 @@ async function marchPracticeView(me) {
     const mini = (m) => { const sum = (t) => column(t, fiveOf(t), k, today).total; return miniMatch("", m[0], m[1], sum); };
     page(`<p class="kicker">${WEEKENDS[k].name}</p><h1 class="small">${today < 0 ? "Tip-off" : fullDay(days[today])}</h1><p class="day-line" role="status">${line}</p><p><button type="button" class="plain" id="end">Skip to the end</button></p>
     ${stillGame(faceOff(a, b, colors))}
-    ${games.length > 1 ? `<h2 class="part">Other games</h2><div class="minis">${stillMatch(games.filter((m) => m !== pair).map(mini).join(""))}</div>` : ""}`);
+    ${games.length > 1 ? `<h2 class="part">Other games</h2><div class="week-games">${stillMatch(games.filter((m) => m !== pair).map(mini).join(""))}</div>` : ""}`);
     paintOdds([a, b]);
     const finish = () => {
       const fives = new Map(pair.map((t) => [t.id, fiveOf(t)]));
@@ -211,7 +211,7 @@ async function marchPracticeView(me) {
       <ul class="lineup">${r.theirs.slice().sort((a, b) => r.players.includes(b.id) - r.players.includes(a.id)).map((p) => { const got = r.players.includes(p.id); return `<li class="${got ? "yours" : "bench"}"><span class="player">${jersey(p)}<span>${esc(p.name)}<small>${esc(p.team)}, ${seedOf(p)}</small></span></span><b class="stamp">${got ? (joined ? "Moved" : "Yours") : "Knocked out"}</b></li>`; }).join("")}</ul></section>
     <p>Your side now has <b>${count(left, "player")}</b> still in the tournament. ${clash.k === 1 ? "Four sides are left." : "Two sides are left."}</p>
     <button type="button" class="cta wide-btn" id="next">Go to the ${WEEKENDS[clash.k].name.toLowerCase()}</button>
-    <h2 class="part">Other games</h2><div class="minis">${stillMatch(others)}</div>`);
+    <h2 class="part">Other games</h2><div class="week-games">${stillMatch(others)}</div>`);
     if ($("grab")) $("grab").onclick = (e) => { clash.opened = true; $("took").classList.replace("shut", "open"); e.target.remove(); };
     $("next").onclick = () => go("five");
     return;
