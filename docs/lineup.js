@@ -56,7 +56,7 @@ async function squadView(id, me) {
   if (league.mode === "takeover") return fiveView(league, teams, spots, me);
   const today = easternDay();
   if (league.lock_in && today <= lastDayOf(league)) return lockView(league, teams, team, today, me);
-  if (league.lineup && today <= lastDay) return dailyView(league, teams, team, today, me);
+  if (league.lineup && today <= lastDayOf(league)) return dailyView(league, teams, team, today, me);
 
   // Older leagues have no lineup to set, and neither does a finished season.
   const week = mondayOf(today), ids = spots.filter((s) => s.team_id === team.id).map((s) => s.player_id);

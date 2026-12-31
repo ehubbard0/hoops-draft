@@ -41,7 +41,8 @@ const playoffTeams = (l) => l?.playoff_teams ?? 4;
 // Adds a week. A change made during the season starts on a Monday, so ask about a certain day to see past it.
 const addsOf = (l, on = easternDay()) => (!l.lock_in ? 2 : l.next_adds_on && l.next_adds_on <= on ? l.next_adds : l.weekly_adds ?? 4);
 const nextMonday = (from = easternDay()) => isoDay(day(mondayOf(from)) + 7 * DAY);
-const tradesOver = (l) => !!l.trades_until && easternDay() > l.trades_until;
+const seasonOver = (l) => l.mode === "season" && easternDay() > lastDayOf(l);
+const tradesOver = (l) => seasonOver(l) || (!!l.trades_until && easternDay() > l.trades_until);
 const customizable = (l) => l.mode === "season" && !!l.lock_in && !l.is_public;
 const scoringWords = (l) => { const s = scoringOf(l), style = styleOf(s); return style ? style[0] : "Its own numbers"; };
 const signedStat = (n) => String(n).replace("-", "&minus;");
@@ -81,7 +82,7 @@ async function rulesView(id, part, me) {
   if (league.owner !== user.id || league.is_public) { location.hash = "league-" + id; return; }
   knowLeague(league, teams.find((t) => t.user_id === user.id));
   const today = easternDay(), own = customizable(league), open = league.status === "open", early = open || (league.status !== "active" ? true : league.starts_on > today);
-  const locked = { scoring: !own || !open, roster: !own || !open, schedule: !own || !early, pickups: !own, trades: !own, people: false };
+  const locked = { scoring: !own || !open, roster: !own || !open, schedule: !own || !early, pickups: !own || seasonOver(league), trades: !own || seasonOver(league), people: false };
   const page = part in RULE_PAGES && !locked[part] ? part : "";
   if (part && !page) { location.hash = "rules/" + id; return; }
   if (!page) return rulesHub(league, teams, locked, { open, early, own });
@@ -97,17 +98,17 @@ function rulesHub(l, teams, locked, { open, early, own }) {
     scoring: scoringWords(l), roster: `${starts} starters, ${l.roster_size - starts} bench, ${irSpots(l)} IR`,
     schedule: `${open ? (l.drafts_at ? `Drafts ${draftTime(l.drafts_at)}. ` : "No draft time yet. ") : ""}${plan.cut ? `Top ${plan.cut} make the playoffs` : "No playoffs"}${open && l.drafts_at ? "" : `. Ends ${shortDate(day(lastDayOf(l)))}`}`,
     pickups: `${manyOf(adds, "add")} a week${soon ? `, then ${l.next_adds} from ${shortDate(day(l.next_adds_on))}` : ""}`,
-    trades: l.trades_until ? (tradesOver(l) ? `Closed after ${shortDate(day(l.trades_until))}` : `Open until ${shortDate(day(l.trades_until))}`) : "Open all season",
+    trades: l.trades_until ? (tradesOver(l) ? `Closed after ${shortDate(day(l.trades_until))}` : `Open until ${shortDate(day(l.trades_until))}`) : seasonOver(l) ? "Were open all season" : "Open all season",
     people: "Rename the league, remove someone or hand it over",
   };
   const row = (k) => (locked[k] ? `<li><div><span><b>${RULE_PAGES[k]}</b><small>${says[k]}</small></span>${icon("lock")}</div></li>` : `<li><a href="#rules/${l.id}/${k}"><span><b>${RULE_PAGES[k]}</b><small>${says[k]}</small></span>${icon("next")}</a></li>`);
-  const rows = (...ks) => ks.map(row).join(""), any = own ? ["pickups", "trades", "people"] : ["people"], shut = ["scoring", "roster", "schedule"].filter((k) => own && locked[k]);
+  const rows = (...ks) => ks.map(row).join(""), over = seasonOver(l), any = own && !over ? ["pickups", "trades", "people"] : ["people"], shut = ["scoring", "roster", "schedule", ...(over ? ["pickups", "trades"] : [])].filter((k) => own && locked[k]);
   const week = shortDate(day(firstWeek(l)));
   $("app").innerHTML = `<a class="go-back" href="#${open ? "league-" : "table/"}${l.id}">${icon("next")}League</a><h1 class="small">Run the league</h1><p class="dim">${own ? "Only you can change these. Everyone gets told in the league chat when you do." : `Only you can change these.${l.mode === "takeover" ? "" : " This league started before rules could be changed, so it keeps the ones it has."}`}</p>
   ${own && open ? setGroup("Set before the draft", "Locks when it starts", rows("scoring", "roster")) : ""}
   ${own && early ? setGroup("Set before Week 1", open && !l.drafts_at ? "Locks that Monday" : `Locks Monday, ${week}`, rows("schedule")) : ""}
-  ${setGroup("Change any time", own && !early ? "New limits start Mondays" : "Even mid-season", rows(...any))}
-  ${shut.length ? setGroup("Locked for the season", "", rows(...shut), true) : ""}
+  ${setGroup("Change any time", over ? "" : own && !early ? "New limits start Mondays" : "Even mid-season", rows(...any))}
+  ${shut.length ? setGroup(over ? "How this season was played" : "Locked for the season", "", rows(...shut), true) : ""}
   ${own ? `<section class="rule-box"><h2>Nobody can change</h2><p>Finished scores, locked-in games and who's on each team. That includes you, so everyone can trust the results.</p></section>` : ""}`;
 }
 
