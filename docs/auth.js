@@ -21,7 +21,7 @@ const signInWays = () => (waysOn ??= fetch(`${cfg.url}/auth/v1/settings`, { head
   .then((r) => r.json()).then((s) => Object.keys(WAYS).filter((k) => s.external?.[k] === true)).catch(() => { waysOn = undefined; return []; }));
 async function signInWith(provider) {
   sessionStorage.setItem("after-sign-in", lastPage); // Apple and Google send people back to the front page
-  await q(sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } }));
+  await q(sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname, ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : {}) } })); // always let people pick which Google account
 }
 function afterSignIn() {
   const page = sessionStorage.getItem("after-sign-in");
