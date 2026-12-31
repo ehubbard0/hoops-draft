@@ -31,7 +31,7 @@ const statHead = `<li class="stat-row stat-head" aria-hidden="true"><i></i>${STA
 function statRow({ game, when, live, avg }) {
   const list = STAT_ROW.map(([g, a, , word]) => [game ? game[g] : avg?.[a], word]).map(([n, word]) => [n === null || n === undefined ? "-" : game ? Number(n) : Number(n).toFixed(1), word]);
   if (!game && !avg?.games) return `<p class="stat-row none"><i>Avg</i><span>No games yet this season</span></p>`;
-  return `<p class="stat-row${game ? " real" : ""}" role="img" aria-label="${game ? esc(when) : "Season average"}: ${list.map(([n, word]) => `${n} ${word}`).join(", ")}"><i${live ? ` class="hot"` : ""}>${game ? esc(when) : "Avg"}</i>${list.map(([n]) => `<b>${n}</b>`).join("")}</p>`;
+  return `<p class="stat-row${game ? " real" : ""}" role="img" aria-label="${game ? esc(when) : "Season average"}: ${list.map(([n, word]) => `${n} ${word}`).join(", ")}"><i${live ? ` class="hot"` : ""}>${game ? esc(when) : "Avg"}</i>${list.map(([n], i) => `<b data-stat="${STAT_ROW[i][2]}">${n}</b>`).join("")}</p>`;
 }
 const seasonStats = (ids) => (ids.length ? q(sb.from("scouting").select("id, missed, games, mins, pts, reb, ast, stl, blk").in("id", ids)) : []);
 
@@ -39,6 +39,7 @@ const seasonStats = (ids) => (ids.length ? q(sb.from("scouting").select("id, mis
 //   five()            the five players starting now
 //   ok(list)          whether a set of starters is allowed
 //   status(p)         the last small line, about their game
+//   brief(p)          that line on a phone, where a row stays short until it is tapped
 //   look(p)           their style and form
 //   value(p)          the number on the right, as [number, label]
 //   swap(comes, sits) put one player in, and take one out unless a spot was open
@@ -82,7 +83,7 @@ function rosterList(box, o) {
   const row = (p, spot) => {
     const [n, label] = o.value(p), picked = p === pick, ready = pairs(p);
     return `<li class="${o.stats ? "with-pos " : ""}${picked ? "picked" : ready ? "ready" : pick ? "off" : ""}${o.idle?.(p) ? " idle" : ""}">${o.stats ? position(p, spot) : ""}<button type="button" class="spot-row" data-p="${Number(p.id)}" aria-pressed="${picked}">
-      ${o.stats ? "" : `<i class="spot">${spot}</i>`}${badge({ ...p, form: o.look?.(p)?.form }, o.colors)}<span><b>${esc(p.name)}</b>${o.captain?.() === p ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(p))}${o.still ? "" : hurtTag(p.id)}${fromLine(p, !o.stats && o.look?.(p)?.style)}<small class="when">${o.status(p)}</small></span>
+      ${o.stats ? "" : `<i class="spot">${spot}</i>`}${badge({ ...p, form: o.look?.(p)?.form }, o.colors)}<span><b>${esc(p.name)}</b>${o.captain?.() === p ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(p))}${o.still ? "" : hurtTag(p.id)}${fromLine(p, !o.stats && o.look?.(p)?.style)}<small class="when">${o.brief ? `<span class="wide">${o.status(p)}</span><span class="brief">${picked ? o.status(p) : o.brief(p)}</span>` : o.status(p)}</small></span>
       ${ready ? `<strong class="go">Swap</strong>` : `<strong>${n}<small>${locked(p) ? o.lockedLabel || "Locked" : label}</small></strong>`}</button>${o.stats?.(p) || ""}${o.under?.(p) || ""}${picked ? `<div class="row-buttons">
       ${!on(p) && o.five().length < spots.length && allowed(p, null) ? `<button type="button" data-do="start">Start</button>` : ""}${on(p) && o.sit ? `<button type="button" class="plain" data-do="sit">Bench</button>` : ""}
       ${o.canCaptain?.(p) ? `<button type="button" class="plain" data-do="captain">Make captain</button>` : ""}<button type="button" class="plain" data-do="more">Details</button>${o.still ? "" : `<button type="button" class="plain" data-do="card">Card</button>`}</div>` : ""}</li>`;

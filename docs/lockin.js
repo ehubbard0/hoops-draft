@@ -181,6 +181,13 @@ async function lockView(league, teams, team, today, me) {
     if (!s.togo) return "No games left this week";
     return `${then}${s.togo > 1 ? `, then ${s.togo - 1} more` : ""}`;
   };
+  // The same on a phone: just the next game, or how their week ended. A tap shows the rest.
+  const brief = (p) => {
+    const s = spot(p), g = next(p);
+    if (s.locked || s.playing) return status(p);
+    if (s.togo && g) return `${s.starting && fp(p) !== null ? "Next: " : ""}${soonAt(s.next_at || g.starts_at || g.game_date).replace(":00", "")} ${g.site === "away" ? "at" : "vs"} ${esc(g.opponent)}`;
+    return s.starting && fp(p) !== null ? "Final" : "No games left this week";
+  };
   // Under a starter with a finished game: the odds of beating it, whether we'd lock it, and the lock button.
   const under = (p) => {
     if (!canLock(p)) return isInactive(p.id) && !spot(p).locked ? `<p class="lock-line"><span class="hot">Missed the last ${Math.max(2, missed(p))} games</span>${!irOpen() ? "" : `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>`}</p>` : "";
@@ -271,7 +278,7 @@ async function lockView(league, teams, team, today, me) {
     players: () => roster().sort((a, b) => !!spot(b).togo - !!spot(a).togo), five: starters, locked: (p) => spot(p).locked,
     finder: `<a class="btn" href="#players/${id}">Find players</a>`,
     tip: () => "Tap a position to swap, or a player for more.",
-    idle: (p) => !spot(p).togo && !spot(p).playing && fp(p) === null, status,
+    idle: (p) => !spot(p).togo && !spot(p).playing && fp(p) === null, status, brief,
     value: (p) => (fp(p) !== null ? [one(fp(p) * boost(p)), spot(p).togo || spot(p).playing ? "so far" : "final"] : spot(p).togo || spot(p).playing ? [one(p.proj * boost(p)), "proj"] : ["-", ""]),
     swap, sit: (p) => swap(null, p), canCaptain: canLead, setCaptain: lead,
   });

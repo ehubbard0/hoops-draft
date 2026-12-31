@@ -589,3 +589,10 @@ body.manager main{max-width:1040px}#top .tag{margin-left:-14px}.desk-back{paddin
 .until{display:block;margin:2px 0 10px;font:800 44px/1 var(--head);font-stretch:75%;color:var(--lit)}
 .room-buttons{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.room-buttons:empty{display:none}#talk .sys small{margin:0;padding:0}
 .climb{margin-top:14px}.climb svg{display:block;width:100%;height:56px}.climb path{fill:none;stroke:var(--ink);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}.climb p{display:flex;justify-content:space-between;margin:4px 0 0;color:var(--dim);font-size:14px}
+/* My team on a phone: name, school, points and next game. The stats and odds open with a tap. */
+.when .brief{display:none}
+@media(max-width:639px){#five .when .wide{display:none}#five .when .brief{display:block}
+  #five .stat-head,#five li:not(.picked)>.stat-row,#ir .stat-row,#five li:not(.picked) .odds-line{display:none!important}
+  #five .spots .spot-row{padding:12px 12px 12px 0}#five .spots .spot-row:has(.from){grid-template-columns:44px minmax(0,1fr) auto;gap:12px}#five .spots .spot-row .badge{width:44px;height:45px}
+  #five .spots .spot-row:has(.from)>span>b{font-size:17px}#five .spots .from{font-size:14px}#five .spots .spot-row .when{font-size:13px}#five .spots .spot-row>strong:not(.go){font:800 26px/1 var(--head);font-stretch:75%}#five .spots .spot-row>strong small{margin-top:4px;font-stretch:100%}
+  #five .picked .stat-row{grid-template-columns:repeat(6,minmax(0,1fr));padding:4px 12px 12px 52px}#five .picked .stat-row i{grid-column:1/-1;text-align:left;margin-bottom:4px}#five .picked .stat-row b::before{content:attr(data-stat);display:block;font:400 12px/1.4 var(--head);font-stretch:100%;color:var(--dim)}}
