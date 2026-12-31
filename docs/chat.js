@@ -30,15 +30,16 @@ async function chatView(id, me) {
     let last = null;
     list.innerHTML = now.messages.map((m) => {
       const day = chatDay(m.at), t = byId.get(m.team), fresh = !last || chatDay(last.at) !== day;
-      const joined = !fresh && last.week == null && m.week == null && last.team === m.team && last.mine === m.mine && Date.parse(m.at) - Date.parse(last.at) < 3e5;
+      const joined = !fresh && !last.kind && last.week == null && m.week == null && last.team === m.team && last.mine === m.mine && Date.parse(m.at) - Date.parse(last.at) < 3e5;
       last = m;
       const line = fresh ? `<li class="when">${day}</li>` : "";
       if (m.week != null) return `${line}<li><a class="recap-card" href="#recap/${id}/${Number(m.week)}"><b>${esc(m.body)}</b><small>See who won and who starred</small></a></li>`;
+      if (m.kind === "rules") { const [head, ...rest] = m.body.split("\n"); return `${line}<li><div class="sys"><b>${esc(head)}</b>${rest.map((x) => `<p>${esc(x)}</p>`).join("")}<small>${chatTime(m.at)}</small></div></li>`; }
       const who = m.mine ? "You" : t ? esc(t.name) : "Someone who left";
       return `${line}<li class="${m.mine ? "me" : ""}${joined ? " joined" : ""}">${m.mine ? "" : `<i class="who">${joined || !t ? "" : teamLogo(t)}</i>`}<div>${joined ? "" : `<small>${m.mine ? "" : `${who} &middot; `}${chatTime(m.at)}</small>`}<button type="button" class="bubble" data-id="${Number(m.id)}" aria-label="${who}: ${esc(m.body)}">${esc(m.body)}</button></div></li>`;
     }).join("") || `<li class="when">No messages yet. Say hello.</li>`;
     $("hiding").innerHTML = now.hiding ? `<p class="dim">You're hiding ${now.hiding === 1 ? "1 person" : `${now.hiding} people`} here. <button type="button" class="link" id="unhide">Show them again</button></p>` : "";
-    if ($("starters")) $("starters").innerHTML = now.messages.some((m) => m.week == null) ? "" : chips(now.lines.slice(0, 4));
+    if ($("starters")) $("starters").innerHTML = now.messages.some((m) => m.week == null && !m.kind) ? "" : chips(now.lines.slice(0, 4));
     if (!stay) scrollTo(0, document.documentElement.scrollHeight);
   };
   const load = async (first) => {
@@ -128,8 +129,7 @@ async function recapView(id, k, me) {
   if (newest < 0) { $("app").innerHTML = `<h1 class="small">Recap</h1><section><p>The first recap comes out the Monday after your first week.</p><a class="cta" href="#league-${id}">See this week</a></section>`; return; }
   k = Number.isInteger(k) ? Math.min(Math.max(k, 0), newest) : newest;
   const start = plan.first + k * WEEK, monday = isoDay(start), pairs = (plan.pairs(k) || []).map(([a, b, label]) => ({ a, b, label })).filter((m) => m.a && m.b);
-  const lines = league.lineup ? await q(sb.from("day_scores").select("team_id, player_id, game_date, fp, started, captain, counts, locked").eq("league_id", id).eq("week", monday))
-    : (await q(sb.from("player_week_scores").select("*").eq("league_id", id).eq("week", monday))).map((x) => ({ team_id: x.team_id, player_id: x.player_id, fp: x.points, started: true, counts: true, games: x.games }));
+  const lines = await q(sb.from("day_scores").select("team_id, player_id, game_date, fp, started, captain, counts, locked").eq("league_id", id).eq("week", monday));
   const ids = [...new Set(lines.map((x) => x.player_id))];
   const people = new Map((ids.length ? await q(sb.from("players").select("id, name, team, position, jersey").in("id", ids)) : []).map((p) => [p.id, p])), colors = await teamColors([...people.values()]);
   if (me !== run) return;
@@ -140,7 +140,7 @@ async function recapView(id, k, me) {
   const weeks = new Map();
   for (const x of lines.filter((x) => x.counts)) {
     const key = `${x.team_id}-${x.player_id}`, w = weeks.get(key) || { team_id: x.team_id, player_id: x.player_id, fp: 0, games: 0, captain: x.captain };
-    w.fp += Number(x.fp); w.games += x.games || 1; weeks.set(key, w);
+    w.fp += Number(x.fp); w.games++; weeks.set(key, w);
   }
   const best = [...weeks.values()].sort((a, b) => b.fp - a.fp), mine = pairs.find((m) => m.a === myTeam || m.b === myTeam);
   const top = (t) => best.find((x) => x.team_id === t.id);
@@ -161,12 +161,10 @@ async function recapView(id, k, me) {
   }
   const captain = best.filter((x) => x.captain)[0], sat = lines.filter((x) => !x.started).sort((a, b) => b.fp - a.fp)[0];
   if (captain) facts.push(["Best captain", `${name(team(captain.team_id))} picked ${player(captain)}, whose ${captain.fp.toFixed(1)} points became ${(captain.fp * 1.5).toFixed(1)}.`]);
-  if (league.lock_in) {
-    const saved = lines.filter((x) => x.locked).map((x) => ({ ...x, over: Number(x.fp) - Number(lines.filter((y) => y.team_id === x.team_id && y.player_id === x.player_id && y.started && y.game_date > x.game_date).sort((a, b) => (a.game_date < b.game_date ? 1 : -1))[0]?.fp ?? x.fp) })).sort((a, b) => b.over - a.over)[0];
-    const gone = lines.filter((x) => x.started && !x.counts).map((x) => ({ ...x, over: Number(x.fp) - (weeks.get(`${x.team_id}-${x.player_id}`)?.fp || 0) })).sort((a, b) => b.over - a.over)[0];
-    if (saved && saved.over >= 5) facts.push(["Best lock", `${name(team(saved.team_id))} locked in ${player(saved)} at ${Number(saved.fp).toFixed(1)}, which beat their last game by ${saved.over.toFixed(1)}.`]);
-    if (gone && gone.over >= 5) facts.push(["The one that got away", `${name(team(gone.team_id))} let ${player(gone)}'s ${Number(gone.fp).toFixed(1)} go, ${gone.over < Number(gone.fp) ? `and got ${(Number(gone.fp) - gone.over).toFixed(1)} from them instead` : "then benched them"}.`]);
-  }
+  const saved = lines.filter((x) => x.locked).map((x) => ({ ...x, over: Number(x.fp) - Number(lines.filter((y) => y.team_id === x.team_id && y.player_id === x.player_id && y.started && y.game_date > x.game_date).sort((a, b) => (a.game_date < b.game_date ? 1 : -1))[0]?.fp ?? x.fp) })).sort((a, b) => b.over - a.over)[0];
+  const gone = lines.filter((x) => x.started && !x.counts).map((x) => ({ ...x, over: Number(x.fp) - (weeks.get(`${x.team_id}-${x.player_id}`)?.fp || 0) })).sort((a, b) => b.over - a.over)[0];
+  if (saved && saved.over >= 5) facts.push(["Best lock", `${name(team(saved.team_id))} locked in ${player(saved)} at ${Number(saved.fp).toFixed(1)}, which beat their last game by ${saved.over.toFixed(1)}.`]);
+  if (gone && gone.over >= 5) facts.push(["The one that got away", `${name(team(gone.team_id))} let ${player(gone)}'s ${Number(gone.fp).toFixed(1)} go, ${gone.over < Number(gone.fp) ? `and got ${(Number(gone.fp) - gone.over).toFixed(1)} from them instead` : "then benched them"}.`]);
   if (sat && sat.fp >= 15) facts.push(["Left on the bench", `${name(team(sat.team_id))} sat ${player(sat)} for a ${Number(sat.fp).toFixed(1)}-point game.`]);
 
   // Records as they stood when this week ended.
@@ -186,7 +184,7 @@ async function recapView(id, k, me) {
 
   $("app").innerHTML = `<div class="week-head"><h1>${title} recap</h1><p>${shortDate(start)} to ${shortDate(start + 6 * DAY)}</p><div class="arrows">${nav(k - 1, "&larr;", "Recap before")}${nav(k + 1, "&rarr;", "Recap after")}</div></div>
   <section class="recap-top">${head}</section>
-  <section><h2>Results</h2><div class="minis">${pairs.map((m) => miniMatch(`#match/${id}/${k}/${m.a.id}`, m.a, m.b, pts, m.label)).join("") || `<p class="dim">No games this week.</p>`}</div></section>
+  <section><h2>Results</h2><div class="week-games">${pairs.map((m) => miniMatch(`#match/${id}/${k}/${m.a.id}`, m.a, m.b, pts, m.label)).join("") || `<p class="dim">No games this week.</p>`}</div></section>
   ${best.length ? `<section><h2>Stars of the week</h2><ol class="stars">${best.slice(0, 3).map((x) => { const p = people.get(x.player_id); return `<li>${playerLink(p, x.player_id, colors, `<small>${schoolSpot(p)}</small><small>${esc(team(x.team_id).name)}, ${count(x.games, "game")}</small>`)}<strong>${x.fp.toFixed(1)}</strong></li>`; }).join("")}</ol></section>` : ""}
   ${facts.length ? `<section><h2>The talk of the league</h2><dl class="facts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></section>` : ""}
   ${standing || foe ? `<section><h2>Where things stand</h2>${standing ? `<p>${standing} <a href="#table/${id}">See the standings</a></p>` : ""}${foe ? `<p>Next up: you play <b>${esc(foe.name)}</b> in ${plan.regular > k + 1 ? `Week ${k + 2}` : `the ${weekName(plan, k + 1).toLowerCase()}`}.</p>` : ""}</section>` : ""}

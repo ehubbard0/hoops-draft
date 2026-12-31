@@ -26,7 +26,7 @@ async function draftRoom(league, teams, picks, me, desk = null) {
 
   const findPool = () => {
     const near = desk?.pool(taken); if (near) return near;
-    let query = sb.from("draft_pool").select("*").order(draft.sort, { ascending: false }).order("id").limit(draft.limit);
+    let query = poolOf(league).order(draft.sort, { ascending: false }).order("id").limit(draft.limit);
     if (league.mode === "takeover") query = query.eq("in_tournament", true);
     if (picks.length) query = query.not("id", "in", `(${[...taken.keys()].join(",")})`);
     if (draft.pos !== "all") query = query.in("position", POSITIONS[draft.pos][1]);
@@ -46,7 +46,7 @@ async function draftRoom(league, teams, picks, me, desk = null) {
   const remember = (rows) => rows.forEach((p) => draft.info.set(Number(p.id), p));
   remember(pool);
   const missing = draft.list.filter((id) => !draft.info.has(id));
-  if (missing.length) remember(await q(sb.from("draft_pool").select("*").in("id", missing)));
+  if (missing.length) remember(await q(poolOf(league).in("id", missing)));
   await loadSigns([...pool.map((p) => p.id), ...draft.list]);
   let colors = await (desk?.colors || teamColors)([...pool, ...draft.list.map((id) => draft.info.get(id)).filter(Boolean), ...picks.map((p) => p.players)]);
   if (me !== run) return;
@@ -85,7 +85,7 @@ async function draftRoom(league, teams, picks, me, desk = null) {
     : `<p class="dim">Tap a star to line up players you want. If your clock runs out, you get the first one left.</p>`}`;
 
   const count = (k) => mine.filter((p) => POSITIONS[k][1].includes(p.players.position)).length;
-  const teamHtml = `<h2>My team <small>${mine.length}/${league.roster_size}</small></h2><p class="dim">Guards ${count("g")}, forwards ${count("f")}, centers ${count("c")}.${league.lock_in ? " You start 3 guards, 3 forwards or centers, and 1 of any position." : league.lineup ? " Each day you start 2 guards, 2 forwards or centers, and 1 of any position." : " Each weekend you start 5, at any position."}</p>
+  const teamHtml = `<h2>My team <small>${mine.length}/${league.roster_size}</small></h2><p class="dim">Guards ${count("g")}, forwards ${count("f")}, centers ${count("c")}.${league.mode === "season" ? ` You start ${spotWords(league)}.` : " Each weekend you start 5, at any position."}</p>
     <ol class="squad">${Array.from({ length: league.roster_size }, (_, i) => (mine[i] ? `<li>${who(mine[i].players, Number(mine[i].player_id), where(mine[i].players))}</li>` : `<li class="open"><span>${i + 1}</span>Open spot</li>`)).join("")}</ol>`;
 
   const board = `<div class="scroll"><table class="wall"><tr><th>Rd</th>${teams.map((t) => `<th class="${t === myTeam ? "me" : ""}">${teamTag(t)}</th>`).join("")}</tr>${Array.from({ length: league.roster_size }, (_, r) =>
@@ -189,7 +189,7 @@ async function draftRoom(league, teams, picks, me, desk = null) {
       draft.sure = id; repaint();
       clearTimeout(draft.calm);
       draft.calm = setTimeout(() => { draft.sure = 0; if (me === run) repaint(); }, 4000);
-    } else if (d.info) playerSheet(Number(d.info), { myTeam, myTurn, taken: taken.get(Number(d.info)), teamName, toggle, take, colors }).catch(fail);
+    } else if (d.info) playerSheet(Number(d.info), { league, myTeam, myTurn, taken: taken.get(Number(d.info)), teamName, toggle, take, colors }).catch(fail);
     else if (b.id === "back-in") q(sb.rpc("im_back", { p_league: league.id })).then(render, fail);
     else if (b.id === "skip") desk.skip();
     else if (b.id === "more") { draft.limit += 50; reload().catch(fail); }
@@ -232,7 +232,7 @@ async function draftRoom(league, teams, picks, me, desk = null) {
 function leaveDraft() {
   if (!document.body.classList.contains("drafting")) return;
   document.body.classList.remove("drafting");
-  document.title = "Heave: college hoops fantasy";
+  document.title = "Heave: fantasy college basketball";
   $("sheet")?.close();
 }
 
@@ -245,17 +245,17 @@ function shout(text) {
 }
 
 // A player's numbers, without leaving the draft.
-async function playerSheet(id, { myTeam, myTurn, taken, teamName, toggle, take, colors }) {
+async function playerSheet(id, { league, myTeam, myTurn, taken, teamName, toggle, take, colors }) {
   const [p, games] = await Promise.all([
-    q(sb.from("draft_pool").select("*").eq("id", id).single()),
-    q(sb.from("game_stats").select("game_date, opponent, site, fp, pts, reb, ast").eq("player_id", id).order("game_date", { ascending: false })),
+    q(poolOf(league).eq("id", id).single()),
+    q(sb.from("game_stats").select(`game_date, opponent, site, ${LINE}`).eq("player_id", id).order("game_date", { ascending: false })),
     loadSigns([id]),
   ]);
-  const avg = (rows, key) => (rows.length ? (rows.reduce((n, g) => n + Number(g[key]), 0) / rows.length).toFixed(1) : "-");
+  const avg = (rows, key) => (rows.length ? (rows.reduce((n, g) => n + (key === "fp" ? pointsIn(league, g) : Number(g[key])), 0) / rows.length).toFixed(1) : "-");
   const tile = (label, value) => `<div><b>${value}</b>${label}</div>`;
   const box = openSheet(p.name, `<div class="hero">${cardSpot(p, colors.has(p.team) ? colors : await teamColors([p]))}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position))].filter(Boolean).join(" &middot; ")}</p>${hurtLine(id)}</div></div>${signBig(id, p.team)}
   <div class="tiles">${tile("Projected", Number(p.proj).toFixed(1))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Fantasy avg", avg(games, "fp"))}${tile("Games", games.length)}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}</div>
-  ${games.length ? table(["Last games", "Fantasy", "Pts", "Reb", "Ast"], games.slice(0, 5).map((g) => [`${shortDate(day(g.game_date))}${g.opponent ? ` ${g.site === "away" ? "@" : "vs"} ${esc(g.opponent)}` : ""}`, `<b>${Number(g.fp).toFixed(1)}</b>`, g.pts, g.reb, g.ast])) : `<p class="dim">No games recorded yet.</p>`}
+  ${games.length ? table(["Last games", "Fantasy", "Pts", "Reb", "Ast"], games.slice(0, 5).map((g) => [`${shortDate(day(g.game_date))}${g.opponent ? ` ${g.site === "away" ? "@" : "vs"} ${esc(g.opponent)}` : ""}`, `<b>${pointsIn(league, g).toFixed(1)}</b>`, g.pts, g.reb, g.ast])) : `<p class="dim">No games recorded yet.</p>`}
   <p class="actions">${taken ? `Drafted by <b>${esc(teamName(taken.team_id))}</b>, pick ${taken.pick_number + 1}` : `${myTurn ? `<button type="button" id="sheet-take">Draft ${esc(lastName(p.name))}</button>` : ""}${myTeam ? `<button type="button" class="plain" id="sheet-star">${draft.list.includes(id) ? "Remove from my list" : "Add to my list"}</button>` : ""}`}</p>`);
   peekCard(box, p);
   if ($("sheet-take")) $("sheet-take").onclick = (e) => { e.currentTarget.disabled = true; take(id); };

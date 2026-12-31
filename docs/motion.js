@@ -63,5 +63,5 @@ function runUp(el, from = performance.now()) {
 function tilesIn(board) {
   try { if (!board || calm || sessionStorage.getItem("heave-seen-tiles")) return; sessionStorage.setItem("heave-seen-tiles", 1); } catch { return; }
   board.classList.add("rise"); setTimeout(() => board.classList.remove("rise"), 1000);
-  board.querySelectorAll(".t-score .sides strong,.t-duel strong").forEach((el) => runUp(el));
+  board.querySelectorAll(".t-score .sides strong").forEach((el) => runUp(el));
 }

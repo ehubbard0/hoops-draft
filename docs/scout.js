@@ -18,6 +18,7 @@ const plusDays = (n) => new Date(day(etToday()) + n * 864e5).toISOString().slice
 // A pickup counts from tomorrow, so on a Sunday the first week they can help is next week.
 // Before a league's first week, only the games in that week count, so this week is skipped the same way.
 let early = false;
+const setEarly = (league) => { early = league.mode !== "takeover" && league.starts_on > etToday() && new Date(day(etToday())).getUTCDay() !== 0; };
 const weekWords = () => (early || new Date(day(etToday())).getUTCDay() === 0 ? ["next week", "the week after"] : ["this week", "next week"]);
 const one = (x) => (x == null ? "-" : Number(x).toFixed(1));
 const signed = (x) => (x == null ? "-" : `${x > 0 ? "+" : ""}${Number(x).toFixed(1)}`);
@@ -30,7 +31,7 @@ const versus = (site, opponent) => `${site === "away" ? "at" : "vs"} ${esc(oppon
 const nextGame = (p) => (p.early ? "" : p.next_on ? `Next: ${dayWord(p.next_on)} ${versus(p.next_site, p.next_opp)}` : "No games scheduled soon");
 const away = (p) => (!p.games ? "Hasn't played this season" : p.missed ? `Missed ${p.missed === 1 ? "the last game" : `the last ${p.missed} games`}` : "");
 
-const browse = { league: "", text: "", pos: "all", sort: "proj", down: true, only: "all", free: true, limit: 30, table: false };
+const browse = { scale: 1, league: "", text: "", pos: "all", sort: "proj", down: true, only: "all", free: true, limit: 30, table: false };
 try { browse.table = localStorage.getItem("players-table") === "1"; } catch { /* private browsing */ }
 
 // Reasons to add someone, and reasons not to, in plain words.
@@ -40,8 +41,8 @@ function scoutNotes(p) {
   if (p.missed) bad.push(`Didn't play in their team's last ${p.missed === 1 ? "game" : `${p.missed} games`}. Look for injury news before you add them.`);
   if (p.games < 5) bad.push(`Only ${count(p.games, "game")} so far, so these numbers could change a lot.`);
   else {
-    if (p.heat >= 3) good.push(`On a run: ${one(p.fp5)} fantasy points a game over the last 5, up from ${one(p.fp)} for the season.`);
-    if (p.heat <= -3) bad.push(`Cooling off: ${one(p.fp5)} fantasy points a game over the last 5, down from ${one(p.fp)} for the season.`);
+    if (p.heat >= 3 * browse.scale) good.push(`On a run: ${one(p.fp5)} fantasy points a game over the last 5, up from ${one(p.fp)} for the season.`);
+    if (p.heat <= -3 * browse.scale) bad.push(`Cooling off: ${one(p.fp5)} fantasy points a game over the last 5, down from ${one(p.fp)} for the season.`);
     if (p.role >= 3) good.push(`Playing more: ${Math.round(p.mins5)} minutes a game lately, up from ${Math.round(p.mins)}.`);
     if (p.role <= -3) bad.push(`Playing less: ${Math.round(p.mins5)} minutes a game lately, down from ${Math.round(p.mins)}.`);
   }
@@ -57,7 +58,7 @@ function scoutNotes(p) {
 // How a swap would change your team, in a sentence or two.
 function swapWords(p, mine) {
   const d = Number(p.proj) - Number(mine.proj), a = esc(lastName(p.name)), b = esc(lastName(mine.name)), g = p.left_now - mine.left_now, [now] = weekWords();
-  const first = Math.abs(d) < 1 ? `<b>${a}</b> and <b>${b}</b> project about the same.` : `<b>${a}</b> projects for <b>${Math.abs(d).toFixed(1)} ${d > 0 ? "more" : "fewer"}</b> fantasy points a game than <b>${b}</b>.`;
+  const first = Math.abs(d) < browse.scale ? `<b>${a}</b> and <b>${b}</b> project about the same.` : `<b>${a}</b> projects for <b>${Math.abs(d).toFixed(1)} ${d > 0 ? "more" : "fewer"}</b> fantasy points a game than <b>${b}</b>.`;
   return `${first}${g ? ` ${a} has ${Math.abs(g)} ${g > 0 ? "more" : "fewer"} ${Math.abs(g) === 1 ? "game" : "games"} ${now}.` : ""}${p.missed ? ` But ${a} missed ${p.missed === 1 ? "the last game" : `the last ${p.missed} games`}.` : ""}`;
 }
 const sideBySide = (p, m) => {
@@ -88,6 +89,7 @@ async function scoutReport(p, o) {
     q(sb.from("roster_spots").select("team_id, to_date, left_at").eq("league_id", o.league.id).eq("player_id", id).not("to_date", "is", null).order("to_date", { ascending: false }).limit(1)),
     loadSigns([id]),
   ]);
+  if (o.league.scoring) for (const g of games) g.fp = pointsIn(o.league, g);
   const eases = ahead.length ? await q(sb.from("matchups").select("*").in("team", [...new Set(ahead.map((g) => g.opponent))])) : [];
   if (me !== run) return;
   const ease = (g) => { const x = eases.filter((e) => e.team === g.opponent && (!p.grp || e.grp === p.grp)); return x.length ? x.reduce((n, e) => n + Number(e.ease), 0) / x.length : null; };
@@ -99,10 +101,10 @@ async function scoutReport(p, o) {
   const facts = [p.spot_rank && `${placed(p.spot_rank)} of all ${kind(p)} in projected points`, p.mins_rank && `${placed(p.mins_rank)} in minutes for ${esc(p.team)}`, p.height && `${Math.floor(p.height / 12)}'${p.height % 12}" tall`].filter(Boolean);
   const buttons = yours ? rosterButtons(o.league.id) : holder ? (o.adding ? `<a class="btn" href="#trades/${o.league.id}/${holder.id}">Trade for ${esc(lastName(p.name))}</a>` : "") : o.adding ? `<button type="button" id="report-add"${o.left ? "" : " disabled"}>${o.waits.has(id) ? "Claim" : "Add"} ${esc(lastName(p.name))}</button>` : "";
   const box = openSheet(p.name, `<div class="hero">${cardSpot(p, o.colors)}<div><h2>${esc(p.name)}</h2><p class="dim">${[esc(p.team), esc(spotName(p.position)), p.style].filter(Boolean).join(" &middot; ")}${formTag(p)}</p>${hurtLine(id)}</div></div>${signBig(id, p.team)}
-  ${up >= 3 ? `<p class="verdict">Would help your team</p>` : ""}
+  ${up >= 3 * browse.scale ? `<p class="verdict">Would help your team</p>` : ""}
   ${holder ? `<p>${yours ? "On your team." : `On <b>${esc(holder.name)}</b>.`}</p>` : before ? `<p class="dim">Dropped by ${esc(before.name)} on ${was[0].left_at ? new Date(was[0].left_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : shortDate(day(was[0].to_date) - 864e5)}.</p>` : ""}
   ${good.length || bad.length ? `<ul class="why">${good.map((x) => `<li class="yes">${x}</li>`).join("")}${bad.map((x) => `<li class="no">${x}</li>`).join("")}</ul>` : ""}
-  ${buttons ? `<div class="sheet-buttons">${buttons}</div>${!holder && o.adding && !o.left ? `<p class="dim">You've used all ${o.adds} adds this week. You get ${o.adds} more on Monday.</p>` : ""}` : ""}
+  ${buttons ? `<div class="sheet-buttons">${buttons}</div>${!holder && o.adding && !o.left ? `<p class="dim">${o.adds ? `You've used all ${o.adds} adds this week.` : "This league doesn't have adds."}${o.fresh ? ` You get ${o.fresh}${o.adds ? " more" : ""} on Monday.` : ""}</p>` : ""}` : ""}
   <div class="tiles">${tiles.map(([label, value]) => `<div><b>${value}</b>${label}</div>`).join("")}</div>
   ${gameBars(p, games)}
   ${ahead.length ? `<h3>Coming up</h3><ul class="ahead">${ahead.map((g) => { const e = ease(g); return `<li><span><b>${shortDate(day(g.game_date))}</b> ${dayWord(g.game_date)}</span><span>${versus(g.site, g.opponent)}</span>${easeTag(e) || `<em class="ease">${e == null ? "" : "Average"}</em>`}</li>`; }).join("")}</ul>` : ""}
@@ -138,7 +140,7 @@ function addSheet(add, o, pick = carry.drop) {
     go.disabled = true;
     try {
       await q(sb.rpc(until ? "claim_player" : "add_drop", { p_league: o.league.id, p_add: Number(add.id), p_drop: out ? Number(out.id) : null }));
-      carry.drop = null; box.close(); location.hash = "squad/" + o.league.id;
+      carry.drop = null; box.close(); if (o.done) await o.done(); else location.hash = "squad/" + o.league.id;
       setTimeout(() => say(until ? `Your claim for ${add.name} is in.` : `You added ${add.name}${out ? ` and dropped ${out.name}` : ""}.`), 300);
     } catch (err) { go.disabled = false; const note = form.querySelector(".bad"); note.textContent = err.message; note.hidden = false; }
   };
@@ -151,26 +153,27 @@ async function playersView(id, me) {
     currentRoster(id),
   ]);
   if (league.status !== "active") { location.hash = "league-" + id; return; }
-  const myTeam = teams.find((t) => t.user_id === user?.id), march = league.mode === "takeover", over = !march && etToday() >= "2027-03-14", adding = !!myTeam && !march && !over;
-  early = !march && league.starts_on > etToday() && new Date(day(etToday())).getUTCDay() !== 0;
+  const myTeam = teams.find((t) => t.user_id === user?.id), march = league.mode === "takeover", over = !march && etToday() >= lastDayOf(league), adding = !!myTeam && !march && !over;
+  setEarly(league);
+  browse.scale = scaleOf(league);
   if (browse.league !== id) Object.assign(browse, { league: id, text: "", pos: "all", sort: "proj", down: true, only: "all", free: adding, limit: 30 });
   if (carry.drop) browse.free = true;
-  const owner = new Map(spots.map((s) => [Number(s.player_id), teams.find((t) => t.id === s.team_id)])), board = () => sb.from("scouting").select("*");
+  const owner = new Map(spots.map((s) => [Number(s.player_id), teams.find((t) => t.id === s.team_id)])), board = () => scoutingOf(league);
   const free = (query) => (spots.length ? query.not("id", "in", `(${[...owner.keys()].join(",")})`) : query);
   let [bracket, used, mine] = await Promise.all([
     march ? q(sb.from("tourney_teams").select("*")) : [],
     adding ? q(sb.rpc("moves_this_week", { p_team: myTeam.id })) : 0,
     adding ? q(board().in("id", spots.filter((s) => s.team_id === myTeam.id).map((s) => s.player_id)).order("proj")) : [],
   ]);
-  const lock = !!league.lock_in && adding, adds = league.lock_in ? 4 : 2;
+  const adds = addsOf(league), fresh = addsOf(league, nextMonday());
   // Players someone just dropped wait a day for claims. Locked in players can't be dropped, and one on IR doesn't take up room.
-  const [waiting, claims, locks, standing, captains] = lock ? await Promise.all([
+  const [waiting, claims, locks, standing, captains] = adding ? await Promise.all([
     q(sb.from("on_claims").select("*").eq("league_id", id)), claimList(myTeam.id),
     q(sb.from("locks").select("player_id").eq("team_id", myTeam.id).eq("week", mondayOf(etToday()))),
     q(sb.rpc("spots_now", { p_league: id })), q(sb.from("captains").select("week, player_id").eq("team_id", myTeam.id).lte("week", mondayOf(etToday())).order("week", { ascending: false }).limit(1)),
   ]) : [[], [], [], [], []];
   // Pickups can play the same day here, so a game later today counts too. The scouting numbers start tomorrow.
-  const tonight = lock && !early && weekWords()[0] === "this week" ? await loadToday() : new Map();
+  const tonight = adding && !early && weekWords()[0] === "this week" ? await loadToday() : new Map();
   const withToday = (list) => list.map((p) => {
     if (early) return { ...p, early, left_now: p.left_next, out_now: p.out_next, out_next: null, next_on: null, next_ease: null };
     const g = tonight.get(p.team);
@@ -181,17 +184,10 @@ async function playersView(id, me) {
   const stuck = new Set([...locks.map((x) => Number(x.player_id)), ...held.filter((s) => s.ir).map((s) => Number(s.player_id))]);
   // What dropping a starter who has already played costs.
   const lost = (p) => pointsLost(standing, [Number(p.id)], () => p.name, (x) => (x === Number(captains[0]?.player_id) ? 1.5 : 1));
-  const room = lock ? league.roster_size - held.filter((s) => !s.ir).length : 0;
-  const left = Math.max(0, adds - used), seeds = new Map(bracket.map((t) => [t.team, t])), [now, next] = weekWords();
+  const room = adding ? league.roster_size - held.filter((s) => !s.ir).length : 0;
+  const left = Math.max(0, adds - used), seeds = new Map(bracket.map((t) => [t.team, t])), [now] = weekWords();
   // Before the first week, the numbers for next week stand in for this week, and there are none for the week after.
   const column = (k) => (early && k === "out_now" ? "out_next" : k), has = (k) => !(march && k.startsWith("out")) && !(early && k === "out_next");
-  // Four different reasons to add someone, and the best free agent for each.
-  const bar = mine.length ? Number(mine[Math.min(2, mine.length - 1)].proj) * 0.7 : 0;
-  const ideas = !adding ? [] : [["Best long term", "proj", (p) => `${one(p.proj)} projected`], [`Best ${now === "this week" ? "this week" : "for next week"}`, "out_now", (p) => `${count(p.left_now, "game")}, about ${Math.round(p.out_now)} points`],
-    ["On a run", "heat", (p) => `${signed(p.heat)} a game lately`], ["Playing more", "role", (p) => `${signed(p.role)} minutes lately`]];
-  const found = await Promise.all(ideas.map(([, k]) => q(free(board()).eq("missed", 0).gte("games", 5).gte("proj", bar).gt(column(k), 0).order(column(k), { ascending: false }).order("id").limit(4))));
-  if (tonight.size || early) found.forEach((x, i) => { found[i] = withToday(x); });
-  const taken = new Set(), shelf = ideas.map(([title, , words], i) => { const p = found[i].find((x) => !taken.has(x.id) && hurtNow(x.id)?.status !== "out"); if (p) taken.add(p.id); return p && { title, p, words: words(p) }; }).filter(Boolean);
   let rows = [], colors = new Map(), asked = 0;
   const load = async () => {
     const turn = ++asked, text = browse.text.replace(/[\\"%*]/g, " ").trim();
@@ -202,7 +198,7 @@ async function playersView(id, me) {
     if (ONLY[browse.only][1]) query = ONLY[browse.only][1](query);
     if (["fg_pct", "tov", "worst"].includes(browse.sort)) query = query.eq("regular", true); // someone with one shot isn't the best shooter
     if (text) query = query.or(`name.ilike."%${text}%",team.ilike."%${text}%"`);
-    const list = await q(query), more = await teamColors([...list, ...mine, ...shelf.map((x) => x.p)]);
+    const list = await q(query), more = await teamColors([...list, ...mine]);
     await loadSigns(list.map((p) => p.id));
     if (turn !== asked || me !== run) return false;
     rows = withToday(list); colors = more;
@@ -220,11 +216,11 @@ async function playersView(id, me) {
     ${rows.map((p) => `<tr><td>${playerLink(p, p.id, colors, `${formTag(p)}<small>${where(p)}</small>${holds(p)}${away(p) ? `<small class="warn">${away(p)}</small>` : ""}`)}</td>${adding ? `<td>${end(p)}</td>` : ""}${march ? "" : `<td>${p.left_now}</td>`}${Object.keys(BOARD).filter((k) => has(k)).map((k) => `<td${k === browse.sort ? ' class="by"' : ""}>${shown(p, k)}</td>`).join("")}</tr>`).join("")}</table></div>${rows.length ? "" : `<p class="dim">No players match.</p>`}`;
   if (!(await load())) return;
 
-  const dropping = mine.find((p) => Number(p.id) === carry.drop), o = { league, teams, mine, myTeam, owner, adding, left, adds, waits, stuck, room, lost, where, get colors() { return colors; } };
+  const dropping = mine.find((p) => Number(p.id) === carry.drop), o = { league, teams, mine, myTeam, owner, adding, left, adds, fresh, waits, stuck, room, lost, where, get colors() { return colors; } };
   $("app").innerHTML = `<h1 class="small">Players</h1>
   ${dropping ? `<p class="tip">Pick who replaces <b>${esc(dropping.name)}</b>. <button type="button" class="link" id="keep">Cancel</button></p>` : ""}
-  ${over ? `<p class="dim">The season is over, so nobody can be added or dropped.</p>` : ""}${adding ? `<p class="dim">${early ? `Your first week starts ${shortDate(day(league.starts_on))}. ` : ""}${left} of ${adds} adds left this week. ${lock ? `New players can start right away.${room > 0 ? ` You have room for ${room} more.` : ""}` : league.lineup ? "You can start a new player the next day." : "A new player starts counting the next day."}</p>` : march ? `<p class="dim">Everyone in the tournament. You get new players by winning a weekend.</p>` : ""}
-  ${claimBox(claims, lock && room < 1)}${shelf.length ? `<h2 class="part">Worth a look</h2><div class="shelf">${shelf.map(({ title, p, words }) => `<button type="button" data-look="${Number(p.id)}"><small>${title}</small>${badge(p, colors)}<b>${esc(p.name)}${hurtTag(p.id)}</b><span>${[esc(p.team), esc(spotName(p.position))].filter(Boolean).join(" &middot; ")}</span><strong>${words}</strong></button>`).join("")}</div>` : ""}
+  ${over ? `<p class="dim">The season is over, so nobody can be added or dropped.</p>` : ""}${adding ? `<p class="dim">${early ? `Your first week starts ${shortDate(day(league.starts_on))}. ` : ""}${adds ? `${left} of ${adds} adds left this week.` : `No adds this week${fresh ? `. You get ${fresh} on Monday` : ", because this league keeps the teams it drafted"}.`} ${!adds ? "" : `New players can start right away.${room > 0 ? ` You have room for ${room} more.` : ""}`}</p>` : march ? `<p class="dim">Everyone in the tournament. You get new players by winning a weekend.</p>` : ""}
+  ${adding ? `<p class="plain-links"><a href="#plan/${id}">See if your game plan has a pickup</a></p>` : ""}${claimBox(claims, adding && room < 1)}
   <div class="finder"><input id="seek" type="search" placeholder="Search players or schools" aria-label="Search players or schools" value="${esc(browse.text)}" autocomplete="off">
   <div class="chips">${march ? "" : `<button type="button" class="chip" data-free>Free agents only</button>`}${Object.entries(POSITIONS).map(([k, v]) => `<button type="button" class="chip" data-pos="${k}">${v[0]}</button>`).join("")}</div>
   <div class="sorts"><label>Sort by <select id="sort">${Object.entries(BOARD).filter(([k]) => has(k)).map(([k, v]) => `<option value="${k}">${k === "out_now" && now !== "this week" ? "Next week" : k === "out_next" && now !== "this week" ? "The week after" : v[0]}</option>`).join("")}</select></label>
@@ -233,7 +229,7 @@ async function playersView(id, me) {
   <div id="people"></div><button type="button" class="plain" id="more">Show more</button>
   <details class="fold help"><summary>What do these numbers mean?</summary><ul>
     <li><b>Projected</b> is the fantasy points we expect in one game. It mixes the season average with the last 5 games.</li>
-    ${march ? "" : `<li><b>Rest of this week</b> adds up every game they have left, so a good player with 3 games can beat a great one with 1. ${lock ? "Only one game from each starter counts, but more games means more chances at a big one." : "Your first 10 starts of the week count."}</li>`}
+    ${march ? "" : `<li><b>Rest of this week</b> adds up every game they have left, so a good player with 3 games can beat a great one with 1. Only one game from each starter counts, but more games means more chances at a big one.</li>`}
     <li><b>Minutes</b> are the best early clue. A player getting more of them usually scores more soon after.</li>
     <li><b>Good matchup</b> means players at that position score more than usual against the next opponent.</li>
     <li><b>Hot</b> and <b>Cold</b> compare the last 3 games with the season.</li>
@@ -259,7 +255,6 @@ async function playersView(id, me) {
     again(b.dataset.pos ? { pos: b.dataset.pos } : { free: !browse.free });
   };
   const report = (p) => scoutReport(p, o).catch((err) => say(err.message));
-  if (shelf.length) document.querySelector(".shelf").onclick = (e) => { const b = e.target.closest("[data-look]"); if (b) report(shelf.find((x) => Number(x.p.id) === Number(b.dataset.look)).p); };
   $("people").onclick = (e) => {
     const sort = e.target.closest("[data-sort]")?.dataset.sort, link = e.target.closest("a.player"), add = rows.find((p) => Number(p.id) === Number(e.target.closest("[data-add]")?.dataset.add));
     if (sort) return again({ sort, down: sort === browse.sort ? !browse.down : !LOWER.includes(sort) });

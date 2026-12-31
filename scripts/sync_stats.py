@@ -8,7 +8,7 @@ Env: CBBD_API_KEY, SUPABASE_URL, SUPABASE_SECRET_KEY
   python sync_stats.py schedule         # games in the next three weeks (1 call)
   python sync_stats.py positions        # fill in positions the stats feed leaves blank
   python sync_stats.py check            # print what schedule and positions find, without saving
-  python sync_stats.py lineups          # lock this week's starting fives
+  python sync_stats.py lineups          # the robots lock scores and set their starters
   python sync_stats.py bots             # robot add/drops
   python sync_stats.py practice         # print last year's tournament for docs/last-march.json, without saving
   python sync_stats.py march            # the bracket, knockouts and Takeover (March 14 to April 12)
@@ -198,8 +198,8 @@ def schedule(check=False):
 
 
 def lineups():
-    db("rpc/lock_lineups", {})
-    print("lineups locked")
+    db("rpc/lock_robots", {})
+    print("robots set")
 
 
 def bots():

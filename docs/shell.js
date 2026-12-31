@@ -40,7 +40,7 @@ function scoreLine(l) {
 }
 
 // Which league and tab an address belongs to.
-const TAB_OF = { match: "matchup", clash: "matchup", squad: "team", lineup: "team", five: "team", players: "players", moves: "players", table: "table", trades: "trades", chat: "chat", recap: "recap" };
+const TAB_OF = { match: "matchup", clash: "matchup", squad: "team", plan: "team", lineup: "team", five: "team", players: "players", moves: "players", table: "table", rules: "table", trades: "trades", chat: "chat", recap: "recap" };
 function place(hash) {
   const [head, id] = hash.split("/");
   if (hash.startsWith("league-")) return { league: hash.slice(7), tab: "matchup" };
@@ -78,10 +78,10 @@ function paintShell(hash) {
 
   const home = link("home", at.page === "home", "home", user ? "Today" : "Home"), find = link("season", at.page === "season", user ? "plus" : "cup", user ? "New league" : "Leagues");
   const practice = link("practice-games", at.page in DRILLS, "hoop", "Practice"), help = (cls) => link("help", at.page === "help", "help", "How to play", "", cls);
-  const kept = user ? link("collection", at.page === "collection", "cards", "My collection", "", "wide-only") : ""; // phones open it from You
-  const account = (cls) => (user ? link("account", at.page === "account", "person", "You", "", cls) : link("signin", at.page in AUTH, "person", "Sign in", "", cls));
+  // My collection opens from You, so You stays lit there.
+  const account = (cls) => (user ? link("account", at.page === "account" || hash === "collection", "person", "You", "", cls) : link("signin", at.page in AUTH, "person", "Sign in", "", cls));
   // The same order as Yahoo Fantasy: my team, matchup, players, league.
-  const tabs = live ? (team ? link(`squad/${id}`, at.tab === "team", "team", "My team", pip(at.tab !== "team" && needsMe(id, "squad/"))) : "")
+  const tabs = live ? (team ? link(`squad/${id}`, at.tab === "team", "team", "My team", pip(at.tab !== "team" && (needsMe(id, "squad/") || needsMe(id, "plan/")))) : "")
     + link(`league-${id}`, at.tab === "matchup", "versus", "Matchup") + link(`players/${id}`, at.tab === "players", "find", "Players")
     + `<a href="#table/${id}" class="${at.tab === "table" ? "on" : trading ? "under" : ""}"${at.tab === "table" ? ' aria-current="page"' : ""}>${icon("cup")}<span>League</span>${offerDot("narrow-only")}</a>`
     + (team && league.mode === "season" ? link(`trades/${id}`, trading, "swap", "Trades", offerDot(), "wide-only") : "") + (team ? link(`chat/${id}`, at.tab === "chat", "chat", "Chat", chatDot) : "") : "";
@@ -107,7 +107,7 @@ function paintShell(hash) {
   const guest = user ? "" : help("narrow-only"); // someone signed out has Sign in at the top, so How to play fits in the bar
   // Computers see the same menu everywhere, and a league's own pages open under its name. Phones swap the bar inside a league.
   const menu = `<div class="menu-head"><a href="#home" class="logo">Heave</a></div>${away ? home + leagues : `<div class="wide-only">${home}</div>`}${list()}`
-    + (away ? find + kept + practice + guest : `<div class="wide-only">${find}${kept}${practice}</div><div class="narrow-only bar-tabs">${tabs}</div>`)
+    + (away ? find + practice + guest : `<div class="wide-only">${find}${practice}</div><div class="narrow-only bar-tabs">${tabs}</div>`)
     + `<div class="menu-foot">${help()}${account()}</div>`;
 
   // Only touch the page when something changed, so a refresh never steals a tap.
@@ -176,7 +176,7 @@ async function switchList(button) {
   const bar = button.dataset.switch === "bar"; // the phone's bottom bar opens a card that slides up instead
   const lines = (teams) => leagues(teams.map((x) => ({ team: x.team, line: x.needs[0]?.text || short(x.line), hot: x.needs.length })));
   const box = openSheet("Your leagues", `${bar ? "<h2>Your leagues</h2>" : ""}<div id="leagues">${shell.cards ? lines(shell.cards) : leagues(list.map((team) => ({ team, line: "&nbsp;" })))}</div>
-    <div class="more">${user ? row("start", "Start or join a league") : row("signup", "Start playing") + row("signin", "Sign in")}<div class="narrow-only"${bar ? " hidden" : ""}>${row("help", "How to play")}${user ? row("account", "Account") : ""}</div></div>`);
+    <div class="more">${user ? row("start", "Start or join a league") : row("signup", "Start playing") + row("signin", "Sign in")}<div class="narrow-only"${bar ? " hidden" : ""}>${row("help", "How to play")}${user ? row("account", "Account") + `<button type="button" class="row" data-feedback><span><b>Send feedback</b></span></button>` : ""}</div></div>`);
   box.classList.add("picks");
   if (!bar) {
     const at = button.getBoundingClientRect(), low = at.bottom > innerHeight / 2; // near the bottom of the screen, open upward

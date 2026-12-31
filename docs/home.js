@@ -38,14 +38,13 @@ async function loadLeagues() {
   const who = user.id;
   const mine = sortTeams(await q(sb.from("teams").select("*, leagues(*)").eq("user_id", user.id)));
   const ids = mine.map((t) => t.league_id), today = easternDay();
-  const [teams, scores, results, offers, idle, locks] = ids.length ? await Promise.all([
+  const [teams, scores, results, offers, locks] = ids.length ? await Promise.all([
     q(sb.from("teams").select("*").in("league_id", ids).order("slot")),
     q(sb.from("team_week_scores").select("*").in("league_id", ids)),
     q(sb.from("takeovers").select("*").in("league_id", ids)),
     waitingFor(mine.map((t) => t.id)),
-    q(sb.rpc("day_check")),
     mine.some((t) => t.leagues.lock_in) ? q(sb.rpc("lock_check")) : [],
-  ]) : [[], [], [], [], [], []];
+  ]) : [[], [], [], [], []];
   const cards = mine.map((t) => {
     let so = null;
     const l = t.leagues, all = teams.filter((x) => x.league_id === l.id), own = all.find((x) => x.id === t.id) || t, needs = [];
@@ -55,8 +54,8 @@ async function loadLeagues() {
     if (l.status === "drafting") { line = "Drafting now"; need("The draft is on now", `league-${l.id}`, "Go"); }
     else if (l.status === "open") {
       line = `${all.length} of ${l.max_teams} teams in`;
-      if (l.owner === user.id) all.length < l.max_teams ? need(`Invite ${count(l.max_teams - all.length, "more team")}`, `league-${l.id}`, "Invite") : l.mode === "season" && need("Everyone's in. Start the draft", `league-${l.id}`, "Start");
-      if (l.is_public) line = `Drafts ${draftTime(l.drafts_at)}, ${line}`;
+      if (l.owner === user.id) all.length < l.max_teams ? need(`Invite ${count(l.max_teams - all.length, "more team")}`, `league-${l.id}`, "Invite") : l.mode === "season" && !l.drafts_at && need("Everyone's in. Start the draft", `league-${l.id}`, "Start");
+      if (l.drafts_at) line = `Drafts ${draftTime(l.drafts_at)}, ${line}`;
     } else if (l.mode === "takeover") {
       const s = takeover(all, scores, results.filter((r) => r.league_id === l.id)), side = s.side(own);
       const foe = s.champion ? null : s.pairs(s.k).find((m) => m.includes(side))?.find((x) => x !== side);
@@ -72,13 +71,15 @@ async function loadLeagues() {
       line = s.champion?.id === t.id ? "You won the title" : s.over ? `Season complete, ${r}` : `${r}. ${round}: ${opp ? versus(own, opp, s.pts(own, s.w), s.pts(opp, s.w)) : "bye week"}`;
       if (all.some((x) => s.pts(x, 0))) place = { n: nth(s.seeds.indexOf(own) + 1), note: `of ${all.length} teams${s.w ? "" : ", by points so far"}`,
         table: s.seeds.map((x, i) => ({ n: i + 1, team: x, me: x === own, has: s.w ? recordText(s.rec.get(x.id)) : s.pts(x, 0).toFixed(1) })) };
-      so = { record: r, run: weekResults(s, own).slice(0, s.regular).filter(Boolean), climb: climb(s, all, own), starts: isoDay(s.first) };
+      so = { record: r, run: weekResults(s, own).slice(0, s.regular).filter(Boolean) };
       if (opp) game = { a: own, b: opp, x: s.pts(own, s.w), y: s.pts(opp, s.w), when: round, w: s.w, under: [own, opp].map((x) => recordText(s.rec.get(x.id))), from: isoDay(s.first + s.w * WEEK), to: isoDay(s.first + s.w * WEEK + 6 * DAY) };
       const worth = locks.filter((x) => x.team_id === t.id && x.kind === "lock").sort((a, b) => (a.next_at < b.next_at ? -1 : 1)), spare = locks.find((x) => x.team_id === t.id && x.kind === "spot");
-      if (worth.length === 1) need(`Lock in ${esc(lastName(worth[0].name))}'s ${Number(worth[0].fp).toFixed(1)}? They play again ${whenNext(worth[0].next_at)}`, `squad/${l.id}`, "Decide");
-      else if (worth.length) need(`${worth.length} scores worth locking in. The first runs out ${whenNext(worth[0].next_at)}`, `squad/${l.id}`, "Decide");
-      if (spare) need(`${esc(lastName(spare.name))} could fill a spot in your starters`, `squad/${l.id}`, "Set it");
-      if (idle.includes(t.id)) need("A starter is off today, and your bench plays", `squad/${l.id}`, "Set it");
+      if (worth.length === 1) need(`Lock in ${esc(lastName(worth[0].name))}'s ${Number(worth[0].fp).toFixed(1)}? They play again ${whenNext(worth[0].next_at)}`, `plan/${l.id}`, "Decide");
+      else if (worth.length) need(`${worth.length} scores worth locking in. The first runs out ${whenNext(worth[0].next_at)}`, `plan/${l.id}`, "Decide");
+      if (spare) need(`${esc(lastName(spare.name))} could fill a spot in your starters`, `plan/${l.id}`, "Set it");
+      // Monday and Tuesday, until they've opened it.
+      const wk0 = isoDay(s.first + s.w * WEEK);
+      if (l.lock_in && !s.over && today >= wk0 && today <= isoDay(day(wk0) + DAY) && !recall(planSeen(l.id, wk0))) need(`Your ${planName(s).toLowerCase()} is ready`, `plan/${l.id}`, "See it");
     }
     const waiting = offers.filter((o) => o.to_team === t.id).length;
     if (waiting) needs.unshift({ league: l, text: waiting === 1 ? "You have a trade offer" : `You have ${waiting} trade offers`, href: `trades/${l.id}`, button: "Look" });
@@ -147,21 +148,21 @@ async function homeView(me) {
   const strangers = next.mine ? "" : publicCard(next);
   const openTable = joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a class="pill small" href="#league-${l.id}">View</a>`]))}</section>` : "", joins = strangers + openTable;
   if (!mine) {
-    $("app").innerHTML = `<div class="front"><div><h1>Take the<br>long shot. <em>Win the week.</em></h1><p>College hoops fantasy with your friends. Free to play.</p><div class="front-ctas"><a class="cta" href="#signup">Start playing</a><a class="cta alt" href="#practice">Try it first</a></div><p>New to fantasy? Try it in one minute, no account needed.</p></div>
+    $("app").innerHTML = `<div class="front"><div><h1>Lock it in <em>or let it fly.</em></h1><p>Fantasy college basketball where each starter gets one score a week. Keep it, or wait for a better one. Free to play.</p><div class="front-ctas"><a class="cta" href="#signup">Start playing</a><a class="cta alt" href="#practice">Try it first</a></div><p>New to fantasy? Try it in one minute, no account needed.</p></div>
     ${sampleGame()}</div>${modes}${joins}${SAFE_LINKS}`;
     return;
   }
   if (!mine.teams.length) { $("app").innerHTML = alert + welcome(joins); return; }
-  // The tiles and Tonight are about one league. Any others keep their scoreboards underneath.
-  const now = mine.teams.some((c) => c.game) ? await dayView(mine, next, me) : null;
+  // Today's four boxes are about one league. Any others keep their scoreboards underneath.
+  const now = mine.teams.some((c) => c.game) ? await dayView(mine, me) : null;
   if (me !== run) return;
   const rest = mine.teams.filter((c) => c !== now?.main);
-  const needs = mine.needs.filter((x) => !now?.trade || x.href !== `trades/${now.main.team.league_id}`); // the trade has its own tile
-  $("app").innerHTML = `${alert}${needs.length ? `<section class="needs"><h1 class="small">Needs you</h1>${needs.map((x) => `<a href="#${x.href}">${leagueLogo(x.league)}<span><b>${x.text}</b><small>${esc(x.league.name)}</small></span><i class="btn">${x.button}</i></a>`).join("")}</section>` : ""}
+  $("app").innerHTML = `${alert}<div id="week-spot">${weekHtml()}</div>${!now && mine.needs.length ? `<section class="needs"><h1 class="small">Needs you</h1>${mine.needs.map((x) => `<a href="#${x.href}">${leagueLogo(x.league)}<span><b>${x.text}</b><small>${esc(x.league.name)}</small></span><i class="btn">${x.button}</i></a>`).join("")}</section>` : ""}
   ${now ? now.html : ""}
   ${rest.length ? `<h2 class="part">${now ? "Your other leagues" : "Your leagues"}</h2><div class="league-cards${rest.length > 1 ? " many" : ""}">${rest.map(leagueCard).join("")}</div>` : ""}
-  ${now ? "" : moreLeagues(next)}${openTable}`;
+  ${now ? "" : moreLeagues(next) + openTable}`;
   now?.wake();
+  weekAsk(mine.teams, me).catch(() => {}); // it can wait for the next visit
 }
 
 async function teamView(id, me) {
