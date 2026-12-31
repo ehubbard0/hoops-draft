@@ -148,7 +148,7 @@ async function homeView(me) {
   const strangers = next.mine ? "" : publicCard(next);
   const openTable = joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a class="pill small" href="#league-${l.id}">View</a>`]))}</section>` : "", joins = strangers + openTable;
   if (!mine) {
-    $("app").innerHTML = `<div class="front"><div><h1>Take the<br>long shot. <em>Win the week.</em></h1><p>College hoops fantasy with your friends. Free to play.</p><div class="front-ctas"><a class="cta" href="#signup">Start playing</a><a class="cta alt" href="#practice">Try it first</a></div><p>New to fantasy? Try it in one minute, no account needed.</p></div>
+    $("app").innerHTML = `<div class="front"><div><h1>Lock it in <em>or let it fly.</em></h1><p>Fantasy college basketball where each starter gets one score a week. Keep it, or wait for a better one. Free to play.</p><div class="front-ctas"><a class="cta" href="#signup">Start playing</a><a class="cta alt" href="#practice">Try it first</a></div><p>New to fantasy? Try it in one minute, no account needed.</p></div>
     ${sampleGame()}</div>${modes}${joins}${SAFE_LINKS}`;
     return;
   }

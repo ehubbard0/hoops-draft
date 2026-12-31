@@ -232,7 +232,7 @@ async function draftRoom(league, teams, picks, me, desk = null) {
 function leaveDraft() {
   if (!document.body.classList.contains("drafting")) return;
   document.body.classList.remove("drafting");
-  document.title = "Heave: college hoops fantasy";
+  document.title = "Heave: fantasy college basketball";
   $("sheet")?.close();
 }
 
