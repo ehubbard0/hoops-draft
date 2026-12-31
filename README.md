@@ -85,6 +85,8 @@ Scores during games come from [Highlightly](https://highlightly.net/nba-api/).
 4. Call it once with `{"teams":true}` to match our teams to theirs.
 5. Run `supabase/live-timer.sql`. It checks every minute whether a game with an owned player is on.
 
+Run `supabase/live-pace.sql` after `supabase/lock-in.sql`. It spreads the plan's daily calls over the games until the count starts over at midnight UTC, skips leagues that haven't started, and tells the site when scores are running behind. On a plan of 100 calls a day or fewer it only follows the starters in matchups with a real person. A bigger plan turns that off by itself.
+
 Updates come once a minute if the plan allows it, and further apart when calls are running low. If the live feed stops, the Scores action still loads each game after it ends.
 
 ## Game night
@@ -95,6 +97,8 @@ Run `supabase/daily.sql` after `supabase/moments.sql`. In lineup leagues, a row 
 
 ## Lock-In leagues
 Run `supabase/lock-in.sql` after `supabase/job-timer.sql`. Every new season league then uses it (`leagues.lock_in`), and leagues already playing keep the rules they started with. Teams draft 11 players, start 7 (3 guards, 3 forwards or centers, 1 of any position) and have one extra IR spot. One game from each starter counts a week: the one the manager locks in, or the last one they played. `stints` holds when each player was a starter, `locks` the locked games, and `spots_now` where every spot stands. Teams get 4 adds a week, and a dropped player waits a day for claims, which go to the team that has waited longest since its last one. Robots lock their scores each morning, and reminders go out before a good score runs out. The screens are in `docs/lockin.js`, and `rideValue` there must match `ride_value` in the database.
+
+Then run `supabase/lock-odds.sql`, which tunes `ride_value` to this season's games. The lock or wait odds are worked out on the page (`beatChance` in `docs/lockin.js`) and shown in tenths, because that's how exact they are.
 
 ## Trading cards
 `docs/card.js` draws each player's card on a canvas, so the player page and the shared picture are the same. It uses the jersey from `kit` in `docs/app.js`, the style and form from `player_looks`, and the best game from the game log. No database changes.
@@ -114,6 +118,9 @@ Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sq
 ## Reminders
 
 `supabase/reminders.sql` (run after `safety.sql`) decides who to remind each minute, and `supabase/functions/remind` sends it. Deploy the function with JWT checks off; it only answers the database's own password. It makes its signing keys the first time it runs, and they stay in the database. Browsers show reminders through `docs/sw.js`. iPhones need Heave on the Home Screen first.
+
+## Player alerts
+Run `supabase/alerts.sql` after `supabase/injuries.sql`, then deploy `functions/remind` again. It adds two reminders with their own switches: a starter reaching 40 fantasy points (once per game, three a day at most, none after 11 PM Eastern) and a 9 AM Eastern update. Season leagues only. It also puts an emoji in front of every reminder (`reminder_emoji`, by the first word of its `ref`). Big games can only be as quick as the live scores, which slow down to save calls on a busy night.
 
 ## Chat and recap
 
@@ -143,14 +150,25 @@ Run `supabase/collection.sql` after `supabase/faces.sql`. Twice an hour it saves
 ## Injury tags
 Run `supabase/injuries.sql` after `supabase/collection.sql`. Admins mark players Out or Questionable by hand in the Injuries box on the manager's Players page, and everyone sees the tag beside the player's name. A tag comes off once the player gets into a game that started after it was set. ESPN's college feed lists no injuries (checked December 30, 2026: all 365 teams), so nothing is loaded from there. Players who missed their team's last two games are tagged Inactive on their own, by the same rule that lets them go on IR (`missed_games`); the list is worked out every 10 minutes. The tags don't change scores, projections or robots. The code is in `docs/injuries.js`.
 
+Then run `supabase/lock-in-fixes.sql`, which corrects several functions from `lock-in.sql` and repairs any starting seven that breaks the position rules.
+
+Then run `supabase/skip-hurt.sql`, after `supabase/injuries.sql`. It makes the advice, Fill my starters and robots in Lock-In leagues pass over anyone marked Out or Inactive.
+
 ## Owner page
 Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
 
+Run `supabase/speed.sql` after `supabase/owner.sql`. It makes projections quicker to look up, with the same answers.
+
+`docs/quick.js` keeps the last answers from the database, so pages open right away and then update if something changed. Every read goes through `q` in `docs/app.js`. A new database function that only reads should be added to `QUICK_RPCS`; any other call makes the next page wait for fresh answers. `docs/nav.js` slides pages in and remembers how far down each one was.
+
 ## Manager view
-Run `supabase/manager.sql` after `supabase/owner.sql`, `supabase/job-timer.sql` and `supabase/collection.sql`. Anyone in the `admins` table gets different screens instead of the game (`docs/manager.js`): what needs a look, every league, players and people, how scores are coming in, reports, and the owner page as Numbers. Admins can't join or start a league, and the database refuses it too. A team an admin already has isn't touched, so move or remove those by hand.
+Run `supabase/manager.sql` after `supabase/owner.sql`, `supabase/job-timer.sql` and `supabase/live-pace.sql`. Anyone in the `admins` table gets different screens instead of the game (`docs/manager.js`): what needs a look, every league, players and people, how scores are coming in, reports, and the owner page as Numbers. Admins can't join or start a league, and the database refuses it too. A team an admin already has isn't touched, so move or remove those by hand.
 
 ## Mock draft
 `#mock` (`docs/mock.js`) runs the real draft room against robots. Everything happens in the browser, so it needs no account and saves nothing to the database.
+
+## Loading the schedule
+Run `supabase/schedule.sql` after `supabase/injuries.sql`. The daily sync's `schedule` step uses it to swap in the next three weeks of games in one step, so a failed load leaves the old schedule in place.
 
 ## Invite links
 `functions/join/[id].js` answers `/join/<league id>` on Cloudflare. It gives texts and social apps the league's name and a picture (`docs/invite.jpg`, or `invite-march.jpg` for Takeover), then sends people to the league. `/instagram` and `/tiktok` (`docs/_redirects`) are the links for Heave's own pages there, so the owner page can count them.

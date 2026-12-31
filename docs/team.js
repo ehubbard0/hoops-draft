@@ -7,7 +7,10 @@ const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const mondayOf = (date) => isoDay(day(date) - ((new Date(day(date)).getUTCDay() + 6) % 7) * DAY);
 
 // What a player's team is doing today: tip-off time, or how far along the game is.
-const loadToday = async () => new Map((await q(sb.from("today_games").select("*").eq("final", false))).map((g) => [g.team, g]));
+async function loadToday() {
+  const [games, behind] = await Promise.all([q(sb.from("today_games").select("*").eq("final", false)), q(sb.rpc("live_behind")).catch(() => false)]);
+  return Object.assign(new Map(games.map((g) => [g.team, g])), { behind });
+}
 function todayNote(g) {
   if (!g?.starts_at) return g ? "Plays today" : "";
   const start = new Date(g.starts_at);
@@ -25,7 +28,9 @@ function gameClock({ state, period, clock }) {
 // "Updated 7:42 PM", so people know how fresh the live scores are.
 const liveStamp = (today) => {
   const last = Math.max(0, ...[...today.values()].filter((g) => g.period > 0).map((g) => new Date(g.checked_at).getTime()));
-  return last ? `<p class="dim">Live scores updated ${new Date(last).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</p>` : "";
+  const at = last ? new Date(last).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  if (today.behind) return `<p class="dim behind" role="status">Scores are running behind.${at ? ` Last update ${at}.` : ""} Final scores still come in after each game.</p>`;
+  return at ? `<p class="dim">Live scores updated ${at}.</p>` : "";
 };
 // Pick up new scores while the page is open, unless someone is in the middle of something.
 function refreshSoon(today) {
@@ -157,7 +162,7 @@ async function matchView(league, teams, w, teamId, me) {
   $("app").innerHTML = `${front && plan.champion ? `<section class="champ"><h2>${esc(plan.champion.name)} won the title</h2><p>Season complete.</p></section>` : front && plan.over ? `<section class="champ"><h2>Season complete</h2></section>` : ""}
   ${offers ? `<a class="alert" href="#trades/${id}">${offers === 1 ? "You have a trade offer" : `You have ${offers} trade offers`} &rarr;</a>` : ""}
   <div class="week-head"><h1>${weekName(plan, w)}</h1><p>${pair[2] ? `${pair[2]}<br>` : ""}${shortDate(start)} to ${shortDate(stop)}</p><div class="arrows">${nav(w - 1, "&larr;", "Week before")}${nav(w + 1, "&rarr;", "Week after")}</div></div>
-  ${plan.w > 0 && front && !plan.over && new Date(day(current)).getUTCDay() % 6 < 3 && new Date(day(current)).getUTCDay() ? `<a class="alert calm" href="#recap/${id}/${plan.w - 1}">${weekName(plan, plan.w - 1)} recap is in &rarr;</a>` : w < plan.w ? `<p><a href="#recap/${id}/${w}">Read the recap</a></p>` : ""}
+  ${plan.w > 0 && front && !plan.over && new Date(day(current)).getUTCDay() % 6 < 3 && new Date(day(current)).getUTCDay() ? `<a class="alert calm" href="#recap/${id}/${plan.w - 1}">${weekName(plan, plan.w - 1)} recap is in &rarr;</a>` : w < plan.w ? `<p><a class="pill" href="#recap/${id}/${w}">Read the recap</a></p>` : ""}
   ${myTeam && front ? firstTip("match", "This is your game for the week. The team with more points on Sunday night wins.") : ""}${gameStrip(strip)}
   ${faceOff(cols[0], cols[1] || null, colors, dayTabs)}
   <div id="moments"${night.all ? ` class="all"` : ""}>${night.feed}</div>
@@ -166,7 +171,7 @@ async function matchView(league, teams, w, teamId, me) {
   <p class="dim">${lock ? "One game from each starter counts: the one their manager locks in, or their last one. The captain earns 1.5 times." : league.lineup ? "Each team's first 10 starts of the week count, and the captain earns 1.5 times." : "Each team's best 5 count."} Scores update during games.</p>
   ${live ? liveStamp(today) : ""}`;
   if (extras) {
-    $("aside").innerHTML = `<h2>Standings</h2>${standingsTable(league, teams, totals, plan, true)}<p><a href="#table/${id}">See the league</a></p>${extras.length ? `<h2>Just happened</h2>${extras.join("")}` : ""}`;
+    $("aside").innerHTML = `<h2>Standings</h2>${standingsTable(league, teams, totals, plan, true)}<p><a class="pill" href="#table/${id}">See the league</a></p>${extras.length ? `<h2>Just happened</h2>${extras.join("")}` : ""}`;
     $("aside").hidden = false;
   }
   if (live) refreshSoon(today);

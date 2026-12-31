@@ -11,7 +11,14 @@ const sb = cfg.url && cfg.key ? supabase.createClient(cfg.url, cfg.key) : null;
 let user = null, search = "", timer = null, run = 0, lastPage = "home";
 
 function say(text) { $("msg").textContent = text || ""; $("msg").hidden = !text; if (text) $("msg").scrollIntoView({ block: "nearest" }); }
-async function q(promise) { const { data, error } = await promise; if (error) throw error; return data; }
+// Reads may answer from what we already have (see quick.js). Changes always go to the database.
+async function q(promise) {
+  const kind = quickKind(promise);
+  if (kind === "read") return quickRead(promise);
+  const { data, error } = await (kind === "change" ? quickChange(promise) : promise);
+  if (error) throw error;
+  return data;
+}
 function table(head, rows) {
   return `<div class="scroll"><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows
     .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
@@ -207,7 +214,7 @@ async function leagueView(id, me, w = null, teamId = "") {
     q(sb.from("teams").select("*").eq("league_id", id).order("slot")),
   ]);
   if (me !== run) return;
-  const myTeam = teams.find((t) => t.user_id === user?.id), boss = user?.id === league.owner, n = teams.length;
+  const myTeam = teams.find((t) => t.user_id === user?.id), boss = user?.id === league.owner, n = teams.length, full = n >= league.max_teams;
   knowLeague(league, myTeam);
   if (league.status === "drafting") {
     const picks = await q(sb.from("picks").select("*, players(name, team, position, jersey)").eq("league_id", id).order("pick_number"));
@@ -217,7 +224,7 @@ async function leagueView(id, me, w = null, teamId = "") {
   if (league.status === "active") return league.mode === "takeover" ? clashView(league, teams, w, teamId, me) : matchView(league, teams, w, teamId, me);
   if (league.is_public) { publicRoom(league, teams, myTeam); render.later(); return; }
   $("app").innerHTML = `${user ? "" : `<p class="eyebrow">You're invited to</p>`}<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>
-  <section><h2>Waiting for teams (${n}/${league.max_teams})</h2><p>${myTeam ? "Send friends the link, or post a picture they can scan." : "This league is waiting for more people."}${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p>${user ? `<button id="invite">Invite friends</button>` : ""}${myTeam ? ` <a class="btn alt" href="#chat/${id}">League chat${shell.unread.get(id) ? ` (${shell.unread.get(id)})` : ""}</a>` : ""}${myTeam && league.mode === "season" ? ` <a class="btn alt" href="#mock">Mock draft</a>` : ""}${myTeam && !boss ? `<div id="nudge"></div>` : ""}
+  <section><h2>${full ? `All ${n} teams are in` : `Waiting for teams (${n}/${league.max_teams})`}</h2><p>${full ? (boss ? "Start the draft whenever everyone is ready." : "The draft begins when the commissioner starts it.") : myTeam ? "Send friends the link, or post a picture they can scan." : "This league is waiting for more people."}${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p>${user && !full ? `<button id="invite">Invite friends</button>` : ""}${myTeam ? ` <a class="btn alt" href="#chat/${id}">League chat${shell.unread.get(id) ? ` (${shell.unread.get(id)})` : ""}</a>` : ""}${myTeam && league.mode === "season" ? ` <a class="btn alt" href="#mock">Mock draft</a>` : ""}${myTeam && !boss ? `<div id="nudge"></div>` : ""}
     ${!myTeam && user && !isManager() && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
     ${!user ? `${n < league.max_teams ? `<a class="cta" href="#signup">Join this league</a>` : `<p>This league is full right now.</p>`}<p>It's free. Have an account? <a href="#signin">Sign in</a>. New to fantasy? <a href="#practice">Try it in one minute</a>.</p>` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
@@ -226,7 +233,7 @@ async function leagueView(id, me, w = null, teamId = "") {
     ${boss && n < league.max_teams ? `<label class="check"><input type="checkbox" id="listed"${league.listed ? " checked" : ""}>Let anyone on Heave find and join this league</label>` : ""}
     ${boss ? `<form id="start"><button>Start the draft</button></form>` : ""}</section>
   ${league.mode === "takeover" ? marchCard("Practice while you wait") : ""}
-  <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}${reportTeam(t)}</h3>`).join("")}${reportLeague(league)}</section>`;
+  <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a class="pill small" href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}${reportTeam(t)}</h3>`).join("")}${reportLeague(league)}</section>`;
   if ($("nudge")) remindMe($("nudge"), "We'll tell you when the draft starts.");
   if ($("invite")) $("invite").onclick = () => inviteSheet(league);
   const act = (fn, args) => async () => { await q(sb.rpc(fn, args)); search = ""; render(); };
@@ -255,6 +262,8 @@ async function render() {
   paintShell(hash);
   refreshShell(hash);
   countVisit(hash).catch(() => {});
+  const { league: inside } = place(hash);
+  if (inside && !hurt.at) leagueFirst(inside).catch(() => {}); // the first page asks for its league while the injury list loads
   await hurtReady();
   if (me !== run) return;
   const { tab } = place(hash);
@@ -291,14 +300,15 @@ async function render() {
     else if (hash.startsWith("player-")) await playerView(Number(hash.slice(7)), me);
     else if (hash in MODES) await lobby(hash, me);
     else await homeView(me);
-  } catch (err) { say(err.message); }
+  } catch (err) { if (me === run) say(err.message); }
+  if (me === run) { navShow(); quickAhead(); }
 }
 render.later = () => { timer = setTimeout(() => (document.activeElement?.tagName === "INPUT" || $("sheet") ? render.later() : render()), 8000); };
 
 addEventListener("hashchange", (e) => {
   say("");
   $("sheet")?.close();
-  scrollTo(0, 0);
+  navStart();
   const { tab } = place(location.hash.slice(1));
   if (tab !== "players") carry.drop = null;
   if (tab !== "trades") carry.trade = null;
@@ -312,10 +322,13 @@ if (sb) sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") setTimeout(() => (location.hash = "newpassword"), 0);
   const next = session?.user || null, changed = next?.id !== user?.id;
   user = next;
+  if (changed) quickFor(user?.id || "");
   if (changed) Object.assign(shell, { mine: null, cards: null, busy: null, offers: [], unread: new Map(), at: 0 });
-  if (user) setTimeout(() => { afterSignIn(); stillHere(); if (changed) findManager(); }, 0);
+  if (user) setTimeout(() => { afterSignIn(); stillHere(); findManager(); }, 0);
   if (changed) setTimeout(render, 0);
 });
+user = lastUser();
+quickLoad(user?.id || "");
 render();
 // If the first page never arrives, say so instead of loading forever.
 setTimeout(() => {

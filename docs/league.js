@@ -71,7 +71,7 @@ async function leagueHome(league, teams, s, myTeam) {
   ${pairs.length && !s.over ? `<section><h2>This week's games</h2><div class="minis">${pairs.map((m) => miniMatch(`#match/${id}/${now}/${(m[0] || m[1]).id}`, m[0] || m[1], m[0] ? m[1] : null, (t) => s.pts(t, now), m[2])).join("")}</div></section>` : ""}
   ${s.w ? `<a class="recap-row" href="#recap/${id}"><span><b>${weekName(s, Math.min(s.w, s.total) - 1)} recap</b><small>Who won, who starred and who sat the wrong player</small></span>${icon("next")}</a>` : ""}
   ${leaders.length ? `<section><h2>Top players</h2><p class="dim">Points earned for their team here this season.</p><ol class="stars">${leaders.map((x) => { const p = people.get(x.player_id); return `<li>${playerLink(p, x.player_id, colors, `<small>${schoolSpot(p)}</small><small>${esc(teams.find((t) => t.id === x.team_id)?.name)}, ${count(x.games, "game")}</small>`)}<strong>${x.points.toFixed(1)}</strong></li>`; }).join("")}</ol></section>` : ""}
-  <details class="fold rules"><summary>How this league works</summary><ul>${leagueRules(league, teams, s, cut).map((x) => `<li>${x}</li>`).join("")}</ul><p><a href="#help">How to play</a></p>${reportLeague(league)}</details>`;
+  <details class="fold rules"><summary>How this league works</summary><ul>${leagueRules(league, teams, s, cut).map((x) => `<li>${x}</li>`).join("")}</ul><p><a class="pill" href="#help">How to play</a></p>${reportLeague(league)}</details>`;
 }
 function leagueRules(l, teams, s, cut) {
   const boss = teams.find((t) => t.user_id && t.user_id === l.owner);

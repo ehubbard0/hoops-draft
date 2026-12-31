@@ -1,6 +1,8 @@
 // Movement: a shot to take while Heave loads, and a matchup's opening. This file runs first, so it can't use the others.
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches; // people who turned animations off get none of it
 
+const buzz = () => navigator.vibrate?.(30); // a light tap on phones that allow it. iPhones don't let websites do this
+
 // While the first page loads, the ball slides along and a tap shoots it. It never holds the page back: the page replaces it.
 function shootAround(box) {
   box.innerHTML = `<button type="button" class="shoot" aria-label="Shoot the ball"><svg viewBox="0 0 320 300" aria-hidden="true">
@@ -43,15 +45,23 @@ function walkIn(key) {
   try { if (calm || sessionStorage.getItem(name)) return; sessionStorage.setItem(name, 1); } catch { return; }
   const body = document.body.classList, from = performance.now();
   body.add("walk-in"); setTimeout(() => body.remove("walk-in"), 900);
-  for (const el of document.querySelectorAll(".face-top strong")) {
-    const end = el.textContent, total = Number(end);
-    let shown = end;
-    const run = (now) => {
-      if (!el.isConnected || el.textContent !== shown) return; // a new score arrived, so leave it alone
-      const t = Math.min(1, Math.max(0, now - from) / 700);
-      el.textContent = shown = t < 1 ? (total * (1 - (1 - t) ** 3)).toFixed(1) : end;
-      if (t < 1) requestAnimationFrame(run);
-    };
-    if (total) requestAnimationFrame(run);
-  }
+  document.querySelectorAll(".face-top strong").forEach((el) => runUp(el, from));
+}
+// A score counting up from zero to where it is now.
+function runUp(el, from = performance.now()) {
+  const end = el.textContent, total = Number(end);
+  let shown = end;
+  const run = (now) => {
+    if (!el.isConnected || el.textContent !== shown) return; // a new score arrived, so leave it alone
+    const t = Math.min(1, Math.max(0, now - from) / 700);
+    el.textContent = shown = t < 1 ? (total * (1 - (1 - t) ** 3)).toFixed(1) : end;
+    if (t < 1) requestAnimationFrame(run);
+  };
+  if (total) requestAnimationFrame(run);
+}
+// Today's tiles come up one after another and the scores run up. Under a second, once a visit.
+function tilesIn(board) {
+  try { if (!board || calm || sessionStorage.getItem("heave-seen-tiles")) return; sessionStorage.setItem("heave-seen-tiles", 1); } catch { return; }
+  board.classList.add("rise"); setTimeout(() => board.classList.remove("rise"), 1000);
+  board.querySelectorAll(".t-score .sides strong,.t-duel strong").forEach((el) => runUp(el));
 }

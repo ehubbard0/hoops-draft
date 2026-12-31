@@ -47,6 +47,7 @@ const seasonStats = (ids) => (ids.length ? q(sb.from("scouting").select("id, mis
 //   stats(p)          their row of stats. With it, each spot also gets a position button that lists who can play there
 //   under(p)          an extra line below a player, like a button
 //   details(p)        opens their card, if it isn't the usual one
+//   finder            a link to free agents, for an open spot nobody can fill
 //   still             true for practice players, who have no page to open
 //   setCaptain(p), canCaptain(p), captain()   only in games with a captain
 function rosterList(box, o) {
@@ -67,8 +68,9 @@ function rosterList(box, o) {
     const title = starts ? (spots[i][1] ? `Pick a ${spots[i][0].toLowerCase()}` : "Pick anyone") : `Start ${lastName(p.name)}`;
     const line = (x) => { const [n, label] = o.value(x); return `<li class="${o.idle?.(x) ? "idle" : ""}"><button type="button" class="spot-row" data-take="${Number(x.id)}">${badge(x, o.colors)}<span><b>${esc(x.name)}</b>${o.captain?.() === x ? ` <em class="cap">Captain</em>` : ""}${formTag(o.look?.(x))}${o.still ? "" : hurtTag(x.id)}${fromLine(x)}<small class="when">${o.status(x)}</small></span><strong>${n}<small>${label}</small></strong></button>${o.stats(x)}</li>`; };
     const box = openSheet(title, `<h2>${esc(title)}</h2><p>${starts ? (list.length ? `Who should ${p ? `start instead of <b>${esc(p.name)}</b>` : "start here"}?` : "Nobody on your bench can start here right now.") : list.length ? "Who should they replace?" : free ? "You have an open spot for them." : "Nobody can trade places with them right now."}</p>
-      ${list.length ? `<ul class="spots choose">${statHead}${list.map(line).join("")}</ul>` : ""}<div class="sheet-buttons">${free ? `<button type="button" data-into>Use the open spot</button>` : ""}${p && starts && o.sit ? `<button type="button" class="plain" data-out>Just bench ${esc(lastName(p.name))}</button>` : ""}</div>`);
+      ${list.length ? `<ul class="spots choose">${statHead}${list.map(line).join("")}</ul>` : ""}<div class="sheet-buttons">${!p && !list.length && o.finder ? o.finder : ""}${free ? `<button type="button" data-into>Use the open spot</button>` : ""}${p && starts && o.sit ? `<button type="button" class="plain" data-out>Just bench ${esc(lastName(p.name))}</button>` : ""}</div>`);
     box.addEventListener("click", (e) => {
+      if (e.target.closest("a")) return box.close();
       const b = e.target.closest("[data-take],[data-into],[data-out]"); if (!b) return;
       const x = o.players().find((y) => y.id === Number(b.dataset.take));
       box.close(); pick = null;

@@ -1,5 +1,5 @@
 -- The manager view: what an admin sees instead of the game, and the rule that an admin never holds a team.
--- Run after owner.sql, job-timer.sql and collection.sql. Everything here refuses anyone who isn't in `admins`.
+-- Run after owner.sql, job-timer.sql and live-pace.sql. Everything here refuses anyone who isn't in `admins`.
 
 -- Admins run the site, so they can't join, start or take over a league. Teams an admin already has are left alone.
 create function public.check_manager() returns trigger
@@ -35,7 +35,7 @@ begin
   if not is_admin() then raise exception 'Only for Heave admins'; end if;
   return json_build_object(
     'live', (select json_build_object('ran_at', nullif(ran_at, '-infinity'), 'next_at', nullif(next_at, '-infinity'), 'calls_left', calls_left) from live_runs),
-    'due', (select count(*) from live_due()),
+    'due', (select count(*) from live_due()), 'behind', live_behind(),
     'loaded_at', (select max(loaded_at) from final_games),
     'asked_at', (select asked_at from job_timer),
     'stats_to', (select max(game_date) from game_stats),
@@ -134,7 +134,7 @@ begin
     'playing', (select count(*) from leagues where status = 'active'), 'waiting', (select count(*) from leagues where status in ('open', 'drafting')),
     'reports', (select count(*) from open_reports()) + (select count(*) from open_chat_reports()),
     'missing', (select count(*) from missing_scores()),
-    'out_of_calls', coalesce((select calls_left <= 3 and ran_at > now() - interval '1 day' from live_runs), false),
+    'behind', live_behind(),
     'gaps', (select count(distinct p.id) from players p join roster_spots s on s.player_id = p.id and s.to_date is null join leagues l on l.id = s.league_id and l.status = 'active'
       where coalesce(p.position, '') in ('', 'NA')),
     'stuck', (select count(*) from leagues where status = 'drafting' and pick_deadline < now() - interval '1 hour'),

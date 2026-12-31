@@ -59,7 +59,7 @@ function authView(kind) {
   ${kind === "signin" || kind === "signup" ? `<div id="ways" hidden>${Object.entries(WAYS).map(([k, [name, logo]]) => `<button type="button" class="way ${k}" data-way="${k}" hidden>${logo}<span>Continue with ${name}</span></button>`).join("")}<p class="or">or use email</p></div>` : ""}
   <form id="auth">${fields}<p id="autherr" role="alert" hidden></p><button id="go">${a.button}</button></form>
   ${kind === "signup" ? `<p class="dim agree">By creating an account, you confirm you're 13 or older and agree to our <a href="#fair-play">fair play rules</a> and <a href="#privacy">privacy policy</a>.</p>` : ""}
-  ${kind === "signin" ? `<p><a href="#forgot">Forgot password?</a></p>` : kind === "forgot" ? `<p><a href="#signin">&larr; Back to sign in</a></p>` : ""}</div></div>`;
+  ${kind === "signin" ? `<p><a class="pill" href="#forgot">Forgot password?</a></p>` : kind === "forgot" ? `<p><a class="pill" href="#signin">&larr; Back to sign in</a></p>` : ""}</div></div>`;
   const box = $("ways");
   if (box) {
     const buttons = [...box.querySelectorAll("[data-way]")];
