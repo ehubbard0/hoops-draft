@@ -16,7 +16,9 @@ const GOOD = 1.04, TOUGH = 0.94;
 const etToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const plusDays = (n) => new Date(day(etToday()) + n * 864e5).toISOString().slice(0, 10);
 // A pickup counts from tomorrow, so on a Sunday the first week they can help is next week.
-const weekWords = () => (new Date(day(etToday())).getUTCDay() === 0 ? ["next week", "the week after"] : ["this week", "next week"]);
+// Before a league's first week, only the games in that week count, so this week is skipped the same way.
+let early = false;
+const weekWords = () => (early || new Date(day(etToday())).getUTCDay() === 0 ? ["next week", "the week after"] : ["this week", "next week"]);
 const one = (x) => (x == null ? "-" : Number(x).toFixed(1));
 const signed = (x) => (x == null ? "-" : `${x > 0 ? "+" : ""}${Number(x).toFixed(1)}`);
 const shown = (p, k) => (k === "heat" || k === "role" ? signed(p[k]) : k === "fg_pct" && p[k] != null ? `${Math.round(p[k])}%` : one(p[k]));
@@ -25,7 +27,7 @@ const placed = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", 
 const easeTag = (ease) => (ease == null ? "" : ease >= GOOD ? ` <em class="ease good">Good matchup</em>` : ease <= TOUGH ? ` <em class="ease tough">Tough matchup</em>` : "");
 const dayWord = (d) => (d === etToday() ? "today" : d === plusDays(1) ? "tomorrow" : new Date(day(d)).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }));
 const versus = (site, opponent) => `${site === "away" ? "at" : "vs"} ${esc(opponent)}`;
-const nextGame = (p) => (p.next_on ? `Next: ${dayWord(p.next_on)} ${versus(p.next_site, p.next_opp)}` : "No games scheduled soon");
+const nextGame = (p) => (p.early ? "" : p.next_on ? `Next: ${dayWord(p.next_on)} ${versus(p.next_site, p.next_opp)}` : "No games scheduled soon");
 const away = (p) => (!p.games ? "Hasn't played this season" : p.missed ? `Missed ${p.missed === 1 ? "the last game" : `the last ${p.missed} games`}` : "");
 
 const browse = { league: "", text: "", pos: "all", sort: "proj", down: true, only: "all", free: true, limit: 30, table: false };
@@ -59,7 +61,7 @@ function swapWords(p, mine) {
   return `${first}${g ? ` ${a} has ${Math.abs(g)} ${g > 0 ? "more" : "fewer"} ${Math.abs(g) === 1 ? "game" : "games"} ${now}.` : ""}${p.missed ? ` But ${a} missed ${p.missed === 1 ? "the last game" : `the last ${p.missed} games`}.` : ""}`;
 }
 const sideBySide = (p, m) => {
-  const [now, next] = weekWords(), rows = [["proj"], ["fp5"], ["fp"], ["mins"], ["pts"], ["reb"], ["ast"], ["stl"], ["blk"], ["tpm"], ["tov"], ["fg_pct"], ["left_now", `Games ${now === "this week" ? "left this week" : now}`], ["left_next", `Games ${next}`]];
+  const [now, next] = weekWords(), rows = [["proj"], ["fp5"], ["fp"], ["mins"], ["pts"], ["reb"], ["ast"], ["stl"], ["blk"], ["tpm"], ["tov"], ["fg_pct"], ["left_now", `Games ${now === "this week" ? "left this week" : now}`], ...(early ? [] : [["left_next", `Games ${next}`]])];
   return `<table class="stacked"><tr><th></th><th>${esc(lastName(p.name))}</th><th>${esc(lastName(m.name))}</th></tr>${rows.map(([k, name]) => {
     const a = p[k] == null ? null : Number(p[k]), b = m[k] == null ? null : Number(m[k]), win = a === null || b === null || a === b ? 0 : (a > b) === !LOWER.includes(k) ? 1 : 2, text = (x) => (k.startsWith("left") ? x[k] : shown(x, k));
     return `<tr><td>${name || BOARD[k][0]}</td><td${win === 1 ? ' class="win"' : ""}>${text(p)}</td><td${win === 2 ? ' class="win"' : ""}>${text(m)}</td></tr>`;
@@ -149,7 +151,8 @@ async function playersView(id, me) {
     currentRoster(id),
   ]);
   if (league.status !== "active") { location.hash = "league-" + id; return; }
-  const myTeam = teams.find((t) => t.user_id === user?.id), march = league.mode === "takeover", adding = !!myTeam && !march;
+  const myTeam = teams.find((t) => t.user_id === user?.id), march = league.mode === "takeover", over = !march && etToday() >= "2027-03-14", adding = !!myTeam && !march && !over;
+  early = !march && league.starts_on > etToday() && new Date(day(etToday())).getUTCDay() !== 0;
   if (browse.league !== id) Object.assign(browse, { league: id, text: "", pos: "all", sort: "proj", down: true, only: "all", free: adding, limit: 30 });
   if (carry.drop) browse.free = true;
   const owner = new Map(spots.map((s) => [Number(s.player_id), teams.find((t) => t.id === s.team_id)])), board = () => sb.from("scouting").select("*");
@@ -167,8 +170,9 @@ async function playersView(id, me) {
     q(sb.rpc("spots_now", { p_league: id })), q(sb.from("captains").select("week, player_id").eq("team_id", myTeam.id).lte("week", mondayOf(etToday())).order("week", { ascending: false }).limit(1)),
   ]) : [[], [], [], [], []];
   // Pickups can play the same day here, so a game later today counts too. The scouting numbers start tomorrow.
-  const tonight = lock && weekWords()[0] === "this week" ? await loadToday() : new Map();
+  const tonight = lock && !early && weekWords()[0] === "this week" ? await loadToday() : new Map();
   const withToday = (list) => list.map((p) => {
+    if (early) return { ...p, early, left_now: p.left_next, out_now: p.out_next, out_next: null, next_on: null, next_ease: null };
     const g = tonight.get(p.team);
     return !g || g.state || !(new Date(g.starts_at) > Date.now()) ? p : { ...p, left_now: p.left_now + 1, out_now: Number(p.out_now || 0) + Number(p.proj), next_on: etToday(), next_opp: g.opponent, next_site: g.site, next_ease: null };
   });
@@ -179,17 +183,19 @@ async function playersView(id, me) {
   const lost = (p) => pointsLost(standing, [Number(p.id)], () => p.name, (x) => (x === Number(captains[0]?.player_id) ? 1.5 : 1));
   const room = lock ? league.roster_size - held.filter((s) => !s.ir).length : 0;
   const left = Math.max(0, adds - used), seeds = new Map(bracket.map((t) => [t.team, t])), [now, next] = weekWords();
+  // Before the first week, the numbers for next week stand in for this week, and there are none for the week after.
+  const column = (k) => (early && k === "out_now" ? "out_next" : k), has = (k) => !(march && k.startsWith("out")) && !(early && k === "out_next");
   // Four different reasons to add someone, and the best free agent for each.
   const bar = mine.length ? Number(mine[Math.min(2, mine.length - 1)].proj) * 0.7 : 0;
   const ideas = !adding ? [] : [["Best long term", "proj", (p) => `${one(p.proj)} projected`], [`Best ${now === "this week" ? "this week" : "for next week"}`, "out_now", (p) => `${count(p.left_now, "game")}, about ${Math.round(p.out_now)} points`],
     ["On a run", "heat", (p) => `${signed(p.heat)} a game lately`], ["Playing more", "role", (p) => `${signed(p.role)} minutes lately`]];
-  const found = await Promise.all(ideas.map(([, k]) => q(free(board()).eq("missed", 0).gte("games", 5).gte("proj", bar).gt(k, 0).order(k, { ascending: false }).order("id").limit(4))));
-  if (tonight.size) found.forEach((x, i) => { found[i] = withToday(x); });
+  const found = await Promise.all(ideas.map(([, k]) => q(free(board()).eq("missed", 0).gte("games", 5).gte("proj", bar).gt(column(k), 0).order(column(k), { ascending: false }).order("id").limit(4))));
+  if (tonight.size || early) found.forEach((x, i) => { found[i] = withToday(x); });
   const taken = new Set(), shelf = ideas.map(([title, , words], i) => { const p = found[i].find((x) => !taken.has(x.id) && hurtNow(x.id)?.status !== "out"); if (p) taken.add(p.id); return p && { title, p, words: words(p) }; }).filter(Boolean);
   let rows = [], colors = new Map(), asked = 0;
   const load = async () => {
     const turn = ++asked, text = browse.text.replace(/[\\"%*]/g, " ").trim();
-    let query = board().order(browse.sort, { ascending: !browse.down, nullsFirst: false }).order("id").limit(browse.limit);
+    let query = board().order(column(browse.sort), { ascending: !browse.down, nullsFirst: false }).order("id").limit(browse.limit);
     if (march) query = query.eq("in_tournament", true);
     if (browse.free) query = free(query);
     if (browse.pos !== "all") query = query.in("position", POSITIONS[browse.pos][1]);
@@ -209,19 +215,19 @@ async function playersView(id, me) {
   };
   const holds = (p) => { const t = owner.get(Number(p.id)); return t ? `<small><b>${esc(t.name)}</b></small>` : march || browse.free ? "" : `<small>Free agent</small>`; };
   const cards = () => `<ul class="people scouts">${rows.map((p) => `<li>${playerLink(p, p.id, colors, `${formTag(p)}<small>${where(p)}</small>${signLine(p.id)}${holds(p)}${away(p) ? `<small class="warn">${away(p)}</small>` : ""}`)}
-    <strong>${shown(p, browse.sort)}<small>${BOARD[browse.sort][1].toLowerCase()}</small></strong>${end(p)}${march ? "" : `<p>${count(p.left_now, "game")} ${now === "this week" ? "left this week" : now} &middot; ${nextGame(p)}${easeTag(p.next_ease)}</p>`}<dl>${["mins", "pts", "reb", "ast", "stl", "blk"].map((k) => `<div><dt>${BOARD[k][1]}</dt><dd>${one(p[k])}</dd></div>`).join("")}</dl></li>`).join("") || `<li class="dim">No players match.</li>`}</ul>`;
-  const grid = () => `<div class="scroll board"><table><tr><th>Player</th>${adding ? "<th></th>" : ""}${march ? "" : `<th title="Games ${now === "this week" ? "left this week" : now}">GMS</th>`}${Object.entries(BOARD).filter(([k]) => !march || !k.startsWith("out")).map(([k, v]) => `<th aria-sort="${browse.sort === k ? (browse.down ? "descending" : "ascending") : "none"}"><button type="button" data-sort="${k}" title="${v[2]}">${v[1]}${browse.sort === k ? (browse.down ? " &darr;" : " &uarr;") : ""}</button></th>`).join("")}</tr>
-    ${rows.map((p) => `<tr><td>${playerLink(p, p.id, colors, `${formTag(p)}<small>${where(p)}</small>${holds(p)}${away(p) ? `<small class="warn">${away(p)}</small>` : ""}`)}</td>${adding ? `<td>${end(p)}</td>` : ""}${march ? "" : `<td>${p.left_now}</td>`}${Object.keys(BOARD).filter((k) => !march || !k.startsWith("out")).map((k) => `<td${k === browse.sort ? ' class="by"' : ""}>${shown(p, k)}</td>`).join("")}</tr>`).join("")}</table></div>${rows.length ? "" : `<p class="dim">No players match.</p>`}`;
+    <strong>${shown(p, browse.sort)}<small>${BOARD[browse.sort][1].toLowerCase()}</small></strong>${end(p)}${march ? "" : `<p>${[`${count(p.left_now, "game")} ${now === "this week" ? "left this week" : now}`, nextGame(p)].filter(Boolean).join(" &middot; ")}${easeTag(p.next_ease)}</p>`}<dl>${["mins", "pts", "reb", "ast", "stl", "blk"].map((k) => `<div><dt>${BOARD[k][1]}</dt><dd>${one(p[k])}</dd></div>`).join("")}</dl></li>`).join("") || `<li class="dim">No players match.</li>`}</ul>`;
+  const grid = () => `<div class="scroll board"><table><tr><th>Player</th>${adding ? "<th></th>" : ""}${march ? "" : `<th title="Games ${now === "this week" ? "left this week" : now}">GMS</th>`}${Object.entries(BOARD).filter(([k]) => has(k)).map(([k, v]) => `<th aria-sort="${browse.sort === k ? (browse.down ? "descending" : "ascending") : "none"}"><button type="button" data-sort="${k}" title="${v[2]}">${v[1]}${browse.sort === k ? (browse.down ? " &darr;" : " &uarr;") : ""}</button></th>`).join("")}</tr>
+    ${rows.map((p) => `<tr><td>${playerLink(p, p.id, colors, `${formTag(p)}<small>${where(p)}</small>${holds(p)}${away(p) ? `<small class="warn">${away(p)}</small>` : ""}`)}</td>${adding ? `<td>${end(p)}</td>` : ""}${march ? "" : `<td>${p.left_now}</td>`}${Object.keys(BOARD).filter((k) => has(k)).map((k) => `<td${k === browse.sort ? ' class="by"' : ""}>${shown(p, k)}</td>`).join("")}</tr>`).join("")}</table></div>${rows.length ? "" : `<p class="dim">No players match.</p>`}`;
   if (!(await load())) return;
 
   const dropping = mine.find((p) => Number(p.id) === carry.drop), o = { league, teams, mine, myTeam, owner, adding, left, adds, waits, stuck, room, lost, where, get colors() { return colors; } };
   $("app").innerHTML = `<h1 class="small">Players</h1>
   ${dropping ? `<p class="tip">Pick who replaces <b>${esc(dropping.name)}</b>. <button type="button" class="link" id="keep">Cancel</button></p>` : ""}
-  ${adding ? `<p class="dim">${left} of ${adds} adds left this week. ${lock ? `New players can start right away.${room > 0 ? ` You have room for ${room} more.` : ""}` : league.lineup ? "You can start a new player the next day." : "A new player starts counting the next day."}</p>` : march ? `<p class="dim">Everyone in the tournament. You get new players by winning a weekend.</p>` : ""}
+  ${over ? `<p class="dim">The season is over, so nobody can be added or dropped.</p>` : ""}${adding ? `<p class="dim">${early ? `Your first week starts ${shortDate(day(league.starts_on))}. ` : ""}${left} of ${adds} adds left this week. ${lock ? `New players can start right away.${room > 0 ? ` You have room for ${room} more.` : ""}` : league.lineup ? "You can start a new player the next day." : "A new player starts counting the next day."}</p>` : march ? `<p class="dim">Everyone in the tournament. You get new players by winning a weekend.</p>` : ""}
   ${claimBox(claims, lock && room < 1)}${shelf.length ? `<h2 class="part">Worth a look</h2><div class="shelf">${shelf.map(({ title, p, words }) => `<button type="button" data-look="${Number(p.id)}"><small>${title}</small>${badge(p, colors)}<b>${esc(p.name)}${hurtTag(p.id)}</b><span>${[esc(p.team), esc(spotName(p.position))].filter(Boolean).join(" &middot; ")}</span><strong>${words}</strong></button>`).join("")}</div>` : ""}
   <div class="finder"><input id="seek" type="search" placeholder="Search players or schools" aria-label="Search players or schools" value="${esc(browse.text)}" autocomplete="off">
   <div class="chips">${march ? "" : `<button type="button" class="chip" data-free>Free agents only</button>`}${Object.entries(POSITIONS).map(([k, v]) => `<button type="button" class="chip" data-pos="${k}">${v[0]}</button>`).join("")}</div>
-  <div class="sorts"><label>Sort by <select id="sort">${Object.entries(BOARD).filter(([k]) => !march || !k.startsWith("out")).map(([k, v]) => `<option value="${k}">${k === "out_now" && now !== "this week" ? "Next week" : k === "out_next" && now !== "this week" ? "The week after" : v[0]}</option>`).join("")}</select></label>
+  <div class="sorts"><label>Sort by <select id="sort">${Object.entries(BOARD).filter(([k]) => has(k)).map(([k, v]) => `<option value="${k}">${k === "out_now" && now !== "this week" ? "Next week" : k === "out_next" && now !== "this week" ? "The week after" : v[0]}</option>`).join("")}</select></label>
   <label>Show <select id="only">${Object.entries(ONLY).filter(([k]) => !march || !["soon", "soft"].includes(k)).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join("")}</select></label>
   <div class="segment" role="group" aria-label="Layout"><button type="button" data-table="">List</button><button type="button" data-table="1">Stats</button></div></div></div>
   <div id="people"></div><button type="button" class="plain" id="more">Show more</button>

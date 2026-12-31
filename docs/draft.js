@@ -106,7 +106,7 @@ async function draftRoom(league, teams, picks, me, desk = null) {
     <div class="dr-now"><small><span class="wide">${esc(league.name)} &middot; </span>Round ${round} of ${league.roster_size}, pick ${(now % n) + 1}</small><h1>${myTurn ? "Your pick" : `${esc(onClock.name)} <i>is picking</i>`}</h1><span>${subText}</span></div>
     ${end === null ? "" : `<time id="clock" role="timer">${clockText((end - Date.now()) / 1000)}</time>`}</div>
   <ol class="strip" id="strip">${strip}</ol>
-  ${desk ? desk.tip(mine.length, myTurn) : myTurn ? firstTip("draft", "The best players left are at the top. Tap a name to see more about them, or let Autopick choose for you.") : ""}
+  ${desk ? desk.tip(mine.length, myTurn) : myTurn ? firstTip("draft", `The best players left are at the top. Tap a name to see more about them, or ${matchMedia("(max-width:719px)").matches ? "open My list and let Autopick choose" : "let Autopick choose for you"}.`) : ""}
   ${cover ? `<p class="tip first"><span>You missed two picks, so Heave is picking for you.</span><button type="button" id="back-in">I'm here</button></p>` : ""}
   <div class="dr-tools"><div class="dr-tabs">${tabs.map(([k, v]) => `<button type="button" data-tab="${k}" class="${draft.tab === k ? "on" : ""}">${v}${k === "list" ? ` <small>${draft.list.length}</small>` : k === "team" ? ` <small>${mine.length}/${league.roster_size}</small>` : ""}</button>`).join("")}</div>
     ${myTurn || boss ? `<button type="button" class="plain" id="auto">${myTurn ? "Autopick for me" : "Autopick for them"}</button>` : ""}
