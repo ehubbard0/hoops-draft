@@ -40,7 +40,7 @@ function scoreLine(l) {
 }
 
 // Which league and tab an address belongs to.
-const TAB_OF = { match: "matchup", clash: "matchup", squad: "team", lineup: "team", five: "team", players: "players", moves: "players", table: "table", trades: "trades", chat: "chat", recap: "recap" };
+const TAB_OF = { match: "matchup", clash: "matchup", squad: "team", lineup: "team", five: "team", players: "players", moves: "players", table: "table", rules: "table", trades: "trades", chat: "chat", recap: "recap" };
 function place(hash) {
   const [head, id] = hash.split("/");
   if (hash.startsWith("league-")) return { league: hash.slice(7), tab: "matchup" };

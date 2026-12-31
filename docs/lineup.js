@@ -4,16 +4,15 @@ const fits = (list) => list.length <= 5 && ["G", "B"].every((k) => list.filter((
 const SPOTS = [["Guard", "G"], ["Guard", "G"], ["Forward or center", "B"], ["Forward or center", "B"], ["Any position", ""]];
 const FIVE_LABELS = ["G", "G", "F/C", "F/C", "Any"];
 
-// Put five players into the five named spots. A player with no listed position fits anywhere.
+// Put the starters into the named spots. A player with no listed position fits anywhere.
 function seat(five, spots = SPOTS) {
-  const last = spots.length - 1, left = five.slice(), seats = spots.map(([, kind]) => {
+  const left = five.slice(), seats = spots.map(([, kind]) => {
     const i = kind ? left.findIndex((p) => spotKind(p.position) === kind) : -1;
     return i < 0 ? null : left.splice(i, 1)[0];
   });
   for (const p of left) {
-    const kind = spotKind(p.position);
-    const i = kind && !seats[last] ? last : seats.findIndex((x) => !x);
-    seats[i] = p;
+    const any = spotKind(p.position) ? spots.findIndex(([, kind], i) => !kind && !seats[i]) : -1;
+    seats[any < 0 ? seats.findIndex((x) => !x) : any] = p;
   }
   return seats;
 }
@@ -56,12 +55,12 @@ async function squadView(id, me) {
   if (!team || league.status !== "active") { location.hash = "league-" + id; return; }
   if (league.mode === "takeover") return fiveView(league, teams, spots, me);
   const today = easternDay();
-  if (league.lock_in && today <= lastDay) return lockView(league, teams, team, today, me);
+  if (league.lock_in && today <= lastDayOf(league)) return lockView(league, teams, team, today, me);
   if (league.lineup && today <= lastDay) return dailyView(league, teams, team, today, me);
 
   // Older leagues have no lineup to set, and neither does a finished season.
   const week = mondayOf(today), ids = spots.filter((s) => s.team_id === team.id).map((s) => s.player_id);
-  const players = await q(sb.from("draft_pool").select("*").in("id", ids).order("proj", { ascending: false }).order("id"));
+  const players = await q(poolOf(league).in("id", ids).order("proj", { ascending: false }).order("id"));
   const [games, colors, form] = await Promise.all([
     q(sb.from("team_games").select("*").in("team", [...new Set(players.map((p) => p.team))]).gte("game_date", week).lte("game_date", isoDay(day(week) + 6 * DAY)).order("game_date")),
     teamColors(players),

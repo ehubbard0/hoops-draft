@@ -5,7 +5,7 @@ const MODES = {
   takeover: ["Takeover", "The March game. 8 teams draft 8 tournament players each. Beat a friend over a weekend and you take their players, and they join your side."],
 };
 // Leagues made before lineups keep the rules they started with.
-const rules = (l) => (l.mode === "season" && !l.lineup ? ["Season Draft", "Draft 8 players. Each Monday to Sunday, your best 5 count. Weekly matchups through March 14."] : l.mode === "season" && !l.lock_in ? ["Starting Five", "Draft 10 players. Set your five each day, and your first 10 starts of the week count."] : MODES[l.mode]);
+const rules = (l) => (l.lock_in ? ["Lock-In", `Draft ${l.roster_size} players and start ${starterCount(l)}. One game from each starter counts, and you choose when to lock it in. Face a new team every week. The season ends ${shortDate(day(lastDayOf(l)))}.`] : l.mode === "season" && !l.lineup ? ["Season Draft", "Draft 8 players. Each Monday to Sunday, your best 5 count. Weekly matchups through March 14."] : l.mode === "season" ? ["Starting Five", "Draft 10 players. Set your five each day, and your first 10 starts of the week count."] : MODES[l.mode]);
 const cfg = window.CONFIG || {};
 const sb = cfg.url && cfg.key ? supabase.createClient(cfg.url, cfg.key) : null;
 let user = null, search = "", timer = null, run = 0, lastPage = "home";
@@ -72,20 +72,22 @@ async function playerView(id, me) {
     q(sb.from("game_stats").select("*").eq("player_id", id).order("game_date", { ascending: false })),
     q(sb.from("player_projections").select("proj").eq("player_id", id).single()),
   ]);
-  const [colors, looks, , , kept] = await Promise.all([teamColors([p]), playerLooks([id]), loadSigns([id]), loadFaces([id]),
-    startedBy(id)]);
+  // Coming from a league with its own scoring, show what these games are worth there.
+  const place = shell.mine?.find((t) => t.league_id === shell.last.league)?.leagues || shell.guests.get(shell.last.league), home = place?.scoring ? place : null;
+  const [colors, looks, , , kept, there] = await Promise.all([teamColors([p]), playerLooks([id]), loadSigns([id]), loadFaces([id]),
+    startedBy(id), home ? q(poolOf(home, "id, proj").eq("id", id).maybeSingle()).catch(() => null) : null]);
   if (me !== run) return;
-  const avg = (rows, key) => (rows.length ? (rows.reduce((n, g) => n + Number(g[key]), 0) / rows.length).toFixed(1) : "-");
+  const avg = (rows, key) => (rows.length ? (rows.reduce((n, g) => n + (key === "fp" ? pointsIn(home, g) : Number(g[key])), 0) / rows.length).toFixed(1) : "-");
   const tile = (label, value) => `<div><b>${value}</b>${label}</div>`;
   const date = (s) => new Date(day(s)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const shots = (m, a) => (a == null ? "-" : `${Number(m)}-${Number(a)}`);
   const facts = [p.team, spotName(p.position), p.height ? `${Math.floor(p.height / 12)}'${p.height % 12}"` : "", p.hometown].filter(Boolean);
   $("app").innerHTML = `<button class="plain" id="back">Back</button>
   <div class="profile"><div><div id="card" class="card-box"><div class="card-wait"></div></div><div id="weeks"></div></div><div><div class="hero"><div><h1>${esc(p.name)}</h1><p class="dim">${facts.map(esc).join(" &middot; ")}</p>${hurtLine(id)}</div></div>
-  <div class="tiles">${tile("Projected", Number(projection.proj).toFixed(1))}${tile("Fantasy avg", avg(games, "fp"))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}${tile("Steals + blocks", games.length ? (games.reduce((n, g) => n + g.stl + g.blk, 0) / games.length).toFixed(1) : "-")}${tile("Games", games.length)}</div></div></div>
-  <section><h2>Game log</h2>${games.length ? `<div class="log">${table(["Date", "Opponent", "FPTS", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TO", "FG", "3PT", "FT"],
+  <div class="tiles">${tile("Projected", Number((there || projection).proj).toFixed(1))}${tile("Fantasy avg", avg(games, "fp"))}${tile("Last 5", avg(games.slice(0, 5), "fp"))}${tile("Points", avg(games, "pts"))}${tile("Rebounds", avg(games, "reb"))}${tile("Assists", avg(games, "ast"))}${tile("Steals + blocks", games.length ? (games.reduce((n, g) => n + g.stl + g.blk, 0) / games.length).toFixed(1) : "-")}${tile("Games", games.length)}</div></div></div>
+  <section><h2>Game log</h2>${home ? `<p class="dim">Fantasy points here use the scoring in ${esc(home.name)}. Card levels are the same everywhere.</p>` : ""}${games.length ? `<div class="log">${table(["Date", "Opponent", "FPTS", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TO", "FG", "3PT", "FT"],
     games.map((g) => [date(g.game_date), g.opponent ? `${g.site === "away" ? "@" : "vs"} ${esc(g.opponent)}` : "-",
-      `<b>${Number(g.fp).toFixed(1)}</b>`, g.minutes ?? "-", g.pts, g.reb, g.ast, g.stl, g.blk, g.tov,
+      `<b>${pointsIn(home, g).toFixed(1)}</b>`, g.minutes ?? "-", g.pts, g.reb, g.ast, g.stl, g.blk, g.tov,
       shots(g.fgm, g.fga), shots(g.tpm, g.tpa), shots(g.ftm, g.fta)]))}</div>` : `<p class="dim">No games recorded yet.</p>`}</section>`;
   $("back").onclick = () => (history.length > 1 ? history.back() : (location.hash = "season"));
   const cards = playerCards(p, games, { look: looks.get(id), colors, kept }), weeks = cards.length > 1;
@@ -118,7 +120,7 @@ async function lobby(mode, me) {
     ${mode === "takeover" ? "" : `<select name="max" aria-label="Teams">${[4, 6, 8, 10, 12].map((n) => `<option value="${n}">${n} teams</option>`).join("")}</select>`}
     <select name="opp" aria-label="Opponents"><option value="people">Play friends</option><option value="bots">Play robots</option></select>
     ${paceSelect(90)}
-    <button>Create</button></form>${mode === "takeover" ? `<p class="dim">Invite friends now. The draft opens after the bracket comes out on March 14, and has to start by March 17.</p>` : ""}` : `<a href="#signin">Sign in</a> to create or join a league.`}</section>
+    <button>Create</button></form>${mode === "season" ? `<p class="dim">Next, you can set a draft time and change the scoring, roster spots and schedule.</p>` : ""}${mode === "takeover" ? `<p class="dim">Invite friends now. The draft opens after the bracket comes out on March 14, and has to start by March 17.</p>` : ""}` : `<a href="#signin">Sign in</a> to create or join a league.`}</section>
   <section><h2>Leagues</h2>${leagues.length ? table(["League", "Teams", "Status", ""], leagues.map((l) => [
     esc(l.name), `${l.teams.length}/${l.max_teams}`, { open: "Open", drafting: "Drafting", active: "Playing" }[l.status] || esc(l.status),
     `<a href="#league-${l.id}">${mine(l) ? "Yours" : open(l) ? "Join" : "View"}</a>`])) : `<p class="dim">No open leagues right now. If a friend invited you, open their link.</p>`}</section>`;
@@ -141,12 +143,12 @@ function matchups(teams, w) {
 const day = (s) => Date.parse(s + "T12:00:00Z");
 
 // Records so far, the week being played, and who plays whom. Lineup leagues end with playoffs:
-// the top 4 over two weeks, or just the top 2 in a small league or a short season.
+// the top 4 over two weeks, or just the top 2 in a small league, a short season or a league that picked that.
 function season(league, teams, scores) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const WEEK = 7 * 864e5, first = day(league.starts_on), end = day("2027-03-14");
+  const WEEK = 7 * 864e5, first = day(league.starts_on), end = day(lastDayOf(league));
   const total = Math.max(0, Math.floor((end - first) / WEEK) + 1);
-  const rounds = !league.lineup || total < 2 ? 0 : teams.length >= 4 && total >= 3 ? 2 : 1, regular = total - rounds;
+  const rounds = !league.lineup || total < 2 ? 0 : teams.length >= 4 && total >= 3 && playoffTeams(league) === 4 ? 2 : 1, regular = total - rounds;
   const pts = (t, w) => Number(scores.find((s) => s.team_id === t.id && day(s.week) === first + w * WEEK)?.points || 0);
   const all = (t) => scores.filter((s) => s.team_id === t.id && day(s.week) < first + regular * WEEK).reduce((n, s) => n + Number(s.points), 0);
   const rec = new Map(teams.map((t) => [t.id, { w: 0, l: 0, t: 0 }]));
@@ -223,18 +225,22 @@ async function leagueView(id, me, w = null, teamId = "") {
   leaveDraft();
   if (league.status === "active") return league.mode === "takeover" ? clashView(league, teams, w, teamId, me) : matchView(league, teams, w, teamId, me);
   if (league.is_public) { publicRoom(league, teams, myTeam); render.later(); return; }
+  const own = customizable(league), at = own && league.drafts_at, late = at && new Date(at) <= new Date(), plan = own && playoffPlan(league, league.max_teams, firstWeek(league));
   $("app").innerHTML = `${user ? "" : `<p class="eyebrow">You're invited to</p>`}<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>
-  <section><h2>${full ? `All ${n} teams are in` : `Waiting for teams (${n}/${league.max_teams})`}</h2><p>${full ? (boss ? "Start the draft whenever everyone is ready." : "The draft begins when the commissioner starts it.") : myTeam ? "Send friends the link, or post a picture they can scan." : "This league is waiting for more people."}${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p>${user && !full ? `<button id="invite">Invite friends</button>` : ""}${myTeam ? ` <a class="btn alt" href="#chat/${id}">League chat${shell.unread.get(id) ? ` (${shell.unread.get(id)})` : ""}</a>` : ""}${myTeam && league.mode === "season" ? ` <a class="btn alt" href="#mock">Mock draft</a>` : ""}${myTeam && !boss ? `<div id="nudge"></div>` : ""}
+  <section><h2>${full ? `All ${n} teams are in` : `Waiting for teams (${n}/${league.max_teams})`}</h2>${at ? `<p>${late ? "The draft is about to start" : `The draft starts by itself <b>${draftTime(at)}</b>`}. ${full ? "" : "Robots take any empty spots."}</p><strong id="until" class="until" role="timer"></strong>` : ""}<p>${at ? (myTeam ? "Come back to this page a few minutes early." : "") : full ? (boss ? "Start the draft whenever everyone is ready." : "The draft begins when the commissioner starts it.") : myTeam ? "Send friends the link, or post a picture they can scan." : "This league is waiting for more people."}${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p><div class="room-buttons">${user && !full ? `<button id="invite">Invite friends</button>` : ""}${myTeam ? `<a class="btn alt" href="#chat/${id}">League chat${shell.unread.get(id) ? ` (${shell.unread.get(id)})` : ""}</a>` : ""}${myTeam && league.mode === "season" ? `<a class="btn alt" href="#mock">Mock draft</a>` : ""}${myTeam && at && !late ? `<button type="button" class="plain" id="remind">Add to my calendar</button>` : ""}${boss ? `<a class="btn alt" href="#rules/${id}">Run the league</a>` : ""}</div>${myTeam && !boss ? `<div id="nudge"></div>` : ""}
     ${!myTeam && user && !isManager() && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
     ${!user ? `${n < league.max_teams ? `<a class="cta" href="#signup">Join this league</a>` : `<p>This league is full right now.</p>`}<p>It's free. Have an account? <a href="#signin">Sign in</a>. New to fantasy? <a href="#practice">Try it in one minute</a>.</p>` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
     ${boss && teams.some((t) => t.is_bot) ? `<form id="unbot"><button class="plain">Remove robots</button></form>` : ""}
     ${boss ? `<form id="pace">${paceSelect(league.pick_seconds)}<button class="plain">Set pace</button></form>` : league.pick_seconds ? `<p class="dim">Pick clock: ${clockText(league.pick_seconds)} per pick</p>` : ""}
     ${boss && n < league.max_teams ? `<label class="check"><input type="checkbox" id="listed"${league.listed ? " checked" : ""}>Let anyone on Heave find and join this league</label>` : ""}
-    ${boss ? `<form id="start"><button>Start the draft</button></form>` : ""}</section>
+    ${boss ? `<form id="start"><button${at ? ` class="plain"` : ""}>${at ? "Start the draft now" : "Start the draft"}</button></form>` : ""}</section>
+  ${own ? `<section><h2>How this league works</h2><ul class="rule-list">${lockInRules(league, league.max_teams, plan.cut).map((x) => `<li>${x}</li>`).join("")}</ul></section>` : ""}
   ${league.mode === "takeover" ? marchCard("Practice while you wait") : ""}
   <section><h2>Teams</h2>${teams.map((t) => `<h3 class="teamhead">${teamTag(t)}${t === myTeam ? ` <a class="pill small" href="#team/${t.id}">Customize</a>` : ""}${t.is_bot ? ' <span class="tag">Robot</span>' : ""}${reportTeam(t)}</h3>`).join("")}${reportLeague(league)}</section>`;
-  if ($("nudge")) remindMe($("nudge"), "We'll tell you when the draft starts.");
+  if ($("nudge")) remindMe($("nudge"), at ? "We'll remind you 15 minutes before." : "We'll tell you when the draft starts.");
+  if ($("remind")) $("remind").onclick = () => calendarFile(league);
+  if ($("until")) countTo(league.drafts_at);
   if ($("invite")) $("invite").onclick = () => inviteSheet(league);
   const act = (fn, args) => async () => { await q(sb.rpc(fn, args)); search = ""; render(); };
   if ($("listed")) $("listed").onchange = async (e) => {
@@ -281,6 +287,7 @@ async function render() {
     else if (hash === "fair-play") fairPlayView();
     else if (hash === "reports") await mine(() => reportsView(me));
     else if (head === "owner") await mine(() => ownerView(Number(id), me));
+    else if (head === "rules") await mine(() => rulesView(id, a || "", me));
     else if (hash === "practice-games") practiceGames();
     else if (hash === "mock") await mockView(me);
     else if (hash === "practice") await practiceView(me);

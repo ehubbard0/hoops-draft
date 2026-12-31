@@ -18,7 +18,7 @@ async function myDay(cards, main) {
   if (!players.length) return { list: [], best: null, rival: null, colors: new Map(), next: null, ahead: [] };
   const [games, stats, colors, coming] = await Promise.all([
     q(sb.from("today_games").select("*").in("team", schools)),
-    q(sb.from("game_stats").select("player_id, fp").in("player_id", players).eq("game_date", today)),
+    q(sb.from("game_stats").select(`player_id, ${LINE}`).in("player_id", players).eq("game_date", today)),
     teamColors(spots.map((s) => s.players)),
     q(sb.from("team_games").select("team, opponent, site, game_date, starts_at").in("team", schools).gt("game_date", today).order("game_date").order("starts_at").limit(100)),
   ]);
@@ -32,7 +32,7 @@ async function myDay(cards, main) {
       seen.add(s.player_id); // in two leagues, a player shows once
       const at = g.starts_at ? Date.parse(g.starts_at) : null, stat = stats.find((x) => x.player_id === s.player_id);
       const over = g.final || /^finished/i.test(g.state || "") || (at && Date.now() > at + 4 * 36e5);
-      list.push({ id: s.player_id, p: s.players, g, at, over, on: !over && !!at && at <= Date.now(), league: team.league_id, bench: !!team.leagues.lineup && !five.includes(s.player_id), fp: stat ? Number(stat.fp) : null });
+      list.push({ id: s.player_id, p: s.players, g, at, over, on: !over && !!at && at <= Date.now(), league: team.league_id, bench: !!team.leagues.lineup && !five.includes(s.player_id), fp: stat ? pointsIn(team.leagues, stat) : null });
     }
   }
   list.sort((a, b) => (a.at || Infinity) - (b.at || Infinity) || a.bench - b.bench);
@@ -54,14 +54,15 @@ async function myLeagueNow({ team, all }) {
   // The best games in the country on the last day anyone played, and who has those players here.
   const best = async () => {
     if (!held) return [];
-    const today = easternDay(), rows = await q(sb.from("game_stats").select("player_id, game_date, fp, players(id, name, team, position, jersey)").gte("game_date", isoDay(day(today) - 6 * DAY)).lt("game_date", today).order("game_date", { ascending: false }).order("fp", { ascending: false }).limit(12));
+    const today = easternDay(), rows = await q(sb.from("game_stats").select(`player_id, game_date, ${LINE}, players(id, name, team, position, jersey)`).gte("game_date", isoDay(day(today) - 6 * DAY)).lt("game_date", today).order("game_date", { ascending: false }).order("fp", { ascending: false }).limit(l.scoring ? 40 : 12));
+    if (l.scoring) { for (const x of rows) x.fp = pointsIn(l, x); rows.sort((a, b) => (a.game_date === b.game_date ? b.fp - a.fp : a.game_date < b.game_date ? 1 : -1)); }
     const schools = await teamColors(rows.map((x) => x.players)), taken = await held;
     return rows.filter((x) => x.game_date === rows[0].game_date && schools.has(x.players.team)).slice(0, 3).map((x) => ({ ...x.players, fp: Number(x.fp), date: x.game_date, holder: all.find((t) => t.id === taken.find((y) => y.player_id === x.player_id)?.team_id) }));
   };
   const hot = async () => {
     if (!held) return [];
     const taken = await held;
-    let query = sb.from("scouting").select("*").eq("missed", 0).gte("games", 5).gt("heat", 0);
+    let query = scoutingOf(l).eq("missed", 0).gte("games", 5).gt("heat", 0);
     if (taken.length) query = query.not("id", "in", `(${taken.map((x) => Number(x.player_id)).join(",")})`);
     // The best 40 still out there, then whoever is hottest among them.
     return (await q(query.order("proj", { ascending: false }).order("id").limit(40))).filter((p) => hurtNow(p.id)?.status !== "out").sort((a, b) => b.heat - a.heat).slice(0, 3);
@@ -114,23 +115,24 @@ async function myWeek(main) {
   const on = spots.filter((s) => !s.to_date), mine = on.filter((s) => s.team_id === own.id).map((s) => s.player_id);
   const [games, proj, form, swap, colors] = await Promise.all([
     q(sb.from("team_games").select("*").in("team", [...new Set(spots.filter((s) => !s.to_date || s.to_date > from).map((s) => s.players.team))]).gte("game_date", from).lte("game_date", to).order("starts_at")),
-    on.length ? q(sb.from("player_projections").select("*").in("player_id", on.map((s) => s.player_id))) : [],
-    mine.length ? q(sb.from("scouting").select("id, heat, games, missed, proj").in("id", mine).gte("games", 3).eq("missed", 0)).catch(() => []) : [],
-    trade ? tradePlayers(tradeIds([trade])) : null,
+    !on.length ? [] : l.scoring ? q(poolOf(l, "player_id:id, proj").in("id", on.map((s) => s.player_id))) : q(sb.from("player_projections").select("*").in("player_id", on.map((s) => s.player_id))),
+    mine.length ? q(scoutingOf(l, "id, heat, games, missed, proj").in("id", mine).gte("games", 3).eq("missed", 0)).catch(() => []) : [],
+    trade ? tradePlayers(tradeIds([trade]), l) : null,
     teamColors(on.map((s) => s.players)),
   ]);
   // Whoever is furthest above their season average, or my best player if nobody is.
   const fit = form.filter((p) => hurtNow(p.id)?.status !== "out"), hot = fit.filter((p) => p.games >= 5 && p.heat > 0).sort((a, b) => b.heat - a.heat)[0] || fit.sort((a, b) => b.proj - a.proj)[0];
   const [last, looks] = await Promise.all([
-    hot ? q(sb.from("game_stats").select("game_date, opponent, fp").eq("player_id", hot.id).lt("game_date", today).order("game_date", { ascending: false }).limit(5)).catch(() => []) : [],
+    hot ? q(sb.from("game_stats").select(`game_date, opponent, ${LINE}`).eq("player_id", hot.id).lt("game_date", today).order("game_date", { ascending: false }).limit(5)).catch(() => []) : [],
     trade ? teamColors([...swap.values()]).catch(() => new Map()) : null,
   ]);
+  if (l.scoring) for (const g of last) g.fp = pointsIn(l, g);
   looks?.forEach((v, k) => colors.set(k, v));
   const who = (x) => on.find((s) => s.player_id === x)?.players, expect = (x) => Number(proj.find((p) => p.player_id === x)?.proj || 0);
   const lead = captainOn(captains.filter((c) => c.team_id === own.id), from);
   const earned = (t, d) => lines.filter((s) => s.team_id === t.id && s.counts && s.game_date === d).reduce((n, s) => n + Number(s.fp) * (s.captain ? 1.5 : 1), 0);
   return {
-    spots, points, lines, captains, lineups, standing, games, colors, trade: trade && { ...trade, players: swap }, left: used === null ? null : Math.max(0, (l.lock_in ? 4 : 2) - used), adds: l.lock_in ? 4 : 2,
+    spots, points, lines, captains, lineups, standing, games, colors, trade: trade && { ...trade, players: swap }, left: used === null ? null : Math.max(0, addsOf(l) - used), adds: addsOf(l),
     days: !l.lineup ? null : weekDays(from).map((d) => ({ d, mine: earned(own, d), theirs: earned(foe, d), games: games.filter((g) => g.game_date === d && on.some((s) => s.team_id === own.id && s.players.team === g.team)).length ? on.filter((s) => s.team_id === own.id && games.some((g) => g.game_date === d && g.team === s.players.team)).length : 0 })),
     captain: !l.lineup ? undefined : who(lead) ? { p: who(lead), bonus: lines.filter((s) => s.team_id === own.id && s.captain && s.counts).reduce((n, s) => n + Number(s.fp) / 2, 0) } : null,
     heat: hot && last.length > 1 ? { p: who(hot.id), up: hot.heat > 0 && hot.games >= 5, last: last.reverse() } : null,
@@ -153,7 +155,7 @@ async function weekOdds(main, week, me) {
       rows.set(s.player_id, { id: s.player_id, from: s.from_date, to: s.to_date, p: s.players, position: s.players.position, points: Number(score?.points || 0), games: score?.games || 0, note: "" });
     }
     const list = [...rows.values()].sort((x, y) => y.points - x.points);
-    if (l.lock_in) return lockColumn(t, list, of(week.standing), lines, leader, 0, true);
+    if (l.lock_in) return lockColumn(l, t, list, of(week.standing), lines, leader, 0, true);
     if (!daily) return { team: t, crew: list };
     for (const x of list) { x.captain = x.id === leader; x.on = new Set(lines.filter((s) => s.player_id === x.id && s.counts).map((s) => s.game_date)); }
     // Today's starters who haven't played yet, up to the 10 that count.
@@ -164,7 +166,7 @@ async function weekOdds(main, week, me) {
   };
   const rule = l.lock_in ? "lock" : daily ? "daily" : "best5", plan = await weekPlans(l, rule, [crew(a), crew(b)], from, to);
   if (!plan || me !== run || !$("chance")) return;
-  night.odds = playOut(rule, plan.plans);
+  night.odds = playOut(rule, plan.plans, 3000, scaleOf(l));
   $("chance").innerHTML = chanceHtml();
 }
 
@@ -207,7 +209,7 @@ function boardHtml(main, day, next, around, week) {
 
   const cap = week?.captain, captain = cap ? tile(`squad/${id}`, "t-cap", `<b>Your captain</b><span class="cap-who">${badge(cap.p, colors)}<span><b>${esc(lastName(cap.p.name))}</b><small>1.5x points</small></span></span>${cap.bonus > 0 ? `<span class="star-pts"><strong>+${cap.bonus.toFixed(1)}</strong><small>bonus points<br>this week</small></span>` : `<span>No bonus points yet${before ? `, week starts ${weekday(main.game.from, "long")}` : " this week"}.</span>`}`, shine(cap.p))
     : cap === null ? tile(`squad/${id}`, "t-cap", `<b>Your captain</b><span>Nobody yet. Your captain's points count 1.5 times.</span><i class="btn">Pick one</i>`, "--glow:#3a3f48") : null;
-  const moves = week && week.left !== null ? tile(`players/${id}`, "t-moves", `<b>Pickups left</b><strong>${week.left}</strong><span class="dots" aria-hidden="true">${Array.from({ length: week.adds }, (_, i) => `<i${i < week.left ? ' class="in"' : ""}></i>`).join("")}</span><span>You get ${week.adds} a week, new every Monday.</span>`) : null;
+  const moves = week && week.left !== null && week.adds ? tile(`players/${id}`, "t-moves", `<b>Pickups left</b><strong>${week.left}</strong><span class="dots" aria-hidden="true">${Array.from({ length: week.adds }, (_, i) => `<i${i < week.left ? ' class="in"' : ""}></i>`).join("")}</span><span>You get ${week.adds} a week, new every Monday.</span>`) : null;
 
   // Today's players, then whoever plays next, so there's always something to look forward to.
   const row = (x, sub, when, live) => `<li>${badge(x.p, colors)}<span><b>${esc(lastName(x.p.name))}</b><small>${sub}</small></span><small class="${live ? "live" : ""}">${when}</small></li>`;

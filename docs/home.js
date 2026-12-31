@@ -55,8 +55,8 @@ async function loadLeagues() {
     if (l.status === "drafting") { line = "Drafting now"; need("The draft is on now", `league-${l.id}`, "Go"); }
     else if (l.status === "open") {
       line = `${all.length} of ${l.max_teams} teams in`;
-      if (l.owner === user.id) all.length < l.max_teams ? need(`Invite ${count(l.max_teams - all.length, "more team")}`, `league-${l.id}`, "Invite") : l.mode === "season" && need("Everyone's in. Start the draft", `league-${l.id}`, "Start");
-      if (l.is_public) line = `Drafts ${draftTime(l.drafts_at)}, ${line}`;
+      if (l.owner === user.id) all.length < l.max_teams ? need(`Invite ${count(l.max_teams - all.length, "more team")}`, `league-${l.id}`, "Invite") : l.mode === "season" && !l.drafts_at && need("Everyone's in. Start the draft", `league-${l.id}`, "Start");
+      if (l.drafts_at) line = `Drafts ${draftTime(l.drafts_at)}, ${line}`;
     } else if (l.mode === "takeover") {
       const s = takeover(all, scores, results.filter((r) => r.league_id === l.id)), side = s.side(own);
       const foe = s.champion ? null : s.pairs(s.k).find((m) => m.includes(side))?.find((x) => x !== side);

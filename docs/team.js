@@ -127,7 +127,7 @@ async function matchView(league, teams, w, teamId, me) {
       rows.set(s.player_id, { id: s.player_id, from: s.from_date, to: s.to_date, p: s.players, position: s.players.position, points: Number(score?.points || 0), games: score?.games || 0, note: live ? todayNote(today.get(s.players.team)) : "" });
     }
     const list = [...rows.values()].sort((a, b) => b.points - a.points);
-    if (lock) return lockColumn(t, list, standing.filter((s) => s.team_id === t.id), counted.filter((s) => s.team_id === t.id), captainOn(leads.filter((x) => x.team_id === t.id), days[0]), plan.pts(t, w), nowWeek);
+    if (lock) return lockColumn(league, t, list, standing.filter((s) => s.team_id === t.id), counted.filter((s) => s.team_id === t.id), captainOn(leads.filter((x) => x.team_id === t.id), days[0]), plan.pts(t, w), nowWeek);
     if (!league.lineup) {
       const five = list.filter((x) => x.games > 0).slice(0, 5);
       return { team: t, five, bench: list.filter((x) => !five.includes(x)), total: plan.pts(t, w), crew: list };
@@ -191,11 +191,12 @@ function helpView() {
   const card = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
   $("app").innerHTML = `<h1>How to play</h1>
   <section><h2>Learn by playing</h2><p>Draft five players and play a week against a robot. It takes about a minute.</p><a class="btn" href="#practice">Try it</a></section>
-  ${card("Start", "<p>Create an account, then start a league or open a friend's invite link. You can fill empty spots with robots. The commissioner (whoever made the league) starts the draft.</p>")}
+  ${card("Start", "<p>Create an account, then start a league or open a friend's invite link. You can fill empty spots with robots. The commissioner (whoever made the league) starts the draft, or sets a time and it starts by itself.</p>")}
   ${card("Public leagues", "<p>No friends to play with? Join a public league. Eight teams draft together at 9 PM Eastern every night, and robots take any empty spots. You get 60 seconds a pick. If you miss one, Heave makes it for you. Miss two in a row, and it keeps picking until you're back.</p><p>Nobody runs a public league. Trades have to be close in projected points, and a robot takes over for anyone who hasn't opened Heave in two weeks.</p>")}
   ${card("Finding your way", "<p>Pick a league, and its tabs show up. <b>My team</b> is your starters and bench. <b>Matchup</b> is this week's game, player by player. <b>Players</b> is everyone you can look up or add. <b>League</b> has the standings, rosters and trades. On a phone, swipe sideways to move between them.</p>")}
   ${card("Draft", "<p>Teams take turns picking 11 players, or 8 in Takeover. The order reverses each round. Tap a star to save players you want to My list.</p><p>If the pick clock runs out, you get the first player left on your list, or the highest projected player if it's empty.</p><p><a href=\"#mock\">Try a mock draft</a> against robots first. It doesn't count, and you don't need an account.</p>")}
   ${card("Scoring", table(["Stat", "Fantasy points"], [["Point", "1"], ["Rebound", "1.2"], ["Assist", "1.5"], ["Steal", "3"], ["Block", "3"], ["Turnover", "-1"]]))}
+  ${card("Running a league", "<p>If you make a league for friends, you run it. Open <b>Run the league</b> to change the scoring and roster spots before the draft, the playoffs before Week 1, and pickups, trades and who's in it any time. Everyone gets told in the league chat. The rules on this page are the usual ones. Your league's own are under <b>How this league works</b> on its League tab.</p>")}
   ${card("Your week", `<p>Each Monday to Sunday you play one other team. You start 7 players: 3 guards, 3 forwards or centers, and 1 of any position. <b>One game from each starter counts.</b></p>
   <p>After a starter's game ends, you choose. <b>Lock it in</b>, and that score is safe for the week. On a phone, swipe left to right across the player. Or wait for their next game and hope for better. Once their next game tips off, it's too late to go back.</p>
   <p>A lock can't be undone or moved, and that player stays in your starters until Monday. If you never lock anyone in, the last game they played for you counts. A game they sit out doesn't.</p>

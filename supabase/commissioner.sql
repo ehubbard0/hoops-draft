@@ -149,7 +149,7 @@ create or replace function public.spots_now(p_league uuid) returns TABLE(team_id
 language sql stable set search_path = public as $$
   with w as (select monday(greatest(et_now()::date, starts_on)) wk, ends_on, league_scale(scoring) scale from leagues where id = p_league),
   r as (
-    select k.team_id, k.player_id, d.position, d.team, d.proj, k.ir, s.id stint, x.game_id locked, w.wk, w.scale
+    select k.team_id, k.player_id, d.position, d.team, d.proj, k.ir, s.id stint, x.game_id locked, w.wk, w.scale, d.id in (select sitting_out()) hurt
     from w cross join roster_spots k join league_pool(p_league) d on d.id = k.player_id
     left join stints s on s.team_id = k.team_id and s.player_id = k.player_id and s.left_at is null
     left join locks x on x.team_id = k.team_id and x.player_id = k.player_id and x.week = w.wk
@@ -172,6 +172,7 @@ language sql stable set search_path = public as $$
   select team_id, player_id, position, proj, stint is not null, ir, locked is not null, game_id, fp,
     stint is not null and locked is null and game_id is not null and not busy, busy, togo, next_at,
     case when locked is not null then coalesce(fp, 0)
+      when hurt then coalesce(fp, 0)
       when stint is null then ride_value(proj, togo, scale)
       when busy then greatest(coalesce(fp, 0), ride_value(proj, togo + 1, scale))
       else greatest(coalesce(fp, 0), ride_value(proj, togo, scale)) end
@@ -257,7 +258,7 @@ begin
     exit when short is null;
     select s.player_id into weak from spots_now(lg) s where s.team_id = p_team and not s.ir and not s.locked and not (s.starting and (s.fp is not null or s.playing))
       and pos_group(s.position) <> short order by s.proj, s.player_id limit 1;
-    select d.id into best from league_pool(lg) d where pos_group(d.position) = short
+    select d.id into best from league_pool(lg) d where pos_group(d.position) = short and d.id not in (select sitting_out())
       and d.id not in (select player_id from roster_spots where league_id = lg and to_date is null)
       and not exists (select 1 from on_claims o where o.league_id = lg and o.player_id = d.id) order by d.proj desc, d.id limit 1;
     exit when weak is null or best is null;
@@ -387,15 +388,15 @@ create or replace function public.bot_accepts(p_team uuid, p_gain bigint[], p_lo
 language sql stable security definer set search_path = public as $$
   with size as (select case when l.lock_in then starters(l) else 5 end n, l.id league from teams t join leagues l on l.id = t.league_id where t.id = p_team),
   now_on as (select player_id from roster_spots where team_id = p_team and to_date is null),
-  d as (select id, proj, id in (select player_id from now_on) mine,
+  d as (select id, proj, case when (select n from size) = 7 and id in (select sitting_out()) then 0 else proj end worth, id in (select player_id from now_on) mine,
       id = any(p_gain) gain, id = any(p_lose) lose
     from size cross join lateral league_pool(size.league) where id = any(p_gain) or id in (select player_id from now_on))
   -- In a Lock-In league, a starter's points leave with them, so a robot keeps anyone who has played this week.
   select not exists (select 1 from teams t join leagues l on l.id = t.league_id and l.lock_in cross join lateral spots_now(l.id) s
       where t.id = p_team and s.team_id = p_team and s.player_id = any(p_lose) and s.starting and (s.fp is not null or s.playing))
-    and (select sum(proj) from d where gain) >= (select sum(proj) from d where lose)
-    and (select sum(proj) from (select proj from d where not lose order by proj desc limit (select n from size)) a)
-     >= (select sum(proj) from (select proj from d where mine order by proj desc limit (select n from size)) b)
+    and (select sum(worth) from d where gain) >= (select sum(proj) from d where lose)
+    and (select sum(worth) from (select worth from d where not lose order by worth desc limit (select n from size)) a)
+     >= (select sum(worth) from (select worth from d where mine order by worth desc limit (select n from size)) b)
 $$;
 create or replace function public.bot_moves() returns integer
 language plpgsql security definer set search_path = public as $$
@@ -414,6 +415,7 @@ begin
     select d.id, d.proj into best from league_pool(t.league_id) d
       where d.id not in (select player_id from roster_spots where league_id = t.league_id and to_date is null)
         and not exists (select 1 from on_claims o where o.league_id = t.league_id and o.player_id = d.id)
+        and not (t.lock_in and d.id in (select sitting_out()))
         and (not t.lineup or weak.grp is null or pos_group(d.position) = weak.grp)
       order by d.proj desc, d.id limit 1;
     if best.proj >= weak.proj + 3 * t.scale then

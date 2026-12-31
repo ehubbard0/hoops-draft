@@ -2,7 +2,7 @@
 // Uses the helpers in app.js, home.js, owner.js, safety.js and shell.js. The numbers come from supabase/manager.sql, which checks again who's asking.
 const MANAGER_PAGES = { home: homeDesk, "manage-leagues": leaguesDesk, "manage-players": playersDesk, "manage-people": peopleDesk, "manage-scores": scoresDesk };
 // Pages for people with a team. A manager who lands on one goes to the front page.
-const GAME_ONLY = /^(season|takeover|teams|start|mock|practice.*|collection|squad\/.*|lineup\/.*|five\/.*|team\/.*|chat\/.*|trades\/.*|moves\/.*)$/;
+const GAME_ONLY = /^(season|takeover|teams|start|mock|practice.*|collection|squad\/.*|lineup\/.*|five\/.*|team\/.*|chat\/.*|trades\/.*|moves\/.*|rules\/.*)$/;
 const desk = { reports: 0, at: 0, show: "owned", find: "", who: "" };
 
 // Which part of the menu is lit.
