@@ -143,14 +143,14 @@ Run `supabase/collection.sql` after `supabase/faces.sql`. Twice an hour it saves
 ## Injury tags
 Run `supabase/injuries.sql` after `supabase/collection.sql`. Admins mark players Out or Questionable by hand in the Injuries box on the owner page, and everyone sees the tag beside the player's name. A tag comes off once the player gets into a game that started after it was set. ESPN's college feed lists no injuries (checked December 30, 2026: all 365 teams), so nothing is loaded from there. Players who missed their team's last two games are tagged Inactive on their own, by the same rule that lets them go on IR (`missed_games`); the list is worked out every 10 minutes. The tags don't change scores, projections or robots. The code is in `docs/injuries.js`.
 
-## Loading the schedule
-Run `supabase/schedule.sql` after `supabase/injuries.sql`. The daily sync's `schedule` step uses it to swap in the next three weeks of games in one step, so a failed load leaves the old schedule in place.
-
 ## Owner page
 Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
 
 ## Mock draft
 `#mock` (`docs/mock.js`) runs the real draft room against robots. Everything happens in the browser, so it needs no account and saves nothing to the database.
+
+## Loading the schedule
+Run `supabase/schedule.sql` after `supabase/injuries.sql`. The daily sync's `schedule` step uses it to swap in the next three weeks of games in one step, so a failed load leaves the old schedule in place.
 
 ## Invite links
 `functions/join/[id].js` answers `/join/<league id>` on Cloudflare. It gives texts and social apps the league's name and a picture (`docs/invite.jpg`, or `invite-march.jpg` for Takeover), then sends people to the league. `/instagram` and `/tiktok` (`docs/_redirects`) are the links for Heave's own pages there, so the owner page can count them.
