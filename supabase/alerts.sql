@@ -19,6 +19,15 @@ begin
   execute format('update push_prefs set %I = $1 where user_id = auth.uid()', p_kind) using p_on;
 end $$;
 
+-- Every reminder starts with an emoji for what it's about, taken from the first word of its ref.
+create function public.reminder_emoji() returns trigger language plpgsql set search_path = public as $$
+begin
+  new.title := coalesce(case split_part(new.ref, ':', 1) when 'big' then '🔥' when 'morning' then '☀️' when 'lock' then '🔒' when 'spot' then '🪑' when 'claim' then '✅'
+    when 'soon' then '⏰' when 'began' then '🏀' when 'pick' then '👉' when 'missed' then '😬' when 'trade' then '🤝' when 'chat' then '💬' when 'recap' then '🏆' when 'hello' then '👋' end || ' ', '') || new.title;
+  return new;
+end $$;
+create trigger reminder_emoji before insert on public.reminders for each row execute function public.reminder_emoji();
+
 -- "6 PM", or "Friday at 6 PM" when it isn't today.
 create function public.short_time(p timestamptz) returns text language sql stable set search_path = public as $$
   select case when (p at time zone 'America/New_York')::date <> et_now()::date then to_char(p at time zone 'America/New_York', 'FMDay') || ' at ' else '' end
@@ -71,7 +80,7 @@ begin
     perform remind(r.user_id, 'big', 'big:' || r.game_id || ':' || r.player_id,
       r.name || case when r.done then ' finished with ' || round(r.fp, 1)::float8 else ' just hit ' || level end,
       round(r.fp, 1)::float8 || ' fantasy points: ' || stat_words(r.pts, r.reb, r.ast, r.stl, r.blk) || case r.site when 'away' then ' at ' else ' vs ' end || r.opponent || '.'
-        || case when r.card then ' You earned a' || case level when 40 then ' Silver' when 45 then ' Gold' when 50 then 'n Emerald' when 55 then ' Diamond' else ' Holo' end || ' card.' else '' end,
+        || case when r.card then ' You earned a' || case level when 40 then ' Silver card 🥈' when 45 then ' Gold card 🥇' when 50 then 'n Emerald card 💚' when 55 then ' Diamond card 💎' else ' Holo card 🌈' end else '' end,
       'squad/' || r.league_id, r.league_id);
   end loop;
 end $$;
@@ -105,7 +114,7 @@ begin
   end if;
   if played = 0 and n = 0 and move is null then return; end if;
   return query select
-    case when played > 1 and teams_n = 1 then 'Last night: ' || round(total, 1)::float8 || ' fantasy points' when played > 0 then 'Last night: ' || star || ' had ' || round(high, 1)::float8
+    case when played > 1 and teams_n = 1 then 'Last night: ' || round(total, 1)::float8 || ' points' when played > 0 then 'Last night: ' || star || ' had ' || round(high, 1)::float8
       when n > 0 then case n when 1 then 'One of your starters plays today' else n || ' of your starters play today' end else 'One move to make today' end,
     concat_ws(' ', case when played > 1 and teams_n = 1 then star || ' led with ' || round(high, 1)::float8 || '.' when played > 1 then played || ' of your starters played.' end,
       'Your move: ' || move, case when n > 0 then 'Today (Eastern time): ' || plays || '.' end), -- the move first, because phones cut long ones short
@@ -121,7 +130,7 @@ begin
   end loop;
 end $$;
 
-revoke execute on function public.short_time, public.stat_words, public.starters_on, public.starts_played, public.big_games, public.morning_words, public.morning_updates from public, anon, authenticated;
+revoke execute on function public.reminder_emoji, public.short_time, public.stat_words, public.starters_on, public.starts_played, public.big_games, public.morning_words, public.morning_updates from public, anon, authenticated;
 -- reminders_tick sends whatever these add within a minute.
 select cron.schedule('big-games', '* * * * *', 'select public.big_games()');
 select cron.schedule('morning-updates', '*/10 13,14 * * *', 'select public.morning_updates()');

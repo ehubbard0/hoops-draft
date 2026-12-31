@@ -116,7 +116,7 @@ Run `supabase/public.sql` after `supabase/daily.sql` and `supabase/live-timer.sq
 `supabase/reminders.sql` (run after `safety.sql`) decides who to remind each minute, and `supabase/functions/remind` sends it. Deploy the function with JWT checks off; it only answers the database's own password. It makes its signing keys the first time it runs, and they stay in the database. Browsers show reminders through `docs/sw.js`. iPhones need Heave on the Home Screen first.
 
 ## Player alerts
-Run `supabase/alerts.sql` after `supabase/injuries.sql`, then deploy `functions/remind` again. It adds two reminders with their own switches: a starter reaching 40 fantasy points (once per game, three a day at most, none after 11 PM Eastern) and a 9 AM Eastern update. Season leagues only. Big games can only be as quick as the live scores, which slow down to save calls on a busy night.
+Run `supabase/alerts.sql` after `supabase/injuries.sql`, then deploy `functions/remind` again. It adds two reminders with their own switches: a starter reaching 40 fantasy points (once per game, three a day at most, none after 11 PM Eastern) and a 9 AM Eastern update. Season leagues only. It also puts an emoji in front of every reminder (`reminder_emoji`, by the first word of its `ref`). Big games can only be as quick as the live scores, which slow down to save calls on a busy night.
 
 ## Chat and recap
 
