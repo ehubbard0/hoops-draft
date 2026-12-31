@@ -98,6 +98,8 @@ Run `supabase/daily.sql` after `supabase/moments.sql`. In lineup leagues, a row 
 ## Lock-In leagues
 Run `supabase/lock-in.sql` after `supabase/job-timer.sql`. Every new season league then uses it (`leagues.lock_in`), and leagues already playing keep the rules they started with. Teams draft 11 players, start 7 (3 guards, 3 forwards or centers, 1 of any position) and have one extra IR spot. One game from each starter counts a week: the one the manager locks in, or the last one they played. `stints` holds when each player was a starter, `locks` the locked games, and `spots_now` where every spot stands. Teams get 4 adds a week, and a dropped player waits a day for claims, which go to the team that has waited longest since its last one. Robots lock their scores each morning, and reminders go out before a good score runs out. The screens are in `docs/lockin.js`, and `rideValue` there must match `ride_value` in the database.
 
+Then run `supabase/lock-odds.sql`, which tunes `ride_value` to this season's games. The lock or wait odds are worked out on the page (`beatChance` in `docs/lockin.js`) and shown in tenths, because that's how exact they are.
+
 ## Trading cards
 `docs/card.js` draws each player's card on a canvas, so the player page and the shared picture are the same. It uses the jersey from `kit` in `docs/app.js`, the style and form from `player_looks`, and the best game from the game log. No database changes.
 
@@ -147,6 +149,8 @@ Run `supabase/collection.sql` after `supabase/faces.sql`. Twice an hour it saves
 
 ## Injury tags
 Run `supabase/injuries.sql` after `supabase/collection.sql`. Admins mark players Out or Questionable by hand in the Injuries box on the owner page, and everyone sees the tag beside the player's name. A tag comes off once the player gets into a game that started after it was set. ESPN's college feed lists no injuries (checked December 30, 2026: all 365 teams), so nothing is loaded from there. Players who missed their team's last two games are tagged Inactive on their own, by the same rule that lets them go on IR (`missed_games`); the list is worked out every 10 minutes. The tags don't change scores, projections or robots. The code is in `docs/injuries.js`.
+
+Then run `supabase/lock-in-fixes.sql`, which corrects several functions from `lock-in.sql` and repairs any starting seven that breaks the position rules.
 
 ## Owner page
 Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table) see sign ups, visits and leagues at `#owner`. Visits are kept only as daily totals in `site_counts`, and an admin's own visits aren't counted.
