@@ -89,6 +89,9 @@ async function planView(id, me) {
   const others = free.map((p) => { const left = togo(p).length; return { ...full(p, left), est: rideValue(Number(p.proj), left) }; }).filter((p) => p.left_now);
   const adds = Math.max(0, 4 - used), back = roster.find((p) => p.ir && healthy(p)), room = league.roster_size - roster.filter((p) => !p.ir).length;
   const { moves, seven, captain, now: before, then, most } = planMoves(roster, others, back ? 0 : adds, room);
+  // A finished score worth keeping comes first, because it can run out.
+  const keeps = roster.filter((p) => { const s = spot(p); return p.starting && !s.locked && !s.playing && s.fp !== null && s.togo && Number(s.fp) >= rideValue(p.proj, s.togo); }).sort((a, b) => (spot(a).next_at < spot(b).next_at ? -1 : 1));
+  moves.unshift(...keeps.map((p) => ({ kind: "lock", comes: p, sits: null, gain: 0 })));
   const [colors, eases] = await Promise.all([
     teamColors([...roster, ...moves.map((m) => m.comes)]),
     q(sb.from("matchups").select("*").in("team", [...new Set(seven.flatMap(plays).map((g) => g.opponent))])),
@@ -120,10 +123,11 @@ async function planView(id, me) {
   const five = roster.filter((p) => p.starting), ready = (m) => m.kind !== "start" || fitsSeven([...five.filter((p) => p !== m.sits), m.comes]);
   const step = (m, i) => {
     const a = m.comes, b = m.sits, go = (text) => (ready(m) ? `<button type="button" class="${i ? "plain" : "cta"}" data-move="${i}">${text}</button>` : `<small>Make the moves above first.</small>`);
-    const [title, body, button] = m.kind === "start" ? [b ? `Start ${short(a)} over ${short(b)}` : `Start ${short(a)}`, `<p>${why(m)}</p>${b ? swap(who(b, `${tries(b)}`, true), who(a, tries(a))) : ""}`, go(`Start ${short(a)}`)]
+    const [title, body, button] = m.kind === "lock" ? [`Lock in ${short(a)}'s ${(Number(spot(a).fp) * (a === captain ? 1.5 : 1)).toFixed(1)}`, `<p>There's only a <b>${inTen(beatChance(a.proj, Number(spot(a).fp), a.left_now)).toLowerCase()}</b> chance ${short(a)} beats it. You have until ${whenNext(spot(a).next_at)}.</p>`, `${slideLock((Number(spot(a).fp)).toFixed(1), `data-move="${i}"`, i ? "plain" : "cta")}<button type="button" class="plain">Why?</button>`]
+      : m.kind === "start" ? [b ? `Start ${short(a)} over ${short(b)}` : `Start ${short(a)}`, `<p>${why(m)}</p>${b ? swap(who(b, `${tries(b)}`, true), who(a, tries(a))) : ""}`, go(`Start ${short(a)}`)]
       : m.kind === "captain" ? [`Make ${short(a)} your captain`, `<p>Your captain scores 1.5 times the points.${nextAt(a) ? ` Pick before ${short(a)} plays ${whenNext(nextAt(a))}.` : ""}</p>`, go("Make captain")]
       : [`Pick up ${esc(a.name)}`, `<p>A free agent with ${tries(a)}${early ? "" : " left"} ${wk}. ${b ? `Then start ${short(a)} over ${short(b)}, ${!healthy(b) ? "who is hurt or inactive" : b.left_now < a.left_now ? `who has ${b.left_now || "none"}` : "who projects for less"}.` : `${short(a)} would fill your open spot.`}</p>${m.drop ? swap(who(m.drop, "Drop", true), who(a, "Pick up")) : ""}`, `${go(`Pick up ${short(a)}`)}<button type="button" class="plain" data-report>Scouting report</button>`];
-    return `<section class="gp-step${i ? "" : " now"}"><i>${done.length + i + 1}</i><h2><span>${title}</span><em>+${m.gain.toFixed(1)}</em></h2><div>${body}<div class="gp-do">${button}</div></div></section>`;
+    return `<section class="gp-step${i ? "" : " now"}"><i>${done.length + i + 1}</i><h2><span>${title}</span>${m.gain ? `<em>+${m.gain.toFixed(1)}</em>` : ""}</h2><div>${body}<div class="gp-do">${button}</div></div></section>`;
   };
   const checked = (d) => `<section class="gp-step done"><i>${icon("check")}</i><h2><span>${DID[d.kind](esc(lastName(d.name).replace(/^\S\. /, "")))}</span>${d.kind === "add" ? "" : `<em>+${Number(d.gain).toFixed(1)}</em>`}</h2></section>`;
   const noAdd = moves.some((m) => m.kind === "add") ? "" : back ? [`${short(back)} is healthy again`, `Bring them back from injured reserve on <a href="#squad/${id}">My team</a> before you add anyone.`]
@@ -148,7 +152,7 @@ async function planView(id, me) {
     <ul class="gp-list">${on(show).map(([p, g]) => `<li>${who(p, versus(g.site, g.opponent) + (over(g) ? "" : easeTag(ease(p, g))))}<time>${clock(g)}</time></li>`).join("") || `<li class="dim">None of your starters play ${weekday(show, "long")}.</li>`}</ul>`;
 
   $("app").innerHTML = `<h1 class="small">${planName(s)}</h1><p class="gp-sub">${esc(team.name)}${foe ? ` vs <b>${esc(foe.name)}</b>` : ""}, ${shortDate(day(days[0]))} to ${shortDate(day(days.at(-1)))}</p>
-  <div class="gp-total"><strong>${Math.round(then)}</strong><span>${moves.length ? `projected if you make ${moves.length === 1 ? "this move" : `these ${moves.length} moves`}.<br><b>You're at ${Math.round(before)} now.</b>` : `projected points ${wk}.<br>`}${foe ? ` ${esc(foe.name)}: ${Math.round(worthOf(foe))}.` : ""}</span></div>
+  <div class="gp-total"><strong>${Math.round(then)}</strong><span>${moves.some((m) => m.gain) ? `projected if you make ${moves.length === 1 ? "this move" : `these ${moves.length} moves`}.<br><b>You're at ${Math.round(before)} now.</b>` : `projected points ${wk}.<br>`}${foe ? ` ${esc(foe.name)}: ${Math.round(worthOf(foe))}.` : ""}</span></div>
   <div class="gp-cols"><div>${done.map(checked).join("")}${moves.map(step).join("")}${moves.length ? "" : `<section class="gp-step done"><i>${icon("check")}</i><h2><span>You're set for now</span></h2><div><p>Your best starters and captain are in.</p></div></section>`}
   ${noAdd ? `<p class="gp-none"><b>${noAdd[0]}</b>${noAdd[1]}</p>` : ""}</div>
   <div><h2 class="part">Who plays when</h2><p class="gp-say">How many of your starters play each day. Tap a day to see them.</p><div id="gp-week">${week()}</div>

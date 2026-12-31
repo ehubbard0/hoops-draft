@@ -238,6 +238,26 @@ function boardHtml(main, day, next, around, week) {
   return `<div class="tiles-board">${lay([score, draft], draft ? [3, 1] : [4])}${trade ? trade.html("w4") : ""}${middle}${lay([place, record, captain, moves].filter(Boolean).concat(record || captain || moves ? [] : start))}${lay([playing, chat])}${lay([hot, best, record || captain || moves ? start : null])}</div>`;
 }
 
+// Today: four boxes. The score, the one thing to do, who plays today, and league news. Everything else has a page of its own.
+function todayHtml(main, day, around, needs) {
+  const l = main.team.leagues, id = l.id, { list, colors, ahead } = day, unread = shell.unread.get(id) || 0, spot = main.place, so = main.so;
+  const top = (title, side = "") => `<span class="tile-top"><b>${title}</b>${side}</span>`, small = (x) => `<small>${x}</small>`;
+  // What runs out first goes on top, and the rest wait behind it.
+  const [first, ...more] = needs, next = list.find((x) => !x.over && !x.on && !x.bench) || ahead[0];
+  const link = (x) => `<a href="#${x.href}"><span><b>${x.text}</b>${shell.mine.length > 1 ? small(esc(x.league.name)) : ""}</span>${icon("next")}</a>`;
+  const todo = first ? `<section class="tile t-do w4"><span class="tile-top"><b>${first.title || first.text}</b></span>${first.note ? `<span>${first.note}</span>` : ""}<a class="cta" href="#${first.href}">${first.button}</a>${more.length ? `<details><summary>${count(more.length, "more thing")} to do</summary>${more.map(link).join("")}</details>` : ""}</section>`
+    : `<section class="tile t-do set w4"><span class="tile-top"><b>${icon("check")}Nothing to do right now</b></span></section>`;
+  // Close to a tip-off this box counts down to it.
+  const tip = nextTip(list), soon = tip && tip.at - Date.now() <= SOON, live = list.filter((x) => x.on && !x.bench).length;
+  const row = (x, sub, when, on) => `<li>${badge(x.p, colors)}<span><b>${esc(lastName(x.p.name))}</b><small>${sub}</small></span><small class="${on ? "live" : ""}">${when}</small></li>`;
+  const starts = list.filter((x) => !x.bench), rows = starts.length ? starts.map((x) => row(x, versusText(x.g), tileState(x), x.on)) : ahead.slice(0, 3).map((x) => row(x, versusText(x.g), nextDay(x.g.game_date)));
+  const playing = `<a class="tile t-playing w2" href="#squad/${id}">${soon ? `<span class="t-tip"><span><b>${esc(lastName(tip.p.name))}</b> tips off in</span><strong id="count" role="timer">${countdown(tip.at - Date.now())}</strong></span>` : top(starts.length ? "Playing today" : "Up next", live ? `<small class="live">${live} live</small>` : "")}${rows.length ? `<ul>${rows.join("")}</ul>` : "<span>None of your players have a game coming up.</span>"}</a>`;
+  const news = around.news.map((x) => x.replace(/<\/?a\b[^>]*>/g, "")).join("");
+  const chat = `<a class="tile t-news w2" href="#${unread ? "chat" : "table"}/${id}">${top("League news", unread ? `<em>${unread > 99 ? "99+" : unread} in chat</em>` : "")}<div>${spot ? `<p><b>You're ${spot.n}</b> ${spot.note}${so && so.record !== "0-0" ? `, ${so.record}` : ""}</p>` : ""}${news}</div></a>`;
+  const score = scoreTile(main, true).replace("t-score wide", "t-score wide w4");
+  return `<div class="tiles-board four">${score}${todo}${playing}${chat}</div>`;
+}
+
 function countdown(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000)), two = (n) => String(n).padStart(2, "0");
   return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
@@ -267,7 +287,7 @@ async function dayView(mine, next, me) {
   const tonight = isTonight(day.list), tip = nextTip(day.list), show = tonight && !tiles.board;
   if (!tonight) tiles.board = false;
   return {
-    main, trade: !show && !!week?.trade, html: show ? tonightHtml(main, day, next) : boardHtml(main, day, next, around, week) + (tonight ? `<p class="plain-links"><button type="button" class="plain" id="tiles">Show tonight's games</button></p>` : ""),
+    main, trade: !show && !!week?.trade, html: todayHtml(main, day, around, mine.needs),
     wake() {
       const again = () => (document.hidden || $("sheet") ? (timer = setTimeout(again, 5000)) : render());
       const waits = [day.list.some((x) => x.on) ? 6e4 : 3e5];

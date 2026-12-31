@@ -181,7 +181,7 @@ async function lockView(league, teams, team, today, me) {
   // Under a starter with a finished game: the odds of beating it, whether we'd lock it, and the lock button.
   const under = (p) => {
     if (!canLock(p)) return isInactive(p.id) && !spot(p).locked ? `<p class="lock-line"><span class="hot">Missed the last ${Math.max(2, missed(p))} games</span>${reserve() ? "" : `<button type="button" class="plain" data-ir="${Number(p.id)}">Move to IR</button>`}</p>` : "";
-    return `<div class="lock-line can-lock"><button type="button" class="odds-line" data-odds="${Number(p.id)}"><span><b>${inTen(chance(p))}</b> to beat ${one(fp(p) * boost(p))}<em class="is-${lean(p)}">${LEANS[lean(p)]}</em></span><small>${unset(p) ? "Next game isn't set yet." : `${count(left(p), "game")} left, ${whenNext(spot(p).next_at)}.`} <b>See why &rsaquo;</b></small></button>${slideLock(one(fp(p) * boost(p)), `data-lock="${Number(p.id)}"`, "plain")}</div>`;
+    return `<div class="lock-line can-lock"><button type="button" class="odds-line" data-odds="${Number(p.id)}"><span><b>${inTen(chance(p))}</b> to beat ${one(fp(p) * boost(p))}</span><b>Odds &rsaquo;</b></button>${slideLock(one(fp(p) * boost(p)), `data-lock="${Number(p.id)}"`, "plain")}</div>`;
   };
 
   // The game behind a player's score, or their latest one this week. Before they play, their season.
@@ -194,7 +194,8 @@ async function lockView(league, teams, team, today, me) {
     const told = $("plan").querySelector(".starts")?.open, five = starters(), safe = five.filter((p) => spot(p).locked).length, has = five.filter((p) => !spot(p).locked && fp(p) !== null).length, left = five.filter((p) => fp(p) === null && (spot(p).togo || spot(p).playing)).length;
     const plan = season(league, teams, totals), foe = plan.over ? null : plan.pairs(plan.w)?.find((m) => m.includes(team))?.slice(0, 2).find((x) => x && x !== team);
     $("score").innerHTML = league.starts_on > today ? `Your first week starts ${shortDate(day(league.starts_on))}.` : foe ? `<a class="team-game" href="#league-${id}"><b>${plan.pts(team, plan.w).toFixed(1)}</b> to ${plan.pts(foe, plan.w).toFixed(1)} vs ${esc(foe.name)}</a>` : "No opponent this week.";
-    const todo = nextStep();
+    const best = starters().filter((p) => canLock(p) && fp(p) >= wait(p)).sort((a, b) => ((spot(a).next_at || "9") < (spot(b).next_at || "9") ? -1 : 1))[0];
+    const todo = best ? `<div class="next-step"><p><b>${weekPlan()}</b><span>Next: lock in ${name(best)}'s ${one(fp(best) * boost(best))}</span></p><span class="actions"><a class="cta" href="#plan/${id}">See the plan</a></span></div>` : `<div class="next-step set"><p><b>${weekPlan()}</b><span>Nothing to do right now.</span></p><span class="actions"><a class="btn" href="#plan/${id}">See the plan</a></span></div>`;
     $("plan").innerHTML = `${todo}
     <details class="starts"${told ? " open" : ""}><summary><span class="pips" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i class="${i < safe ? "used" : i < safe + has ? "set" : ""}"></i>`).join("")}</span><span><b>${safe} of 7</b> locked in${has ? `, ${has} with a score` : ""}${left ? `, ${left} yet to play` : ""}</span><i class="why-mark" aria-label="How does locking work?">?</i></summary>
     <p>One game from each starter counts this week. After a game, lock the score in to keep it, or wait for their next game. Once that game tips off, the old score is gone. If you never lock, their last game counts. Benching someone who played gives up their score.</p></details>${todo.includes("#plan/") ? "" : `<p class="plan-line"><a class="pill" href="#plan/${id}">${weekPlan()}</a></p>`}`;

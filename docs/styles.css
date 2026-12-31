@@ -596,3 +596,10 @@ section.gp-step{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 12
 .plan-line{margin:0 0 4px}
 @media(max-width:480px){.gp-swap{margin-left:-46px}}
 @media(min-width:900px){.gp-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;align-items:start}.gp-cols .part:first-child{margin-top:0}}
+
+/* Today's four boxes */
+.tiles-board.four .tile{min-height:0}.tile.t-do{gap:10px;background:linear-gradient(135deg,#363a43,#1d2026 75%);justify-content:flex-start;margin:0}.t-do .tile-top b{font-size:22px!important;line-height:1.2!important}.t-do .cta{margin:4px 0 0;align-self:flex-start}
+.t-do details{border-top:1px solid var(--line);margin-top:6px;padding-top:4px}.t-do summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}.t-do details a{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;color:var(--ink);text-decoration:none}.t-do svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.t-do.set{background:var(--card)}.t-do.set b{display:flex;align-items:center;gap:8px;font-size:17px!important}.tile>.t-tip{display:grid;gap:2px;color:var(--ink)}.tiles-board .t-tip strong{font-size:56px}
+.lock-line .odds-line:not(:has(small)){display:flex;flex-direction:row;justify-content:space-between;align-items:center}.odds-line>b{flex:none;white-space:nowrap}
+@media(min-width:720px){.tile.t-do:not(.set){display:grid;grid-template-columns:1fr auto;align-items:center}.t-do .cta{grid-column:2;grid-row:1/span 2;margin:0}.t-do details{grid-column:1/-1}}
