@@ -178,6 +178,7 @@ async function lockView(league, teams, team, today, me) {
   const lock = (p) => {
     const s = spot(p), more = s.togo;
     askSure(`Lock in ${lastName(p.name)}'s ${one(fp(p) * boost(p))}?`, `<p>This can't be undone. ${name(p)} stays in your starters until Monday, and ${more === 1 ? "their next game" : `their next ${more} games`} won't count.</p><p class="dim">${fp(p) >= wait(p) ? "We'd lock this one in." : `We'd wait. Another game is worth about ${((wait(p) - fp(p)) * boost(p)).toFixed(1)} more, but it's a gamble.`} You have until ${whenNext(s.next_at)}.</p>`, "Lock it in", () => {
+      buzz();
       const game = s.game_id;
       Object.assign(s, { locked: true, ready: false });
       send(() => q(sb.rpc("lock_score", { p_league: id, p_player: p.id, p_game: game })), `Locked in. ${name(p)}'s ${one(fp(p) * boost(p))} is safe.`);
