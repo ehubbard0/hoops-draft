@@ -225,7 +225,7 @@ async function leagueView(id, me, w = null, teamId = "") {
   if (league.is_public) { publicRoom(league, teams, myTeam); render.later(); return; }
   $("app").innerHTML = `${user ? "" : `<p class="eyebrow">You're invited to</p>`}<h1>${esc(league.name)}</h1><p class="dim">${rules(league)[0]}. ${rules(league)[1]}</p>
   <section><h2>${full ? `All ${n} teams are in` : `Waiting for teams (${n}/${league.max_teams})`}</h2><p>${full ? (boss ? "Start the draft whenever everyone is ready." : "The draft begins when the commissioner starts it.") : myTeam ? "Send friends the link, or post a picture they can scan." : "This league is waiting for more people."}${league.mode === "takeover" ? " The draft opens after the bracket comes out on March 14, and has to start by March 17. Robots fill any empty spots when it starts." : ""}</p>${user && !full ? `<button id="invite">Invite friends</button>` : ""}${myTeam ? ` <a class="btn alt" href="#chat/${id}">League chat${shell.unread.get(id) ? ` (${shell.unread.get(id)})` : ""}</a>` : ""}${myTeam && league.mode === "season" ? ` <a class="btn alt" href="#mock">Mock draft</a>` : ""}${myTeam && !boss ? `<div id="nudge"></div>` : ""}
-    ${!myTeam && user && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
+    ${!myTeam && user && !isManager() && n < league.max_teams ? `<form id="join"><input name="team" placeholder="Your team name" minlength="2" maxlength="30" required><button>Join</button></form>` : ""}
     ${!user ? `${n < league.max_teams ? `<a class="cta" href="#signup">Join this league</a>` : `<p>This league is full right now.</p>`}<p>It's free. Have an account? <a href="#signin">Sign in</a>. New to fantasy? <a href="#practice">Try it in one minute</a>.</p>` : ""}
     ${boss && n < league.max_teams ? `<form id="bot"><button class="plain" name="count" value="1">Add a robot</button><button class="plain" name="count" value="">Fill with robots</button></form>` : ""}
     ${boss && teams.some((t) => t.is_bot) ? `<form id="unbot"><button class="plain">Remove robots</button></form>` : ""}
@@ -272,7 +272,10 @@ async function render() {
   const [head, id, a, b] = hash.split("/");
   const mine = (view) => (user ? view() : authView("signin")); // pages that need an account
   try {
-    if (hash in AUTH) { if (user && hash !== "newpassword") location.hash = lastPage; else authView(hash); }
+    if (isManager() && GAME_ONLY.test(hash)) location.replace("#home");
+    else if (isManager() && MANAGER_PAGES[hash]) await MANAGER_PAGES[hash](me);
+    else if (head === "manage-league" && isManager()) await leagueDesk(id, me);
+    else if (hash in AUTH) { if (user && hash !== "newpassword") location.hash = lastPage; else authView(hash); }
     else if (hash === "help") helpView();
     else if (hash === "privacy") privacyView();
     else if (hash === "fair-play") fairPlayView();
@@ -321,7 +324,7 @@ if (sb) sb.auth.onAuthStateChange((event, session) => {
   user = next;
   if (changed) quickFor(user?.id || "");
   if (changed) Object.assign(shell, { mine: null, cards: null, busy: null, offers: [], unread: new Map(), at: 0 });
-  if (user) setTimeout(() => { afterSignIn(); stillHere(); }, 0);
+  if (user) setTimeout(() => { afterSignIn(); stillHere(); findManager(); }, 0);
   if (changed) setTimeout(render, 0);
 });
 user = lastUser();

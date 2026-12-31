@@ -148,7 +148,7 @@ Run `supabase/cards.sql` after `supabase/lock-in.sql`, then `supabase/faces.sql`
 Run `supabase/collection.sql` after `supabase/faces.sql`. Twice an hour it saves the cards people earn to their accounts (`collected`), so they last after the league ends. `docs/collection.js` shows them at `#collection`, and `#collection/<code>` is the link someone chose to share.
 
 ## Injury tags
-Run `supabase/injuries.sql` after `supabase/collection.sql`. Admins mark players Out or Questionable by hand in the Injuries box on the owner page, and everyone sees the tag beside the player's name. A tag comes off once the player gets into a game that started after it was set. ESPN's college feed lists no injuries (checked December 30, 2026: all 365 teams), so nothing is loaded from there. Players who missed their team's last two games are tagged Inactive on their own, by the same rule that lets them go on IR (`missed_games`); the list is worked out every 10 minutes. The tags don't change scores, projections or robots. The code is in `docs/injuries.js`.
+Run `supabase/injuries.sql` after `supabase/collection.sql`. Admins mark players Out or Questionable by hand in the Injuries box on the manager's Players page, and everyone sees the tag beside the player's name. A tag comes off once the player gets into a game that started after it was set. ESPN's college feed lists no injuries (checked December 30, 2026: all 365 teams), so nothing is loaded from there. Players who missed their team's last two games are tagged Inactive on their own, by the same rule that lets them go on IR (`missed_games`); the list is worked out every 10 minutes. The tags don't change scores, projections or robots. The code is in `docs/injuries.js`.
 
 Then run `supabase/lock-in-fixes.sql`, which corrects several functions from `lock-in.sql` and repairs any starting seven that breaks the position rules.
 
@@ -160,6 +160,9 @@ Run `supabase/owner.sql` after `supabase/scout.sql`. Admins (the `admins` table)
 Run `supabase/speed.sql` after `supabase/owner.sql`. It makes projections quicker to look up, with the same answers.
 
 `docs/quick.js` keeps the last answers from the database, so pages open right away and then update if something changed. Every read goes through `q` in `docs/app.js`. A new database function that only reads should be added to `QUICK_RPCS`; any other call makes the next page wait for fresh answers. `docs/nav.js` slides pages in and remembers how far down each one was.
+
+## Manager view
+Run `supabase/manager.sql` after `supabase/owner.sql`, `supabase/job-timer.sql` and `supabase/live-pace.sql`. Anyone in the `admins` table gets different screens instead of the game (`docs/manager.js`): what needs a look, every league, players and people, how scores are coming in, reports, and the owner page as Numbers. Admins can't join or start a league, and the database refuses it too. A team an admin already has isn't touched, so move or remove those by hand.
 
 ## Mock draft
 `#mock` (`docs/mock.js`) runs the real draft room against robots. Everything happens in the browser, so it needs no account and saves nothing to the database.

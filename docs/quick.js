@@ -4,7 +4,7 @@ const quick = { kept: new Map(), asking: new Map(), turn: 0, saving: 0, changed:
 const FRESH = 10e3, OLDEST = 864e5; // an answer this new isn't asked for again, and one a day old isn't shown
 const QUICK_RPCS = new Set(["spots_now", "day_check", "lock_check", "moves_this_week", "inactive_players", "public_next", "chat_unread", "live_behind"]);
 // These change nothing on a page, so what we have stays good. Any other call to the database makes the next page wait for fresh answers.
-const QUIET_RPCS = new Set(["chat", "draft_clock", "my_reminders", "is_admin", "open_reports", "open_chat_reports", "owner_stats", "shared_collection", "is_locked", "save_push", "drop_push"]);
+const QUIET_RPCS = new Set(["chat", "draft_clock", "my_reminders", "is_admin", "open_reports", "open_chat_reports", "owner_stats", "manager_home", "manager_scores", "manager_leagues", "manager_league", "manager_people", "manager_players", "manager_get_scores", "shared_collection", "is_locked", "save_push", "drop_push"]);
 const QUICK_TABS = new Set(["matchup", "team", "players", "table", "trades", "recap"]);
 const NEVER = new Set(["picks", "draft_queues"]);
 
