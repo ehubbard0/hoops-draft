@@ -1,6 +1,6 @@
 // The manager view: what an admin sees instead of the game. Admins run Heave and never have a team.
 // Uses the helpers in app.js, home.js, owner.js, safety.js and shell.js. The numbers come from supabase/manager.sql, which checks again who's asking.
-const MANAGER_PAGES = { home: homeDesk, "manage-leagues": leaguesDesk, "manage-players": playersDesk, "manage-people": peopleDesk, "manage-scores": scoresDesk };
+const MANAGER_PAGES = { home: homeDesk, "manage-leagues": leaguesDesk, "manage-players": playersDesk, "manage-people": peopleDesk, "manage-scores": scoresDesk, feedback: (me) => feedbackDesk(me) };
 // Pages for people with a team. A manager who lands on one goes to the front page.
 const GAME_ONLY = /^(season|takeover|teams|start|mock|practice.*|collection|squad\/.*|lineup\/.*|five\/.*|team\/.*|chat\/.*|trades\/.*|moves\/.*|rules\/.*)$/;
 const desk = { reports: 0, at: 0, show: "owned", find: "", who: "" };
@@ -9,7 +9,7 @@ const desk = { reports: 0, at: 0, show: "owned", find: "", who: "" };
 function deskTab(hash) {
   if (/^(manage-league|league-|match\/|clash\/|players\/|table\/|recap\/)/.test(hash)) return "manage-leagues";
   if (/^(manage-people|player-)/.test(hash)) return "manage-players";
-  return hash.split("/")[0];
+  return hash === "feedback" ? "reports" : hash.split("/")[0];
 }
 function paintDesk(hash) {
   const tab = deskTab(hash), n = desk.reports, inside = /^(league-|match\/|clash\/|players\/|table\/|recap\/)/.test(hash);
@@ -30,7 +30,7 @@ function paintDesk(hash) {
 async function refreshDesk() {
   if (Date.now() - desk.at < 60000) return;
   desk.at = Date.now();
-  try { desk.reports = (await Promise.all([q(sb.rpc("open_reports")), q(sb.rpc("open_chat_reports"))])).flat().length; } catch { desk.at = 0; return; }
+  try { desk.reports = (await Promise.all([q(sb.rpc("open_reports")).then((x) => x.length), q(sb.rpc("open_chat_reports")).then((x) => x.length), q(sb.rpc("feedback_count"))])).reduce((a, b) => a + b); } catch { desk.at = 0; return; }
   if (isManager()) paintDesk(location.hash.slice(1) || "home");
 }
 
@@ -44,17 +44,18 @@ const people = (n) => (n === 1 ? "1 person" : `${bigNumber(n)} people`);
 const deskTile = (n, label) => `<div><b>${bigNumber(n)}</b>${label}</div>`;
 
 async function homeDesk(me) {
-  const s = await q(sb.rpc("manager_home"));
+  const [s, notes] = await Promise.all([q(sb.rpc("manager_home")), q(sb.rpc("feedback_count")).catch(() => 0)]);
   if (me !== run) return;
   const look = [], need = (text, note, href, button) => look.push(`<a href="#${href}"><span></span><span><b>${text}</b><small>${note}</small></span><i class="btn">${button}</i></a>`);
   if (s.reports) need(`${count(s.reports, "report")} to review`, "Someone reported a name, a message or unfair play", "reports", "Review");
+  if (notes) need(`${count(notes, "new note")} from players`, "Feedback about what confused or bugged them", "feedback", "Read");
   if (s.missing) need(`${count(s.missing, "game")} with no scores`, "They should be over, and people own players in them", "manage-scores", "Look");
   if (s.behind) need("Live scores are running behind", "Scores still come in after each game ends", "manage-scores", "Look");
   if (day(s.today) - day(s.stats_to || s.today) > 2 * DAY) need("No new stats lately", `The newest game stats are from ${shortDate(day(s.stats_to))}`, "manage-scores", "Look");
   if (s.stuck) need(`${count(s.stuck, "draft")} stopped moving`, "A pick is more than an hour late", "manage-leagues", "Look");
   if (s.gaps) need(`${count(s.gaps, "player")} missing a position`, "They're on a team, and can fill any spot until it's fixed", "manage-players", "Look");
   $("app").innerHTML = `<h1 class="small">Overview</h1>
-  <section class="needs"><h2>Needs a look</h2>${look.join("") || `<p class="dim">Nothing right now. Scores are coming in and there are no reports.</p>`}</section>
+  <section class="needs"><h2>Needs a look</h2>${look.join("") || `<p class="dim">Nothing right now. Scores are coming in and there are no reports or feedback.</p>`}</section>
   <div class="tiles">${deskTile(s.accounts, "Accounts")}${deskTile(s.here, "People here today")}${deskTile(s.playing, "Leagues playing")}${deskTile(s.waiting, "Leagues waiting to draft")}</div>
   <div class="pair"><section><h2>Newest leagues</h2><div id="new-leagues"><p class="dim">Loading…</p></div></section><section><h2>Visits and sign ups</h2><p>See how many people open Heave, where they come from and who's new.</p><a class="btn" href="#owner">See the numbers</a></section></div>`;
   const gaps = document.querySelector('.needs a[href="#manage-players"]');

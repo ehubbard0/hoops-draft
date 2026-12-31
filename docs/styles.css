@@ -596,3 +596,8 @@ body.manager main{max-width:1040px}#top .tag{margin-left:-14px}.desk-back{paddin
   #five .spots .spot-row{padding:12px 12px 12px 0}#five .spots .spot-row:has(.from){grid-template-columns:44px minmax(0,1fr) auto;gap:12px}#five .spots .spot-row .badge{width:44px;height:45px}
   #five .spots .spot-row:has(.from)>span>b{font-size:17px}#five .spots .from{font-size:14px}#five .spots .spot-row .when{font-size:13px}#five .spots .spot-row>strong:not(.go){font:800 26px/1 var(--head);font-stretch:75%}#five .spots .spot-row>strong small{margin-top:4px;font-stretch:100%}
   #five .picked .stat-row{grid-template-columns:repeat(6,minmax(0,1fr));padding:4px 12px 12px 52px}#five .picked .stat-row i{grid-column:1/-1;text-align:left;margin-bottom:4px}#five .picked .stat-row b::before{content:attr(data-stat);display:block;font:400 12px/1.4 var(--head);font-stretch:100%;color:var(--dim)}}
+/* Send feedback, the first-week question, and the manager's list */
+#sheet>#words{display:grid;gap:14px;margin-top:14px}#words>*{margin:0}#words .more{display:grid;gap:6px;font-weight:600}#words>button{justify-self:start}
+.picks button.row{width:100%;border:0;background:none;font:inherit;text-align:left}
+#week-ask h2{margin-bottom:4px}#week-ask p{margin:0}#week-ask .actions{gap:10px;padding-top:12px}#week-ask .plain{min-width:84px}#week-ask .link{padding:0 12px}
+.fb h2{overflow-wrap:anywhere}.fb-words{white-space:pre-line;overflow-wrap:anywhere;font-size:18px}

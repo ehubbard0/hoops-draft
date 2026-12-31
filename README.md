@@ -171,6 +171,9 @@ Run `supabase/speed.sql` after `supabase/owner.sql`. It makes projections quicke
 ## Manager view
 Run `supabase/manager.sql` after `supabase/owner.sql`, `supabase/job-timer.sql` and `supabase/live-pace.sql`. Anyone in the `admins` table gets different screens instead of the game (`docs/manager.js`): what needs a look, every league, players and people, how scores are coming in, reports, and the owner page as Numbers. Admins can't join or start a league, and the database refuses it too. A team an admin already has isn't touched, so move or remove those by hand.
 
+## Feedback
+Run `supabase/feedback.sql` after `supabase/manager.sql`, and before putting the site's side live. People send a private note from the You page (`docs/feedback.js`), and season players are asked once, after their first week, if they'd play again. Managers read both at `#feedback`, next to Reports. A note carries the last four pages the person opened. Deleting an account deletes its feedback.
+
 ## Commissioner tools
 Run `supabase/commissioner.sql` once, after `skip-hurt.sql`, `lock-odds.sql`, `live-pace.sql`, `speed.sql` and `alerts.sql`, and before putting the site's side live. It lets whoever made a Lock-In league change its rules at `#rules/<league>`. `set_rules` is the only way in, and it decides what can still change: scoring and roster spots until the draft starts, the draft time and playoffs until Week 1, and adds, the trade deadline and the name any time. Every change is posted in the league's chat. Public leagues and older leagues keep fixed rules.
 

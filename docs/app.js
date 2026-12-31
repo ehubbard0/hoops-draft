@@ -265,6 +265,7 @@ async function render() {
   const me = ++run, hash = location.hash.slice(1) || "home";
   if (!sb) { $("app").innerHTML = `<section><h2>Almost there</h2><p>Add your Supabase URL and publishable key to <code>config.js</code>. The README has the steps.</p></section>`; return; }
   if (!(hash in AUTH) && !hash.includes("=")) lastPage = hash;
+  trailAdd(hash);
   paintShell(hash);
   refreshShell(hash);
   countVisit(hash).catch(() => {});

@@ -157,11 +157,12 @@ async function homeView(me) {
   const now = mine.teams.some((c) => c.game) ? await dayView(mine, me) : null;
   if (me !== run) return;
   const rest = mine.teams.filter((c) => c !== now?.main);
-  $("app").innerHTML = `${alert}${!now && mine.needs.length ? `<section class="needs"><h1 class="small">Needs you</h1>${mine.needs.map((x) => `<a href="#${x.href}">${leagueLogo(x.league)}<span><b>${x.text}</b><small>${esc(x.league.name)}</small></span><i class="btn">${x.button}</i></a>`).join("")}</section>` : ""}
+  $("app").innerHTML = `${alert}<div id="week-spot">${weekHtml()}</div>${!now && mine.needs.length ? `<section class="needs"><h1 class="small">Needs you</h1>${mine.needs.map((x) => `<a href="#${x.href}">${leagueLogo(x.league)}<span><b>${x.text}</b><small>${esc(x.league.name)}</small></span><i class="btn">${x.button}</i></a>`).join("")}</section>` : ""}
   ${now ? now.html : ""}
   ${rest.length ? `<h2 class="part">${now ? "Your other leagues" : "Your leagues"}</h2><div class="league-cards${rest.length > 1 ? " many" : ""}">${rest.map(leagueCard).join("")}</div>` : ""}
   ${now ? "" : moreLeagues(next) + openTable}`;
   now?.wake();
+  weekAsk(mine.teams, me).catch(() => {}); // it can wait for the next visit
 }
 
 async function teamView(id, me) {

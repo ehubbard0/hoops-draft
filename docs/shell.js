@@ -176,7 +176,7 @@ async function switchList(button) {
   const bar = button.dataset.switch === "bar"; // the phone's bottom bar opens a card that slides up instead
   const lines = (teams) => leagues(teams.map((x) => ({ team: x.team, line: x.needs[0]?.text || short(x.line), hot: x.needs.length })));
   const box = openSheet("Your leagues", `${bar ? "<h2>Your leagues</h2>" : ""}<div id="leagues">${shell.cards ? lines(shell.cards) : leagues(list.map((team) => ({ team, line: "&nbsp;" })))}</div>
-    <div class="more">${user ? row("start", "Start or join a league") : row("signup", "Start playing") + row("signin", "Sign in")}<div class="narrow-only"${bar ? " hidden" : ""}>${row("help", "How to play")}${user ? row("account", "Account") : ""}</div></div>`);
+    <div class="more">${user ? row("start", "Start or join a league") : row("signup", "Start playing") + row("signin", "Sign in")}<div class="narrow-only"${bar ? " hidden" : ""}>${row("help", "How to play")}${user ? row("account", "Account") + `<button type="button" class="row" data-feedback><span><b>Send feedback</b></span></button>` : ""}</div></div>`);
   box.classList.add("picks");
   if (!bar) {
     const at = button.getBoundingClientRect(), low = at.bottom > innerHeight / 2; // near the bottom of the screen, open upward
