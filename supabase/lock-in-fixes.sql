@@ -113,21 +113,39 @@ begin
   end if;
   update roster_spots set ir = false where team_id = p_team and player_id = back and to_date is null;
 end $$;
+-- A robot needs 3 guards and 3 bigs to start seven. If positions filled in later leave it short, it trades its weakest extra for the best free player it needs.
+create or replace function public.robot_balance(p_team uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare lg uuid; short text; weak bigint; best bigint;
+begin
+  select league_id into lg from teams where id = p_team;
+  while moves_this_week(p_team) < 4 loop
+    select x.grp into short from (values ('G'), ('B')) x(grp) where (select count(*) from roster_spots r join players p on p.id = r.player_id
+      where r.team_id = p_team and r.to_date is null and not r.ir and coalesce(pos_group(p.position), x.grp) = x.grp) < 3 limit 1;
+    exit when short is null;
+    select s.player_id into weak from spots_now(lg) s where s.team_id = p_team and not s.ir and not s.locked and not (s.starting and (s.fp is not null or s.playing))
+      and pos_group(s.position) <> short order by s.proj, s.player_id limit 1;
+    select d.id into best from draft_pool d where pos_group(d.position) = short
+      and d.id not in (select player_id from roster_spots where league_id = lg and to_date is null)
+      and not exists (select 1 from on_claims o where o.league_id = lg and o.player_id = d.id) order by d.proj desc, d.id limit 1;
+    exit when weak is null or best is null;
+    perform take_player(lg, p_team, best, weak, 4);
+  end loop;
+end $$;
 create or replace function public.lock_robots() returns void
 language plpgsql security definer set search_path = public as $$
 declare t record; wk date := monday(et_now()::date);
 begin
   if et_now()::date > date '2027-03-14' then return; end if;
   -- Leagues that start next Monday too, so nobody opens the season with a seven that breaks the rules.
-  for t in select x.id, x.league_id from teams x join leagues l on l.id = x.league_id where l.lock_in and l.status = 'active' order by x.league_id, x.slot loop
-    continue when fits_seven(seven_now(t.id));
+  for t in select x.id, x.league_id, x.is_bot from teams x join leagues l on l.id = x.league_id where l.lock_in and l.status = 'active' order by x.league_id, x.slot loop
     perform 1 from leagues where id = t.league_id for update;
+    if t.is_bot then perform robot_ir(t.id), robot_balance(t.id); end if;
     perform fix_seven(t.id);
   end loop;
   for t in select x.id, x.is_bot, x.league_id from teams x join leagues l on l.id = x.league_id where l.lock_in and l.status = 'active' and l.starts_on <= et_now()::date order by x.league_id, x.slot loop
     perform 1 from leagues where id = t.league_id for update;
     if t.is_bot then
-      perform robot_ir(t.id);
       insert into locks(team_id, week, player_id, game_id, locked_at) select t.id, wk, s.player_id, s.game_id, now() from spots_now(t.league_id) s
         where s.team_id = t.id and s.ready and s.togo > 0 and s.fp >= ride_value(s.proj, s.togo) on conflict do nothing;
       perform manage_seven(t.id, true);
@@ -208,9 +226,11 @@ begin
   end loop;
 end $$;
 
-revoke execute on function public.room_for, public.fix_seven, public.robot_ir from public, anon, authenticated;
+revoke execute on function public.room_for, public.fix_seven, public.robot_ir, public.robot_balance from public, anon, authenticated;
 
 -- Repair the teams that are off right now.
 do $$ declare t record; begin
-  for t in select x.id from teams x join leagues l on l.id = x.league_id where l.lock_in and l.status = 'active' order by x.league_id, x.slot loop perform fix_seven(t.id); end loop;
+  for t in select x.id, x.is_bot from teams x join leagues l on l.id = x.league_id where l.lock_in and l.status = 'active' order by x.league_id, x.slot loop
+    if t.is_bot then perform robot_balance(t.id); end if;
+    perform fix_seven(t.id); end loop;
 end $$;
