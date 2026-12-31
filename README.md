@@ -127,6 +127,8 @@ Run `supabase/alerts.sql` after `supabase/injuries.sql`, then deploy `functions/
 ## One set of season rules
 On a new install, run `supabase/retire-old.sql` last. The earlier files build on two older ways to play a season, and this takes them out, so season leagues are Lock-In and March leagues are Takeover. It stops if a league on the older rules still exists.
 
+Then run `supabase/robot-pickups.sql`. It makes the robots' daily pickups quicker, with the same choices, so they finish inside the database's 8 second limit.
+
 ## Chat and recap
 
 `supabase/chat.sql` (run after `reminders.sql`) holds league chat. Only people in a league can read it, and nothing reads the table directly. Leagues that strangers can join only get ready-made lines. Reported messages show up at `#reports`. A recap link is posted each Monday at 10 AM Eastern; the recap page (`docs/chat.js`) works itself out from the scores.
