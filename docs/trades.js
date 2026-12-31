@@ -20,6 +20,12 @@ async function tradesView(id, withTeam, me) {
   const team = (x) => teams.find((t) => t.id === x);
   const players = await tradePlayers([...new Set([...spots.map((s) => s.player_id), ...tradeIds(trades)])]);
   const colors = await teamColors([...players.values()]);
+  // In a Lock-In league, a starter's points this week leave with them.
+  const [standing, captains] = league.lock_in ? await Promise.all([
+    q(sb.rpc("spots_now", { p_league: id })),
+    q(sb.from("captains").select("week, player_id").eq("team_id", mine.id).lte("week", mondayOf(easternDay())).order("week", { ascending: false }).limit(1)),
+  ]) : [[], []];
+  const lost = (ids) => { const text = pointsLost(standing.filter((s) => s.team_id === mine.id), ids.map(Number), (x) => players.get(x)?.name || "", (x) => (x === Number(captains[0]?.player_id) ? 1.5 : 1)); return text && `${text} `; };
   if (me !== run) return;
 
   const total = (ids) => ids.reduce((n, x) => n + Number(players.get(x)?.proj || 0), 0);
@@ -44,13 +50,13 @@ async function tradesView(id, withTeam, me) {
   <label class="drop">Trade with<select id="partner"><option value="">Choose a team</option>${others.map((t) => `<option value="${t.id}"${t === other ? " selected" : ""}>${esc(t.name)}${t.is_bot ? " (robot)" : ""}</option>`).join("")}</select></label>
   ${other ? `<form id="offer"><div class="versus"><fieldset><legend>You get</legend>${choices(other, "get")}</fieldset><fieldset><legend>You give</legend>${choices(mine, "give")}</fieldset></div>
     <div class="deal"><span id="deal" role="status"></span><button id="send">Send offer</button></div></form>
-    ${other.is_bot ? `<p class="dim">Robots answer right away. They say yes when the projections don't leave them worse off.</p>` : ""}` : ""}</section>
+    ${other.is_bot ? `<p class="dim">Robots answer right away. They say yes when the projections don't leave them worse off.${league.lock_in ? " They keep any starter who has already played this week." : ""}</p>` : ""}` : ""}</section>
   ${done.length ? `<section><h2>Completed trades</h2>${done.slice(0, 20).map((t) => tradeLine(t, team, players)).join("")}</section>` : ""}`;
 
   $("partner").onchange = (e) => { location.hash = `trades/${id}${e.target.value ? "/" + e.target.value : ""}`; };
   document.querySelectorAll("[data-trade]").forEach((b) => (b.onclick = async () => {
     const t = open.find((x) => x.id === Number(b.dataset.trade)), what = b.dataset.do;
-    if (what === "accept" && !confirm(`Trade away ${t.get.map((x) => players.get(x)?.name).join(", ")} for ${t.give.map((x) => players.get(x)?.name).join(", ")}? This can't be undone.`)) return;
+    if (what === "accept" && !confirm(`Trade away ${t.get.map((x) => players.get(x)?.name).join(", ")} for ${t.give.map((x) => players.get(x)?.name).join(", ")}? ${lost(t.get)}This can't be undone.`)) return;
     b.disabled = true; say("");
     let note = { accept: "Trade complete.", decline: "Offer declined.", cancel: "Offer canceled." }[what];
     try { await q(sb.rpc("answer_trade", { p_trade: t.id, p_action: what })); forgetShell(); } catch (err) { note = err.message; }
@@ -70,7 +76,7 @@ async function tradesView(id, withTeam, me) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault(); say("");
     const give = picked("give"), get = picked("get");
-    if (other.is_bot && !confirm(`Offer ${give.map((x) => players.get(x).name).join(", ")} for ${get.map((x) => players.get(x).name).join(", ")}? If the robot says yes, it can't be undone.`)) return;
+    if (other.is_bot && !confirm(`Offer ${give.map((x) => players.get(x).name).join(", ")} for ${get.map((x) => players.get(x).name).join(", ")}? ${lost(give)}If the robot says yes, it can't be undone.`)) return;
     $("send").disabled = true;
     try {
       const answer = await q(sb.rpc("propose_trade", { p_league: id, p_to: other.id, p_give: give, p_get: get }));
