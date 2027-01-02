@@ -51,7 +51,7 @@ function slideEnd(done) {
 }
 addEventListener("touchstart", (e) => {
   slideEnd(false);
-  const t = e.touches[0], bar = e.target.closest?.(".spots li,.gp-step")?.querySelector(".slide");
+  const t = e.touches[0], bar = e.target.closest?.(".spots li,.gp-step,.next-step,.try-one")?.querySelector(".slide");
   if (!bar || e.touches.length > 1 || t.clientX < EDGE || !bar.querySelector(".by-touch").offsetParent) return;
   slide.on = { bar, x: t.clientX, y: t.clientY, need: Math.min(bar.offsetWidth - 52, innerWidth * 0.55), going: false };
 }, { passive: true });

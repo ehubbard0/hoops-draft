@@ -190,3 +190,5 @@ Run `supabase/schedule.sql` after `supabase/injuries.sql`. The daily sync's `sch
 
 ## Starting jobs on time
 GitHub can start scheduled jobs hours late, so the database starts them. Deploy `supabase/functions/start-job` with JWT checks off, save a GitHub key as the function secret `GITHUB_KEY` (fine-grained, only this repository and the backups one, Actions read and write), then run `supabase/job-timer.sql`. GitHub's own schedule stays on as a spare. **The key expires**, and GitHub emails you before it does: make a new one and save it over the old one.
+
+A friend's invite page is in `docs/join.js`. Someone new names their team first, and the name waits on their device (`heave-joining`, for a day) while they sign up, then `finishJoin` puts them in the league. The one-choice try-out on the front page is `tryOne` in `docs/home.js`, and the steps Today shows before Week 1 are `firstSteps` in `docs/tiles.js`.

@@ -4,25 +4,25 @@ const SOON = 2 * 36e5; // the countdown shows this long before a tip-off
 
 // My starters with a game today, in tip-off order, and who plays next.
 async function myDay(cards, main) {
-  const today = easternDay(), active = cards.filter((c) => c.team.leagues.status === "active").map((c) => c.team), ids = active.map((t) => t.id);
+  const today = easternDay(), opens = main.team.leagues.starts_on, early = opens > today, active = cards.filter((c) => c.team.leagues.status === "active").map((c) => c.team), ids = active.map((t) => t.id);
   const [spots, sevens] = await Promise.all([
     q(sb.from("roster_spots").select("team_id, player_id, from_date, to_date, players!roster_spots_player_id_fkey(name, team, position, jersey)").in("team_id", ids).is("to_date", null).order("id")),
     active.some((t) => t.leagues.lock_in) ? q(sb.from("stints").select("team_id, player_id").in("team_id", ids).is("left_at", null)) : [],
   ]);
   const schools = [...new Set(spots.map((s) => s.players.team))], players = [...new Set(spots.map((s) => s.player_id))];
-  if (!players.length) return { list: [], colors: new Map(), ahead: [] };
+  if (!players.length) return { list: [], colors: new Map(), ahead: [], seven: [] };
   const [games, stats, colors, coming] = await Promise.all([
     q(sb.from("today_games").select("*").in("team", schools)),
     q(sb.from("game_stats").select(`player_id, ${LINE}`).in("player_id", players).eq("game_date", today)),
     teamColors(spots.map((s) => s.players)),
-    q(sb.from("team_games").select("team, opponent, site, game_date, starts_at").in("team", schools).gt("game_date", today).order("game_date").order("starts_at").limit(100)),
+    q(sb.from("team_games").select("team, opponent, site, game_date, starts_at").in("team", schools)[early ? "gte" : "gt"]("game_date", early ? opens : today).order("game_date").order("starts_at").limit(100)),
   ]);
   const list = [], seen = new Set();
   for (const team of active) {
     const own = spots.filter((s) => s.team_id === team.id), seven = sevens.filter((x) => x.team_id === team.id).map((x) => x.player_id);
     for (const s of own) {
       const g = games.find((x) => x.team === s.players.team);
-      if (!g || (team.leagues.mode === "season" && !seven.includes(s.player_id)) || seen.has(s.player_id) || s.from_date > today || /postpone|cancel|abandon/i.test(g.state || "")) continue;
+      if (!g || team.leagues.starts_on > today || (team.leagues.mode === "season" && !seven.includes(s.player_id)) || seen.has(s.player_id) || s.from_date > today || /postpone|cancel|abandon/i.test(g.state || "")) continue;
       seen.add(s.player_id); // in two leagues, a player shows once
       const at = g.starts_at ? Date.parse(g.starts_at) : null, stat = stats.find((x) => x.player_id === s.player_id);
       const over = g.final || /^finished/i.test(g.state || "") || (at && Date.now() > at + 4 * 36e5);
@@ -33,7 +33,7 @@ async function myDay(cards, main) {
   // Who plays next after today, soonest first.
   const ahead = spots.filter((s) => s.team_id === main.team.id).map((s) => ({ id: s.player_id, p: s.players, g: coming.find((g) => g.team === s.players.team) })).filter((x) => x.g)
     .sort((x, y) => (x.g.starts_at || x.g.game_date).localeCompare(y.g.starts_at || y.g.game_date));
-  return { list, colors, ahead };
+  return { list, colors, ahead, seven: sevens.filter((x) => x.team_id === main.team.id).map((x) => x.player_id) };
 }
 
 const nextTip = (list) => list.find((x) => !x.over && x.at && x.at > Date.now());
@@ -48,7 +48,7 @@ function scoreTile(c) {
   const side = (t, n, note) => `<span><i>${teamLogo(t)}<b>${esc(t.name)}${note && !/^0-0/.test(note) ? `<small>${note}</small>` : ""}</b></i><strong>${n.toFixed(1)}</strong></span>`;
   return `<a class="tile t-score w4" href="#league-${c.team.league_id}" style="--glow:${glowA};--lit:${litA};--glow2:${glowB};--lit2:${litB}"><span class="tile-top"><b>${esc(c.team.leagues.name)}</b><small>${when}</small></span><span class="sides">${side(a, x, under[0])}${side(b, y, under[1])}</span>
   ${x + y ? `<span class="odds-bar" aria-hidden="true"><i style="width:${(100 * x / (x + y)).toFixed(1)}%"></i></span>` : ""}${easternDay() < c.game.from ? "" : `<span class="t-odds" id="chance">${chanceHtml()}</span>`}
-  <span class="tile-top"><b>${upDown(c)}</b><small>${gameTime(c.game)}</small></span></a>`;
+  <span class="tile-top">${easternDay() < c.team.leagues.starts_on ? `<b>Scoring starts ${startDay(c.team.leagues)}</b>` : `<b>${upDown(c)}</b><small>${gameTime(c.game)}</small>`}</span></a>`;
 }
 // The same odds as the Matchup page.
 const chanceHtml = () => { const o = night.odds; return o?.open ? `<span><b>${Math.round(o.win[0] * 100)}% to win</b><small>On pace for ${o.proj[0].toFixed(0)}</small></span><span><b>${Math.round(o.win[1] * 100)}% to win</b><small>On pace for ${o.proj[1].toFixed(0)}</small></span>` : ""; };
@@ -105,6 +105,17 @@ function todoList(needs, main, plan) {
   return [...rest, ...own].sort((a, b) => rank(a) - rank(b) || (a.by === b.by ? 0 : (a.by ?? 0) - (b.by ?? 0)));
 }
 
+const startDay = (l) => `${weekday(l.starts_on, "long")}, ${shortDate(day(l.starts_on))}`;
+// Between the draft and Week 1: what's done, when it starts, and what to do then.
+function firstSteps(l, { ahead, seven }, set) {
+  const starts = starterCount(l), first = ahead.find((x) => seven.includes(x.id)), opens = weekday(l.starts_on, "long"), full = seven.length >= starts;
+  const step = (n, title, text) => `<li><i>${n}</i><span><b>${title}</b><span>${text}</span></span></li>`;
+  return `<section class="tile t-steps w4"><span class="t-first"><b>${set ? "You're set. Here's your week" : "Here's your first week"}</b></span><ol>
+    ${step(full ? icon("check") : 1, full ? `Your ${starts} starters are in` : `${seven.length} of ${starts} starters are in`, `Change them any time on <a href="#squad/${l.id}">My team</a>.`)}
+    ${first ? step(2, `${weekday(first.g.game_date, "long")}: your first player plays`, `${esc(lastName(first.p.name))}${first.g.starts_at ? `, ${clockTime(Date.parse(first.g.starts_at))}` : ""}. Games before ${opens} don't count.`) : step(2, `${opens}: games start to count`, "Anything before then doesn't.")}
+    ${step(3, "After each game, you choose", "Lock that score in, or wait for their next game. Today shows you when.")}</ol>${set ? `<a class="cta" href="#squad/${l.id}">See my team</a>` : ""}</section>`;
+}
+
 function todayHtml(main, day, news, todo) {
   const id = main.team.league_id, { list, colors, ahead } = day, unread = shell.unread.get(id) || 0, spot = main.place, many = shell.mine?.length > 1;
   const top = (title, side = "") => `<span class="tile-top"><b>${title}</b>${side}</span>`, league = (x) => (many ? `<small>${esc(x.league.name)}</small>` : "");
@@ -123,6 +134,8 @@ function todayHtml(main, day, news, todo) {
   const lines = news.map((x) => x.replace(/<\/?a\b[^>]*>/g, "")).join(""); // the whole tile is one link already
   const chat = `<a class="tile t-news w2" href="#${unread ? "chat" : "table"}/${id}">${top("League news", unread ? `<em>${unread > 99 ? "99+" : unread} in chat</em>` : "")}
     <div>${spot ? `<p>${/^Top/.test(spot.n) ? `<b>${spot.n}</b>, ${spot.note}` : `<b>You're ${spot.n}</b> ${spot.note}`}${main.so?.run.length ? `, ${main.so.record}` : ""}</p>` : ""}${lines || (spot ? "" : "<p>No trades or pickups yet. Say hello in the chat.</p>")}</div></a>`;
+  const l = main.team.leagues;
+  if (l.mode === "season" && l.starts_on > easternDay()) return `<div class="tiles-board">${scoreTile(main)}${first ? act : ""}${firstSteps(l, day, !first)}${chat.replace(" w2", " w4")}</div>`;
   return `<div class="tiles-board">${scoreTile(main)}${act}${playing}${chat}</div>`;
 }
 

@@ -89,14 +89,20 @@ async function loadLeagues() {
   return { teams: cards, needs: cards.flatMap((c) => c.needs) };
 }
 
-// A made-up matchup for the front page, drawn the same way as the real ones.
-function sampleGame() {
-  const colors = new Map([["North State", { color: "e0202b" }], ["Bay Union", { color: "2f5bff" }]]);
-  const side = (name, color, emblem, total, five) => ({ team: { name, color, accent: "#ffffff", emblem }, total, bench: [],
-    five: five.map(([who, jersey, position, note, points, captain]) => ({ id: 0, p: { name: who, jersey, position, team: name === "Rim City" ? "North State" : "Bay Union" }, note, points, captain })) });
-  const a = side("Rim City", "#e0202b", "RC", 214.6, [["Jay Moss", "11", "G", "Final", 41.2, true], ["Theo Park", "4", "G", "2nd half 6:12", 27.5], ["Omar Reed", "32", "F", "Final", 22.8]]);
-  const b = side("Net Gains", "#2f5bff", "NG", 207.9, [["Cal West", "2", "G", "Final", 33.4], ["Luca Hart", "15", "F", "2nd half 6:12", 30.1, true], ["Nico Shaw", "50", "C", "8:00 PM", 0]]);
-  return `<figure>${stillGame(faceOff(a, b, colors))}<figcaption>A sample matchup</figcaption></figure>`;
+// The whole game in one choice, on the front page: a made-up player has a score, and you lock it in or wait for their next game.
+const tryOne = { now: 31.4, usual: 27, next: [18.2, 24.6, 36.8, 41.3][Math.floor(Math.random() * 4)], did: "" };
+function tryOneHtml() {
+  const { now, usual, next, did } = tryOne, locked = did === "lock", better = next > now, half = (title, n, on) => `<div class="${on ? "won" : ""}"><small>${title}</small><strong>${n.toFixed(1)}</strong><small>${on ? "This one counts" : "Doesn't count"}</small></div>`;
+  if (!did) return `<section class="try-one"><p class="try-k">Try it. Your guard just played Monday.</p><div class="try-who">${badge({ name: "Jay Moss", team: "North State", jersey: "11", position: "G" }, new Map([["North State", { color: "e0202b" }]]))}<div><b>J. Moss</b><small>Usually gets about ${usual}.<br>Plays again Thursday.</small></div><strong>${now.toFixed(1)}</strong></div>
+    <div class="try-two">${slideLock(now.toFixed(1), `data-try="lock"`, "cta")}<button type="button" class="plain" data-try="wait">Let it fly: wait for Thursday</button></div></section>`;
+  const head = locked ? (better ? "You locked in Monday. Thursday was even better." : "You locked in Monday. Good call.") : better ? "You let it fly, and it paid off." : "You let it fly. Thursday came up short.";
+  return `<section class="try-one" role="status"><p class="try-k">${head}</p><div class="try-vs">${half(locked ? "Monday, locked in" : "Monday", now, locked)}${half("Thursday", next, !locked)}</div>
+    <p>That's the game. Do it with 7 players, and outscore one other team each week.</p><div class="try-two"><a class="cta" href="#start">Get my team</a><a class="btn alt" href="#practice">Play a practice week</a></div></section>`;
+}
+function tryOneOn() {
+  const box = $("try-one");
+  box.innerHTML = tryOneHtml();
+  box.querySelectorAll("[data-try]").forEach((b) => { b.onclick = () => { tryOne.did = b.dataset.try; tryOneOn(); }; b.addEventListener("slid", b.onclick); });
 }
 
 // "Ends Sunday", or when a game that hasn't begun starts.
@@ -148,8 +154,9 @@ async function homeView(me) {
   const strangers = next.mine ? "" : publicCard(next);
   const openTable = joinable.length ? `<section><h2>Open to join</h2>${table(["League", "Game", "Teams", ""], joinable.map((l) => [esc(l.name), rules(l)[0], `${l.teams.length}/${l.max_teams}`, `<a class="pill small" href="#league-${l.id}">View</a>`]))}</section>` : "", joins = strangers + openTable;
   if (!mine) {
-    $("app").innerHTML = `<div class="front"><div><h1>Lock it in <em>or let it fly.</em></h1><p>Fantasy college basketball where each starter gets one score a week. Keep it, or wait for a better one. Free to play.</p><div class="front-ctas"><a class="cta" href="#signup">Start playing</a><a class="cta alt" href="#practice">Try it first</a></div><p>New to fantasy? Try it in one minute, no account needed.</p></div>
-    ${sampleGame()}</div>${modes}${joins}${SAFE_LINKS}`;
+    $("app").innerHTML = `<div class="front"><div><h1>Lock it in <em>or let it fly.</em></h1><p>Fantasy college basketball. Each of your starters gets <b>one score a week</b>. You decide which one.</p></div>
+    <div><div id="try-one"></div><p class="front-foot">Free to play. Ready now? <a href="#start">Start playing</a></p></div></div>${modes}${joins}${SAFE_LINKS}`;
+    tryOneOn();
     return;
   }
   if (!mine.teams.length) { $("app").innerHTML = alert + welcome(joins); return; }
